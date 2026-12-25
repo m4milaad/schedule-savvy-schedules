@@ -7,8 +7,8 @@ import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Footer } from "@/components/Footer";
 import { AuditLogsTab } from "@/components/admin/AuditLogsTab";
-import { supabase } from "@/integrations/supabase/client";
-import type { Tables } from "@/integrations/supabase/types";
+import { api } from "@/integrations/django/client";
+import type { Tables } from "@/integrations/django/types";
 import logger from '@/lib/logger';
 
 
@@ -23,11 +23,11 @@ export const AuditLogsPage: React.FC = () => {
 
   const loadProfileData = async () => {
     try {
-      const { data } = await supabase.auth.getUser();
+      const { data } = await api.auth.getUser();
       const user = data?.user;
       if (!user) return;
 
-      const { data: profile } = await supabase
+      const { data: profile } = await api
         .from("profiles")
         .select("*")
         .eq("user_id", user.id)

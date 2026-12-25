@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/integrations/django/client';
 import { useToast } from '@/hooks/use-toast';
 import { BookOpen, TrendingUp } from 'lucide-react';
 import { TabLoader } from '@/components/ui/loading-screen';
@@ -34,7 +34,6 @@ export const StudentMarksTab: React.FC<StudentMarksTabProps> = ({ studentId }) =
 
   useEffect(() => {
     void loadMarks();
-    if (import.meta.env.VITE_ACADEX_BACKEND !== 'v1') return;
     const refresh = () => { if (!document.hidden) void loadMarks(); };
     window.addEventListener("acadex:marks", refresh);
     const timer = window.setInterval(() => { if (!streamConnected()) refresh(); }, 30000 + Math.random() * 30000);
@@ -48,7 +47,7 @@ export const StudentMarksTab: React.FC<StudentMarksTabProps> = ({ studentId }) =
 
   const loadMarks = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await api
         .from('student_marks')
         .select(`
           *,

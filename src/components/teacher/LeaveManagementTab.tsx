@@ -4,12 +4,12 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/integrations/django/client';
 import { useToast } from '@/hooks/use-toast';
 import { Check, X, Eye } from 'lucide-react';
 import { format } from 'date-fns';
 import logger from '@/lib/logger';
-import type { Tables } from '@/integrations/supabase/types';
+import type { Tables } from '@/integrations/django/types';
 import { getErrorMessage } from '@/lib/utils';
 
 interface LeaveManagementTabProps {
@@ -42,7 +42,7 @@ export const LeaveManagementTab: React.FC<LeaveManagementTabProps> = ({ teacherI
 
   const loadApplications = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await api
         .from('leave_applications')
         .select('*')
         .in('applicant_type', department ? ['student', 'teacher'] : ['student'])
@@ -55,7 +55,7 @@ export const LeaveManagementTab: React.FC<LeaveManagementTabProps> = ({ teacherI
       // Fetch profile names separately to avoid RLS blocking the join
       if (apps.length > 0) {
         const applicantIds = [...new Set(apps.map(a => a.applicant_id))];
-        const { data: profilesData } = await supabase
+        const { data: profilesData } = await api
           .from('profiles')
           .select('id, full_name, email')
           .in('id', applicantIds);
@@ -79,7 +79,7 @@ export const LeaveManagementTab: React.FC<LeaveManagementTabProps> = ({ teacherI
 
   const updateStatus = async (applicationId: string, newStatus: string, remarks?: string) => {
     try {
-      const { error } = await supabase
+      const { error } = await api
         .from('leave_applications')
         .update({
           status: newStatus,

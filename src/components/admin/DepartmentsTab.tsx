@@ -9,11 +9,11 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Plus, Upload } from 'lucide-react';
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/django/client";
 import { Department, School } from "@/types/examSchedule";
 import BulkUploadModal from "./BulkUploadModal";
 import logger from '@/lib/logger';
-import type { TablesInsert } from '@/integrations/supabase/types';
+import type { TablesInsert } from '@/integrations/django/types';
 
 
 interface DepartmentsTabProps {
@@ -39,7 +39,7 @@ export const DepartmentsTab = ({ departments, schools, onRefresh }: DepartmentsT
         }
 
         try {
-            const { error } = await supabase
+            const { error } = await api
                 .from('departments')
                 .insert({
                     dept_name: newDeptName.trim(),
@@ -66,7 +66,7 @@ export const DepartmentsTab = ({ departments, schools, onRefresh }: DepartmentsT
         }
 
         try {
-            const { error } = await supabase
+            const { error } = await api
                 .from('departments')
                 .update({
                     dept_name: editDeptName.trim(),
@@ -90,7 +90,7 @@ export const DepartmentsTab = ({ departments, schools, onRefresh }: DepartmentsT
 
     const handleDeleteDepartment = async (deptId: string) => {
         try {
-            const { error } = await supabase
+            const { error } = await api
                 .from('departments')
                 .delete()
                 .eq('dept_id', deptId);
@@ -107,7 +107,7 @@ export const DepartmentsTab = ({ departments, schools, onRefresh }: DepartmentsT
 
     const handleBulkUpload = async (data: Record<string, unknown>[]) => {
         try {
-            const { error } = await supabase.from('departments').insert(data as TablesInsert<'departments'>[]); // template columns; the database rejects bad rows
+            const { error } = await api.from('departments').insert(data); // template columns; the database rejects bad rows
             if (error) throw error;
             onRefresh();
         } catch (error) {

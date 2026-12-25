@@ -1,4 +1,4 @@
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/django/client";
 import logger from '@/lib/logger';
 
 
@@ -18,7 +18,7 @@ export async function generateSeatingArrangement(
 ): Promise<SeatingResult> {
   try {
     // 1. Get all courses scheduled for this exam date
-    const { data: datesheets, error: datesheetError } = await supabase
+    const { data: datesheets, error: datesheetError } = await api
       .from('datesheets')
       .select(`
         course_id,
@@ -38,7 +38,7 @@ export async function generateSeatingArrangement(
 
     // 2. Get enrolled students for these courses
     const courseIds = datesheets.map(d => d.course_id);
-    const { data: enrollments, error: enrollError } = await supabase
+    const { data: enrollments, error: enrollError } = await api
       .from('student_enrollments')
       .select(`
         student_id,
@@ -90,7 +90,7 @@ export async function generateSeatingArrangement(
     }
 
     // 3. Get venues (filtered by department if specified)
-    let venueQuery = supabase
+    let venueQuery = api
       .from('venues')
       .select('*')
       .order('venue_name');
@@ -149,7 +149,7 @@ export async function saveSeatingArrangement(
     });
 
     // One transaction that only touches seats that changed, so students are notified only about real changes.
-    const { error } = await supabase.rpc('save_seating', { p_exam_date: examDate, p_seats: assignments });
+    const { error } = await api.rpc('save_seating', { p_exam_date: examDate, p_seats: assignments });
     if (error) throw error;
 
     return { success: true };
@@ -168,7 +168,7 @@ export async function getSavedSeatingArrangement(
   deptId?: string
 ): Promise<VenueSeatingPlan[]> {
   try {
-    const query = supabase
+    const query = api
       .from('seat_assignments')
       .select(`
         *,

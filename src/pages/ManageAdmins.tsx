@@ -1,4 +1,4 @@
-import { newPasswordMinimum } from '@/lib/passwordPolicy';
+import { PASSWORD_MINIMUM } from '@/lib/passwordPolicy';
 import React, { useState, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,13 +8,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/django/client";
 import { Shield, Trash2, UserPlus, ArrowLeft, GraduationCap } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { LoadingScreen } from '@/components/ui/loading-screen';
 import { cn } from "@/lib/utils";
 import logger from "@/lib/logger";
-import { getAppBaseUrl } from "@/lib/appUrl";
 import { AdminUserSchema } from '@/schemas/database';
 
 
@@ -57,11 +56,11 @@ const ManageAdmins = () => {
   };
 
   const loadCurrentUser = async () => {
-    const { data: { user } } = await supabase.auth.getUser();
+    const { data: { user } } = await api.auth.getUser();
     if (user) {
       setCurrentUserId(user.id);
 
-      const { data: profile } = await supabase
+      const { data: profile } = await api
         .from('profiles')
         .select('theme_color')
         .eq('user_id', user.id)
@@ -75,7 +74,7 @@ const ManageAdmins = () => {
 
   const loadDepartments = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await api
         .from('departments')
         .select('dept_id, dept_name')
         .order('dept_name');
@@ -90,10 +89,10 @@ const ManageAdmins = () => {
   const loadAdmins = async () => {
     try {
       // Get all users with admin roles
-      const { data: roleData, error: roleError } = await supabase
+      const { data: roleData, error: roleError } = await api
         .from('user_roles')
         .select('user_id, role')
-        .in('role', import.meta.env.VITE_ACADEX_BACKEND === 'v1' ? ['admin', 'department_admin', 'hod'] : ['admin', 'department_admin']);
+        .in('role', ['admin', 'department_admin', 'hod']);
 
       if (roleError) throw roleError;
 
@@ -103,7 +102,7 @@ const ManageAdmins = () => {
       }
 
       // Get profile info for these users with department
-      const { data: profileData, error: profileError } = await supabase
+      const { data: profileData, error: profileError } = await api
         .from('profiles')
         .select(`
           user_id, 
@@ -146,7 +145,7 @@ const ManageAdmins = () => {
   const loadTeachers = async () => {
     try {
       // Get all users with teacher role
-      const { data: roleData, error: roleError } = await supabase
+      const { data: roleData, error: roleError } = await api
         .from('user_roles')
         .select('user_id, role')
         .eq('role', 'teacher');
@@ -159,7 +158,7 @@ const ManageAdmins = () => {
       }
 
       // Get profile info for these users with department
-      const { data: profileData, error: profileError } = await supabase
+      const { data: profileData, error: profileError } = await api
         .from('profiles')
         .select(`
           user_id, 
@@ -215,10 +214,10 @@ const ManageAdmins = () => {
       return;
     }
 
-    if (password.length < newPasswordMinimum(12)) {
+    if (password.length < PASSWORD_MINIMUM) {
       toast({
         title: "Error",
-        description: `Password must be at least ${newPasswordMinimum(12)} characters`,
+        description: `Password must be at least ${PASSWORD_MINIMUM} characters`,
         variant: "destructive",
       });
       return;
@@ -227,12 +226,10 @@ const ManageAdmins = () => {
     setCreating(true);
 
     try {
-      // Create user through Supabase Auth
-      const { error: authError } = await supabase.auth.signUp({
+      const { error: authError } = await api.auth.signUp({
         email: email.trim(),
         password,
         options: {
-          emailRedirectTo: `${getAppBaseUrl()}/`,
           data: {
             full_name: fullName.trim(),
             user_type: role,
@@ -242,9 +239,6 @@ const ManageAdmins = () => {
       });
 
       if (authError) throw authError;
-
-      // The triggers will automatically create the profile and user_role
-      await new Promise(resolve => setTimeout(resolve, 1000));
 
       toast({
         title: "Success",
@@ -274,7 +268,7 @@ const ManageAdmins = () => {
 
   const approveUser = async (userId: string, full_name: string, userType: string) => {
     try {
-      const { error } = await supabase
+      const { error } = await api
         .from('profiles')
         .update({ is_approved: true })
         .eq('user_id', userId);
@@ -299,7 +293,7 @@ const ManageAdmins = () => {
 
   const revokeUser = async (userId: string, full_name: string) => {
     try {
-      const { error } = await supabase
+      const { error } = await api
         .from('profiles')
         .update({ is_approved: false })
         .eq('user_id', userId);
@@ -330,7 +324,7 @@ const ManageAdmins = () => {
     try {
       // Remove role - cast to the expected type
       const roleValue = roleToRemove as 'admin' | 'department_admin' | 'student' | 'teacher';
-      const { error: roleError } = await supabase
+      const { error: roleError } = await api
         .from('user_roles')
         .delete()
         .eq('user_id', userId)
@@ -339,7 +333,7 @@ const ManageAdmins = () => {
       if (roleError) throw roleError;
 
       // Update profile to student
-      const { error: profileError } = await supabase
+      const { error: profileError } = await api
         .from('profiles')
         .update({ user_type: 'student' })
         .eq('user_id', userId);
@@ -499,7 +493,7 @@ const ManageAdmins = () => {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="password">Password * (min {newPasswordMinimum(12)} chars)</Label>
+                  <Label htmlFor="password">Password * (min {PASSWORD_MINIMUM} chars)</Label>
                   <Input
                     id="password"
                     type="password"
@@ -518,7 +512,7 @@ const ManageAdmins = () => {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="department_admin">Department Admin</SelectItem>
-                      {import.meta.env.VITE_ACADEX_BACKEND === 'v1' && <SelectItem value="hod">Head of Department</SelectItem>}
+                      <SelectItem value="hod">Head of Department</SelectItem>
                       <SelectItem value="admin">Super Admin</SelectItem>
                       <SelectItem value="teacher">Teacher</SelectItem>
                     </SelectContent>

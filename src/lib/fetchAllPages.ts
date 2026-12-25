@@ -1,4 +1,4 @@
-const PAGE = 1000; // Supabase returns at most this many rows per request.
+const PAGE = 1000; // rows per request
 
 /** Loads every row. A silently shortened list would hide exam clashes, so any failed page throws. */
 export async function fetchAllPages<T>(

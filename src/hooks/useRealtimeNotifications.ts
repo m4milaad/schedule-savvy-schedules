@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/integrations/django/client';
 import { toast } from 'sonner';
 
 interface UseRealtimeNotificationsProps {
@@ -9,17 +9,15 @@ interface UseRealtimeNotificationsProps {
 
 /**
  * Toasts each new notification while the dashboard is open.
- * The rows themselves are written by database triggers (seats, datesheet, leave, assignments, attendance), which also push them to the Android app.
+ * The rows themselves are written by inform() in api/campus/commands.py. The worker also sends them to phones.
  */
 export function useRealtimeNotifications({ userId, enabled = true }: UseRealtimeNotificationsProps): null {
   useEffect(() => {
     if (!enabled || !userId) return;
 
-    const channel = supabase
-      .channel(`notification-toasts:${userId}`)
+    const channel = api.channel()
       .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'user_notifications', filter: `user_id=eq.${userId}` },
+        'INSERT',
         (payload) => {
           const n = payload.new as { title: string; message: string; type: string; metadata?: {kind?: string; assignment_id?: string} };
           if (["Assignment","Notice","Resource"].includes(n.title)) window.dispatchEvent(new Event("acadex:"+n.title));
@@ -40,7 +38,7 @@ export function useRealtimeNotifications({ userId, enabled = true }: UseRealtime
       .subscribe();
 
     return () => {
-      void supabase.removeChannel(channel);
+      void api.removeChannel(channel);
     };
   }, [userId, enabled]);
 

@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/integrations/django/client';
 import { useToast } from '@/hooks/use-toast';
 import { Plus, Trash2, Edit, Download, Eye, FileText, Video, Presentation, File } from 'lucide-react';
 import logger from '@/lib/logger';
@@ -56,7 +56,7 @@ export const ResourcesTab: React.FC<ResourcesTabProps> = ({ teacherId, courses }
 
   const loadResources = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await api
         .from('resources')
         .select(`
           *,
@@ -121,30 +121,10 @@ export const ResourcesTab: React.FC<ResourcesTabProps> = ({ teacherId, courses }
     setUploadProgress(0);
 
     try {
-      const fileExt = selectedFile.name.split('.').pop();
-      const uniqueFileName = `${teacherId}/${courseId}/${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
-
-      if(import.meta.env.VITE_ACADEX_BACKEND==="v1"){
-        const url=await uploadCourseFile(selectedFile,setUploadProgress);
-        setFileUrl(url);
-        setUploadComplete(true);
-        return url;
-      }
-      const { error } = await supabase.storage
-        .from('resources')
-        .upload(uniqueFileName, selectedFile);
-
-
-
-      if (error) throw error;
-
-      const { data: urlData } = supabase.storage
-        .from('resources')
-        .getPublicUrl(uniqueFileName);
-
-      setUploadProgress(100);
+      const url = await uploadCourseFile(selectedFile, setUploadProgress);
+      setFileUrl(url);
       setUploadComplete(true);
-      return urlData.publicUrl;
+      return url;
     } catch (error: unknown) {
       logger.error('Upload error:', error);
       toast({
@@ -201,7 +181,7 @@ export const ResourcesTab: React.FC<ResourcesTabProps> = ({ teacherId, courses }
       };
 
       if (editingResource) {
-        const { error } = await supabase
+        const { error } = await api
           .from('resources')
           .update(resourceData)
           .eq('id', editingResource.id);
@@ -209,7 +189,7 @@ export const ResourcesTab: React.FC<ResourcesTabProps> = ({ teacherId, courses }
         if (error) throw error;
         toast({ title: 'Success', description: 'Resource updated successfully' });
       } else {
-        const { error } = await supabase
+        const { error } = await api
           .from('resources')
           .insert(resourceData);
 
@@ -245,7 +225,7 @@ export const ResourcesTab: React.FC<ResourcesTabProps> = ({ teacherId, courses }
     if (!confirm('Are you sure you want to delete this resource?')) return;
 
     try {
-      const { error } = await supabase
+      const { error } = await api
         .from('resources')
         .delete()
         .eq('id', resourceId);
@@ -358,7 +338,7 @@ export const ResourcesTab: React.FC<ResourcesTabProps> = ({ teacherId, courses }
               <div className="space-y-2">
                 <Label>Upload File</Label>
                 <UploadMotion file={selectedFile} change={chooseFile} progress={uploadProgress} busy={uploading}
-                  limit={import.meta.env.VITE_ACADEX_BACKEND==="v1"?20:50} accept={import.meta.env.VITE_ACADEX_BACKEND === "v1" ? ".pdf,.docx,.pptx,.mp4,.mov,.avi,.webm,.txt,.xlsx" : ".pdf,.doc,.docx,.ppt,.pptx,.mp4,.mov,.avi,.webm,.txt,.xlsx,.xls"}/>
+                  limit={20} accept=".pdf,.docx,.pptx,.mp4,.mov,.avi,.webm,.txt,.xlsx"/>
               </div>
 
               {/* Or use external URL */}

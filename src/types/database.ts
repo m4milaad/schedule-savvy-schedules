@@ -1,4 +1,4 @@
-import type { Tables } from '@/integrations/supabase/types';
+import type { Tables } from '@/integrations/django/types';
 
 // Extended types for new tables not yet in auto-generated types
 export interface Profile {

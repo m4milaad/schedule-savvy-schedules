@@ -6,10 +6,10 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/integrations/django/client';
 import { useToast } from '@/hooks/use-toast';
 import { Upload, FileText, Trash2, Check, AlertTriangle, Plus, X, Eye } from 'lucide-react';
-import { parseEseResultPdf, EseResultRow } from '@/utils/pdfParseUtils';
+import type { EseResultRow } from '@/utils/pdfParseUtils';
 import { TabLoader } from '@/components/ui/loading-screen';
 import logger from '@/lib/logger';
 
@@ -89,7 +89,7 @@ export const EseResultsTab: React.FC<EseResultsTabProps> = ({ teacherId }) => {
 
   const loadBatches = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await api
         .from('ese_results')
         .select('batch_id, programme, semester, created_at, subject_code')
         .order('created_at', { ascending: false });
@@ -146,6 +146,7 @@ export const EseResultsTab: React.FC<EseResultsTabProps> = ({ teacherId }) => {
 
     setUploading(true);
     try {
+      const { parseEseResultPdf } = await import('@/utils/pdfParseUtils');
       const result = await parseEseResultPdf(file);
       setParsedRows(result.rows);
       setParseErrors(result.errors);
@@ -203,7 +204,7 @@ export const EseResultsTab: React.FC<EseResultsTabProps> = ({ teacherId }) => {
       // Insert in chunks of 100
       for (let i = 0; i < records.length; i += 100) {
         const chunk = records.slice(i, i + 100);
-        const { error } = await supabase.from('ese_results').insert(chunk);
+        const { error } = await api.from('ese_results').insert(chunk);
         if (error) throw error;
       }
 
@@ -265,7 +266,7 @@ export const EseResultsTab: React.FC<EseResultsTabProps> = ({ teacherId }) => {
         batch_id: batchId,
       }));
 
-      const { error } = await supabase.from('ese_results').insert(records);
+      const { error } = await api.from('ese_results').insert(records);
       if (error) throw error;
 
       toast({
@@ -292,7 +293,7 @@ export const EseResultsTab: React.FC<EseResultsTabProps> = ({ teacherId }) => {
 
   const handleDeleteBatch = async (batchId: string) => {
     try {
-      const { error } = await supabase
+      const { error } = await api
         .from('ese_results')
         .delete()
         .eq('batch_id', batchId);
@@ -313,7 +314,7 @@ export const EseResultsTab: React.FC<EseResultsTabProps> = ({ teacherId }) => {
 
   const handleViewBatch = async (batch: UploadedBatch) => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await api
         .from('ese_results')
         .select('*')
         .eq('batch_id', batch.batch_id)

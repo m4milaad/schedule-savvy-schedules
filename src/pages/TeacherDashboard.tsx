@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/hooks/useAuth';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/integrations/django/client';
 import { useNavigate } from 'react-router-dom';
 import { NoticesTab } from '@/components/teacher/NoticesTab';
 import { MarksTab } from '@/components/teacher/MarksTab';
@@ -177,7 +177,7 @@ const TeacherDashboard = () => {
     
     try {
       // Load departments
-      const { data: deptData } = await supabase
+      const { data: deptData } = await api
         .from('departments')
         .select('dept_id, dept_name')
         .order('dept_name');
@@ -186,21 +186,11 @@ const TeacherDashboard = () => {
         setDepartments(deptData);
       }
 
-      // First, find the teacher record by matching email
-      const teacherEmail = profile.email || user?.email;
-      const { data: teacherRecord } = import.meta.env.VITE_ACADEX_BACKEND === "v1"
-        ? await supabase.from("teachers").select("teacher_id").eq("teacher_id",profile.id).maybeSingle()
-        : teacherEmail
-        ? await supabase
-            .from('teachers')
-            .select('teacher_id')
-            .eq('teacher_email', teacherEmail)
-            .maybeSingle()
-        : { data: null };
+      const { data: teacherRecord } = await api.from("teachers").select("teacher_id").eq("teacher_id", profile.id).maybeSingle();
 
       if (teacherRecord?.teacher_id) {
         // Get courses assigned to this teacher through teacher_courses
-        const { data: teacherCoursesData, error } = await supabase
+        const { data: teacherCoursesData, error } = await api
           .from('teacher_courses')
           .select(`
             course_id,
@@ -222,7 +212,7 @@ const TeacherDashboard = () => {
       } else {
         // Fallback: Try getting courses from dept_id if no teacher record
         if (profile.dept_id) {
-          const { data: deptCourses } = await supabase
+          const { data: deptCourses } = await api
             .from('courses')
             .select('course_id, course_code, course_name, semester, dept_id, program_type')
             .eq('dept_id', profile.dept_id);

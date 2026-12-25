@@ -2,12 +2,11 @@
 // - Development: prints everything to the browser console.
 // - Production: the console stays silent so users never see internal messages.
 //   Errors are sent to the audit_logs table instead, where only the super admin
-//   can read them (RLS: insert allowed for your own user_id, select admin-only).
+//   can read them.
 
 const isDev = import.meta.env.DEV;
 
-// The Supabase client calls logger.error when a request fails, and the sink
-// below writes through that same client, so a failed sink write could loop.
+// The sink below writes through the same client whose failures are logged, so a failed sink write could loop.
 // This guard drops any error raised while a sink write is in flight.
 let sinking = false;
 
@@ -30,11 +29,11 @@ async function sinkError(args: unknown[]): Promise<void> {
   if (sinking) return;
   sinking = true;
   try {
-    const { supabase } = await import('@/integrations/supabase/client');
-    const { data } = await supabase.auth.getSession();
+    const { api } = await import('@/integrations/django/client');
+    const { data } = await api.auth.getSession();
     const user = data.session?.user;
-    if (!user) return; // audit_logs RLS requires user_id = auth.uid()
-    await supabase.from('audit_logs').insert({
+    if (!user) return;
+    await api.from('audit_logs').insert({
       user_id: user.id,
       user_type: (user.user_metadata?.user_type as string) || 'unknown',
       table_name: 'client',

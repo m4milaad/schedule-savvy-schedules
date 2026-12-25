@@ -8,12 +8,12 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { DatePicker } from '@/components/ui/date-picker';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/integrations/django/client';
 import { useToast } from '@/hooks/use-toast';
 import { Calendar, Plus, Clock, CheckCircle, XCircle, AlertCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import logger from '@/lib/logger';
-import type { Tables } from '@/integrations/supabase/types';
+import type { Tables } from '@/integrations/django/types';
 import { getErrorMessage } from '@/lib/utils';
 
 
@@ -45,7 +45,7 @@ export const TeacherApplyLeaveTab: React.FC<TeacherApplyLeaveTabProps> = ({ teac
 
   const loadMyApplications = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await api
         .from('leave_applications')
         .select('*')
         .eq('applicant_id', teacherId)
@@ -97,7 +97,7 @@ export const TeacherApplyLeaveTab: React.FC<TeacherApplyLeaveTabProps> = ({ teac
     }
 
     try {
-      const { error } = await supabase
+      const { error } = await api
         .from('leave_applications')
         .insert({
           applicant_id: teacherId,

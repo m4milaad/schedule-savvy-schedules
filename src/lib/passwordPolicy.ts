@@ -1,3 +1,2 @@
-// Keep the original provider's rules for legacy builds.
-export const newPasswordMinimum = (legacy: number) =>
-  import.meta.env.VITE_ACADEX_BACKEND === 'v1' ? 15 : legacy;
+// Same as AUTH_PASSWORD_VALIDATORS in api/foundation/settings.py.
+export const PASSWORD_MINIMUM = 15;

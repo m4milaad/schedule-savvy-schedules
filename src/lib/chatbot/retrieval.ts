@@ -1,4 +1,4 @@
-import { supabase } from "@/integrations/supabase/client";
+import { api, djangoRequest } from "@/integrations/django/client";
 import logger from "@/lib/logger";
 import { SCRAPED_CUK_DATA, type ScrapedChunk } from "@/lib/chatbot/scraped_data";
 
@@ -35,13 +35,6 @@ type BackendChatResponse = {
   sources: BackendSource[];
   mode?: string;
 };
-
-const envApiUrl = (import.meta.env.VITE_CHATBOT_API_URL as string | undefined) || "";
-const rawApiBaseUrl = envApiUrl.replace(/\/+$/, "");
-const djangoMode = import.meta.env.VITE_ACADEX_BACKEND === "v1";
-const API_BASE_URL = djangoMode ? "/api/v1/portal" : rawApiBaseUrl;
-const isLocalhostChatbotUrl = /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)?$/i.test(API_BASE_URL);
-const isHttpsProduction = typeof window !== "undefined" && window.location.protocol === "https:";
 
 const REQUEST_TIMEOUT_MS = 12000;
 
@@ -99,12 +92,12 @@ async function fallbackGroundedSearch(question: string): Promise<ChatbotResponse
     };
   }
 
-  // 2. Try querying Supabase for live notices and matching rag_documents
-  const supabaseSources: ChatbotSource[] = [];
-  let supabaseAnswerExt = "";
+  // 2. Try the latest notices
+  const noticeSources: ChatbotSource[] = [];
+  let noticeText = "";
 
   try {
-    const { data: notices } = await supabase
+    const { data: notices } = await api
       .from("notices")
       .select("title, content, created_at")
       .order("created_at", { ascending: false })
@@ -115,8 +108,8 @@ async function fallbackGroundedSearch(question: string): Promise<ChatbotResponse
         Boolean(n && n.title) && tokens.some((word) => (n.title || "").toLowerCase().includes(word))
       );
       if (matchingNotice) {
-        supabaseAnswerExt = `\n\n### Latest Notice: ${matchingNotice.title}\n${matchingNotice.content}`;
-        supabaseSources.push({
+        noticeText = `\n\n### Latest Notice: ${matchingNotice.title}\n${matchingNotice.content}`;
+        noticeSources.push({
           title: `Notice: ${matchingNotice.title}`,
           url: "https://cukashmir.ac.in",
           sourceType: "web",
@@ -125,7 +118,7 @@ async function fallbackGroundedSearch(question: string): Promise<ChatbotResponse
       }
     }
   } catch {
-    // Ignore Supabase connection issues silently
+    // The answer is still useful without a notice.
   }
 
   // Default fallback for unmatched queries
@@ -136,7 +129,7 @@ async function fallbackGroundedSearch(question: string): Promise<ChatbotResponse
       sourceType: "web",
       score: 0.9,
     },
-    ...supabaseSources,
+    ...noticeSources,
   ];
 
   return {
@@ -145,7 +138,7 @@ async function fallbackGroundedSearch(question: string): Promise<ChatbotResponse
 
 I could not find **"${question}"** in the university records I have.
 
-For admissions, departments, exams and contacts, see the official website: [cukashmir.ac.in](https://cukashmir.ac.in). Your exam schedule, seat and leave applications are in your dashboard.${supabaseAnswerExt}`,
+For admissions, departments, exams and contacts, see the official website: [cukashmir.ac.in](https://cukashmir.ac.in). Your exam schedule, seat and leave applications are in your dashboard.${noticeText}`,
     sources: defaultSources,
     matchCount: defaultSources.length,
     elapsedMs: Math.round(performance.now() - startedAt),
@@ -160,53 +153,39 @@ export const askKnowledgeBase = async (
 ): Promise<ChatbotResponse> => {
   const startedAt = performance.now();
 
-  // If a valid custom API URL is set (and not localhost when running on HTTPS production), try fetching backend API
-  const canAttemptBackend = Boolean(API_BASE_URL) && (!isHttpsProduction || !isLocalhostChatbotUrl);
-
-  if (canAttemptBackend) {
-    const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-    try {
-      const csrf = djangoMode ? ((await (await fetch("/api/v1/auth/csrf/")).json()) as {csrf:string}).csrf : undefined;
-      const response = await fetch(`${API_BASE_URL}/chat${djangoMode ? "/" : ""}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...(csrf ? {"X-CSRFToken": csrf} : {}) },
-        signal: controller.signal,
-        body: JSON.stringify({
-          query: question,
-          history: history.slice(-8),
-        }),
-      });
-      if (response.ok) {
-        const payload = (await response.json()) as BackendChatResponse;
-        if (djangoMode && !payload.sources?.length) return fallbackGroundedSearch(question);
-        const sources: ChatbotSource[] = (payload.sources || []).map((source) => {
-          const normalizedUrl = source.source_url || "";
-          const isPdf = normalizedUrl.toLowerCase().endsWith(".pdf");
-          const isDoc = normalizedUrl.toLowerCase().endsWith(".docx") || normalizedUrl.toLowerCase().endsWith(".doc");
-          return {
-            title: source.page_title || "Official CUK Document",
-            url: normalizedUrl,
-            sourceType: isPdf ? "pdf" : isDoc ? "doc" : "web",
-            score: Number(source.score || 0),
-          };
-        });
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const payload = (await djangoRequest("portal/chat/", {
+      query: question,
+      history: history.slice(-8),
+    }, controller.signal)) as unknown as BackendChatResponse;
+    if (payload.sources?.length) {
+      const sources: ChatbotSource[] = payload.sources.map((source) => {
+        const normalizedUrl = source.source_url || "";
+        const isPdf = normalizedUrl.toLowerCase().endsWith(".pdf");
+        const isDoc = normalizedUrl.toLowerCase().endsWith(".docx") || normalizedUrl.toLowerCase().endsWith(".doc");
         return {
-          answer: payload.answer || "No answer returned.",
-          sources,
-          matchCount: sources.length,
-          elapsedMs: Math.round(performance.now() - startedAt),
-          mode: payload.mode || "hybrid_rag",
+          title: source.page_title || "Official CUK Document",
+          url: normalizedUrl,
+          sourceType: isPdf ? "pdf" : isDoc ? "doc" : "web",
+          score: Number(source.score || 0),
         };
-      }
-    } catch (error) {
-      logger.warn("Backend API request failed or unreachable, falling back to grounded knowledge engine:", error);
-    } finally {
-      window.clearTimeout(timeout);
+      });
+      return {
+        answer: payload.answer || "No answer returned.",
+        sources,
+        matchCount: sources.length,
+        elapsedMs: Math.round(performance.now() - startedAt),
+        mode: payload.mode || "hybrid_rag",
+      };
     }
+  } catch (error) {
+    logger.warn("Backend API request failed or unreachable, falling back to grounded knowledge engine:", error);
+  } finally {
+    window.clearTimeout(timeout);
   }
 
-  // Fallback seamlessly to Supabase + Grounded Knowledge Engine
   return fallbackGroundedSearch(question);
 };
 

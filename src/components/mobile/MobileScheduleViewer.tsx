@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Calendar, Clock, Book, User, RefreshCw } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/django/client";
 import { ExamScheduleItem } from "@/types/examSchedule";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { getExamTimeSlot } from "@/utils/scheduleUtils";
@@ -23,12 +23,12 @@ export const MobileScheduleViewer = () => {
   const fetchSchedule = async () => {
     try {
       setLoading(true);
-      const { data, error } = await supabase.rpc('get_exam_schedule_data');
+      const { data, error } = await api.rpc('get_exam_schedule_data');
 
       if (error) throw error;
 
       if (data && data.length > 0) {
-        const scheduleItems: ExamScheduleItem[] = data.map((item, index) => ({
+        const scheduleItems: ExamScheduleItem[] = (data as { course_code: string; exam_date: string; venue_name: string }[]).map((item, index) => ({
           id: `exam-${index}`,
           course_code: item.course_code,
           teacher_name: "TBD", // Will be populated from course-teacher mapping  

@@ -7,12 +7,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Checkbox } from "@/components/ui/checkbox";
 import { Plus, Upload, Search } from 'lucide-react';
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/django/client";
 import { Holiday } from "@/types/examSchedule";
 import BulkUploadModal from "./BulkUploadModal";
 import { useSearchShortcut } from "@/hooks/useSearchShortcut";
 import logger from '@/lib/logger';
-import type { TablesInsert } from '@/integrations/supabase/types';
+import type { TablesInsert } from '@/integrations/django/types';
 
 
 interface HolidaysTabProps {
@@ -59,7 +59,7 @@ export const HolidaysTab = ({ holidays, onRefresh }: HolidaysTabProps) => {
         }
 
         try {
-            const { error } = await supabase
+            const { error } = await api
                 .from('holidays')
                 .insert({
                     holiday_name: newHolidayName.trim(),
@@ -90,7 +90,7 @@ export const HolidaysTab = ({ holidays, onRefresh }: HolidaysTabProps) => {
         }
 
         try {
-            const { error } = await supabase
+            const { error } = await api
                 .from('holidays')
                 .update({
                     holiday_name: editHolidayName.trim(),
@@ -114,7 +114,7 @@ export const HolidaysTab = ({ holidays, onRefresh }: HolidaysTabProps) => {
 
     const handleDeleteHoliday = async (holidayId: string) => {
         try {
-            const { error } = await supabase
+            const { error } = await api
                 .from('holidays')
                 .delete()
                 .eq('holiday_id', holidayId);
@@ -131,7 +131,7 @@ export const HolidaysTab = ({ holidays, onRefresh }: HolidaysTabProps) => {
 
     const handleBulkUpload = async (data: Record<string, unknown>[]) => {
         try {
-            const { error } = await supabase.from('holidays').insert(data as TablesInsert<'holidays'>[]); // template columns; the database rejects bad rows
+            const { error } = await api.from('holidays').insert(data); // template columns; the database rejects bad rows
             if (error) throw error;
             onRefresh();
         } catch (error) {

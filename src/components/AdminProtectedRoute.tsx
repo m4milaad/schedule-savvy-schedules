@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/integrations/django/client';
 import logger from '@/lib/logger';
 import { AdminShellSkeleton } from '@/components/admin/AdminPanel';
 
@@ -20,7 +20,7 @@ export const AdminProtectedRoute: React.FC<AdminProtectedRouteProps> = ({ childr
   const checkAdminAccess = async () => {
     try {
       // Local session read, no network round trip. This only gates the UI; RLS guards the data.
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       const user = session?.user;
       
       if (!user) {
@@ -30,7 +30,7 @@ export const AdminProtectedRoute: React.FC<AdminProtectedRouteProps> = ({ childr
       }
 
       // Check user_roles table first (primary source of truth)
-      const { data: roles } = await supabase
+      const { data: roles } = await api
         .from('user_roles')
         .select('role')
         .eq('user_id', user.id)
@@ -40,7 +40,7 @@ export const AdminProtectedRoute: React.FC<AdminProtectedRouteProps> = ({ childr
         setIsAdmin(true);
       } else {
         // Fallback: check profiles.user_type for consistency
-        const { data: profile } = await supabase
+        const { data: profile } = await api
           .from('profiles')
           .select('user_type')
           .eq('user_id', user.id)

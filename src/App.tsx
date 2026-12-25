@@ -86,8 +86,7 @@ const App = () => {
             <Suspense fallback={<div role="status" className="flex min-h-screen items-center justify-center">Loading…</div>}>
             <Routes>
               <Route path="/" element={<Auth />} />
-              {import.meta.env.VITE_ACADEX_BACKEND === "v1" &&
-                <Route path="/security" element={<AccountSecurity />} />}
+              <Route path="/security" element={<AccountSecurity />} />
               <Route path="/auth" element={<Navigate to="/" replace />} />
               <Route
                 path="/student-dashboard"

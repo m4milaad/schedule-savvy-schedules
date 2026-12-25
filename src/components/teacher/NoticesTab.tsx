@@ -8,7 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { DatePicker } from '@/components/ui/date-picker';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/integrations/django/client';
 import { useToast } from '@/hooks/use-toast';
 import { Plus, Trash2, Edit, Eye } from 'lucide-react';
 import { format } from 'date-fns';
@@ -16,7 +16,7 @@ import { TabLoader } from '@/components/ui/loading-screen';
 import logger from '@/lib/logger';
 import { getErrorMessage } from '@/lib/utils';
 import type { TeacherCourse } from '@/types/database';
-import type { Tables } from '@/integrations/supabase/types';
+import type { Tables } from '@/integrations/django/types';
 
 
 interface NoticesTabProps {
@@ -49,7 +49,7 @@ export const NoticesTab: React.FC<NoticesTabProps> = ({ teacherId, courses, dept
 
   const loadNotices = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await api
         .from('notices')
         .select('*')
         .eq('teacher_id', teacherId)
@@ -113,13 +113,13 @@ export const NoticesTab: React.FC<NoticesTabProps> = ({ teacherId, courses, dept
         };
 
         if (editingNotice && semestersToSave.length === 1) {
-          const { error } = await supabase
+          const { error } = await api
             .from('notices')
             .update(noticeData)
             .eq('id', editingNotice.id);
           if (error) throw error;
         } else {
-          const { error } = await supabase
+          const { error } = await api
             .from('notices')
             .insert(noticeData);
           if (error) throw error;
@@ -158,7 +158,7 @@ export const NoticesTab: React.FC<NoticesTabProps> = ({ teacherId, courses, dept
     if (!confirm('Are you sure you want to delete this notice?')) return;
 
     try {
-      const { error } = await supabase
+      const { error } = await api
         .from('notices')
         .delete()
         .eq('id', noticeId);
@@ -178,7 +178,7 @@ export const NoticesTab: React.FC<NoticesTabProps> = ({ teacherId, courses, dept
 
   const toggleActive = async (notice: Notice) => {
     try {
-      const { error } = await supabase
+      const { error } = await api
         .from('notices')
         .update({ is_active: !notice.is_active })
         .eq('id', notice.id);

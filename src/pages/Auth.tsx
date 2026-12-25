@@ -1,4 +1,4 @@
-import { newPasswordMinimum } from '@/lib/passwordPolicy';
+import { PASSWORD_MINIMUM } from '@/lib/passwordPolicy';
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from "react-router-dom";
 import { LegalLinks } from "@/components/LegalLinks";
@@ -10,12 +10,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/integrations/django/client';
 import { useToast } from '@/hooks/use-toast';
 import { PasswordStrengthChecker } from '@/components/PasswordStrengthChecker';
 import logger from '@/lib/logger';
 import { cn } from '@/lib/utils';
-import { getAppBaseUrl } from '@/lib/appUrl';
 
 
 interface Department {
@@ -81,7 +80,7 @@ const Auth = () => {
   const loadDepartments = async () => {
     setLoadingDepartments(true);
     try {
-      const { data, error } = await supabase
+      const { data, error } = await api
         .from('departments')
         .select('dept_id, dept_name')
         .order('dept_name');
@@ -109,9 +108,7 @@ const Auth = () => {
     }
     setLoading(true);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(resetEmail, {
-        redirectTo: `${getAppBaseUrl()}/reset-password`,
-      });
+      const { error } = await api.auth.resetPasswordForEmail(resetEmail);
       if (error) throw error;
       toast({ title: "Success", description: "Password reset link sent! Please check your email." });
       setShowForgotPassword(false);
@@ -134,8 +131,8 @@ const Auth = () => {
           toast({ title: "Error", description: "Passwords do not match", variant: "destructive" });
           return;
         }
-        if (password.length < newPasswordMinimum(8)) {
-          toast({ title: "Error", description: `Password must be at least ${newPasswordMinimum(8)} characters long`, variant: "destructive" });
+        if (password.length < PASSWORD_MINIMUM) {
+          toast({ title: "Error", description: `Password must be at least ${PASSWORD_MINIMUM} characters long`, variant: "destructive" });
           return;
         }
         const hasUpperCase = /[A-Z]/.test(password);
@@ -433,8 +430,7 @@ const SignInForm: React.FC<SignInFormProps> = ({
       <button type="button" onClick={onForgotPassword} className="mt-3 text-[11px] text-white/50 transition-colors hover:text-white">
         Forgot?
       </button>
-      {import.meta.env.VITE_ACADEX_BACKEND === "v1" &&
-        <a href="/security" className="ml-4 text-xs text-white/80 hover:underline">Lost your authenticator?</a>}
+      <a href="/security" className="ml-4 text-xs text-white/80 hover:underline">Lost your authenticator?</a>
     </div>
   </div>
 );

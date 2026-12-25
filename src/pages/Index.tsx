@@ -16,9 +16,9 @@ import { CourseTeacher, Holiday } from "@/types/examSchedule";
 import { getExamTimeSlot } from "@/utils/scheduleUtils";
 import { ScheduleTable } from "@/components/exam-schedule/ScheduleTable";
 import { ScheduleSettings } from "@/components/exam-schedule/ScheduleSettings";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/django/client";
 import { fetchAllPages } from "@/lib/fetchAllPages";
-import type { Tables } from "@/integrations/supabase/types";
+import type { Tables } from "@/integrations/django/types";
 import { CourseEnrollmentCard } from "@/components/exam-schedule/CourseEnrollmentCard";
 import { AdminSidebar } from "@/components/admin/layout/AdminSidebar";
 import { AdminTopbar } from "@/components/admin/layout/AdminTopbar";
@@ -52,9 +52,9 @@ export default function Index({ embedded = false }: IndexProps) {
 
   useEffect(() => {
     const loadProfile = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await api.auth.getUser();
       if (user) {
-        const { data: profile } = await supabase
+        const { data: profile } = await api
           .from("profiles")
           .select("*")
           .eq("user_id", user.id)
@@ -115,7 +115,7 @@ export default function Index({ embedded = false }: IndexProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startDate, selectedCourseTeachers]);
 
-  const loadEnrollments = () => fetchAllPages((from, to) => supabase
+  const loadEnrollments = () => fetchAllPages((from, to) => api
     .from("student_enrollments").select("student_id, course_id").eq("is_active", true).order("id").range(from, to));
 
   const loadEnrollmentCounts = async () => {
@@ -392,7 +392,7 @@ export default function Index({ embedded = false }: IndexProps) {
         { key: "First Paper", label: "First Paper", width: 12 },
         { key: "Venue", label: "Venue", width: 15 },
       ];
-      const workbook = createWorkbook();
+      const workbook = await createWorkbook();
       addWorksheetFromJson(workbook, "Exam Schedule", excelData, columns);
       await downloadWorkbook(workbook, `exam-schedule-${new Date().toISOString().split("T")[0]}.xlsx`);
       toast({ title: "Success", description: "Excel file downloaded successfully!" });
@@ -411,7 +411,7 @@ export default function Index({ embedded = false }: IndexProps) {
     setSelectedCourseTeachers(courseTeachers.filter(ct => (courseEnrollmentCounts[ct.course_id] || 0) > 0).map(ct => ct.id));
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    await api.auth.signOut();
     navigate("/");
   };
 

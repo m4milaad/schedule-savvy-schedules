@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/django/client";
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, User, Lock } from 'lucide-react';
 import { ThemeColorPicker } from '@/components/ThemeColorPicker';
@@ -40,7 +40,7 @@ const DepartmentAdminProfile = () => {
 
   const loadDepartments = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await api
         .from('departments')
         .select('*')
         .order('dept_name');
@@ -54,13 +54,13 @@ const DepartmentAdminProfile = () => {
 
   const loadProfile = async () => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await api.auth.getUser();
       if (!user) {
         navigate('/');
         return;
       }
 
-      const { data: profileData, error } = await supabase
+      const { data: profileData, error } = await api
         .from('profiles')
         .select('*')
         .eq('user_id', user.id)
@@ -93,7 +93,7 @@ const DepartmentAdminProfile = () => {
     setSaving(true);
 
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await api.auth.getUser();
       if (!user) return;
 
       // Department admins can't change their department - only super admin can
@@ -105,7 +105,7 @@ const DepartmentAdminProfile = () => {
         updated_at: new Date().toISOString()
       };
 
-      const { error } = await supabase
+      const { error } = await api
         .from('profiles')
         .update(updateData)
         .eq('user_id', user.id);

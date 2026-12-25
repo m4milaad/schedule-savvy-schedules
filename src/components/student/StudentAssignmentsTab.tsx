@@ -7,13 +7,13 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/integrations/django/client';
 import { useToast } from '@/hooks/use-toast';
 import { FileText, Upload, Clock } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { TabLoader } from '@/components/ui/loading-screen';
 import logger from '@/lib/logger';
-import type { Tables } from '@/integrations/supabase/types';
+import type { Tables } from '@/integrations/django/types';
 import { getErrorMessage } from '@/lib/utils';
 
 
@@ -62,7 +62,7 @@ export const StudentAssignmentsTab: React.FC<StudentAssignmentsTabProps> = ({ st
   const loadAssignments = async () => {
     try {
       // First get enrollments
-      const { data: enrollments, error: enrollError } = await supabase
+      const { data: enrollments, error: enrollError } = await api
         .from('student_enrollments')
         .select('course_id')
         .eq('student_id', studentId)
@@ -78,7 +78,7 @@ export const StudentAssignmentsTab: React.FC<StudentAssignmentsTabProps> = ({ st
 
       const courseIds = enrollments.map(e => e.course_id).filter((id): id is string => !!id);
       // Get active assignments for enrolled courses
-      const { data: assignmentsData, error } = await supabase
+      const { data: assignmentsData, error } = await api
         .from('assignments')
         .select(`
           *,
@@ -94,7 +94,7 @@ export const StudentAssignmentsTab: React.FC<StudentAssignmentsTabProps> = ({ st
 
       // Only fetch submissions if there are assignments
       const submissions = assignmentIds.length > 0
-        ? (await supabase
+        ? (await api
             .from('assignment_submissions')
             .select('*')
             .eq('student_id', studentId)
@@ -131,10 +131,8 @@ export const StudentAssignmentsTab: React.FC<StudentAssignmentsTabProps> = ({ st
     }
   };
 
-  const isOverdue = (dueDate: string) => dueDate < (import.meta.env.VITE_ACADEX_BACKEND === "v1"
-    ? new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(new Date())
-    : format(new Date(), "yyyy-MM-dd"));
-  const closed = (dueDate: string) => import.meta.env.VITE_ACADEX_BACKEND === "v1" && isOverdue(dueDate);
+  const isOverdue = (dueDate: string) => dueDate <
+    new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(new Date());
 
   const handleSubmit = async () => {
     if (!selectedAssignment || !selectedFile) {
@@ -146,7 +144,7 @@ export const StudentAssignmentsTab: React.FC<StudentAssignmentsTabProps> = ({ st
       return;
     }
 
-    if (closed(selectedAssignment.due_date)) {
+    if (isOverdue(selectedAssignment.due_date)) {
       toast({ title: "Submission closed", description: "The deadline has passed in campus time (IST)." });
       setSubmitDialogOpen(false);
       return;
@@ -154,55 +152,10 @@ export const StudentAssignmentsTab: React.FC<StudentAssignmentsTabProps> = ({ st
     setUploading(true);
 
     try {
-      if (import.meta.env.VITE_ACADEX_BACKEND === "v1") {
-        await uploadCourseFile(selectedFile, setProgress, {
-          id: selectedAssignment.id,
-          submissionId: selectedAssignment.submission?.id,
-        });
-      } else {
-        const fileExt = selectedFile.name.split('.').pop();
-        const fileName = `${studentId}/${selectedAssignment.id}/${Date.now()}.${fileExt}`;
-
-        const { error: uploadError } = await supabase.storage
-          .from('assignments')
-          .upload(fileName, selectedFile);
-
-        if (uploadError) throw uploadError;
-
-        // Get public URL
-        const { data: urlData } = supabase.storage
-          .from('assignments')
-          .getPublicUrl(fileName);
-
-        const uploaded = urlData.publicUrl;
-        // Create or update submission
-        if (selectedAssignment.submission) {
-          // Update existing submission
-          const { error } = await supabase
-            .from('assignment_submissions')
-            .update({
-              file_url: uploaded,
-              submission_date: new Date().toISOString(),
-              status: 'submitted',
-            })
-            .eq('id', selectedAssignment.submission.id);
-
-          if (error) throw error;
-        } else {
-          // Create new submission
-          const { error } = await supabase
-            .from('assignment_submissions')
-            .insert({
-              assignment_id: selectedAssignment.id,
-              student_id: studentId || '',
-              file_url: uploaded,
-              status: 'submitted',
-            });
-
-          if (error) throw error;
-        }
-
-      }
+      await uploadCourseFile(selectedFile, setProgress, {
+        id: selectedAssignment.id,
+        submissionId: selectedAssignment.submission?.id,
+      });
 
       toast({
         title: 'Success',
@@ -329,10 +282,10 @@ export const StudentAssignmentsTab: React.FC<StudentAssignmentsTabProps> = ({ st
                     <div className="flex flex-wrap gap-2">
                       {assignment.file_url && <FilePreview url={assignment.file_url} label="View assignment"/>}
                       {assignment.submission?.file_url && <FilePreview url={assignment.submission.file_url} label="Preview submission"/>}
-                      {closed(assignment.due_date) && !assignment.submission && (
+                      {isOverdue(assignment.due_date) && !assignment.submission && (
                         <span className="text-sm text-muted-foreground">Submissions closed (IST)</span>
                       )}
-                      {!closed(assignment.due_date) && assignment.submission?.marks_obtained == null && (
+                      {!isOverdue(assignment.due_date) && assignment.submission?.marks_obtained == null && (
                         <Dialog open={submitDialogOpen && selectedAssignment?.id === assignment.id} onOpenChange={(open) => {
                           if(uploading)return;
                           setSubmitDialogOpen(open);
@@ -358,7 +311,7 @@ export const StudentAssignmentsTab: React.FC<StudentAssignmentsTabProps> = ({ st
                             <div className="space-y-4">
                               <div className="space-y-2">
                                 <Label>Upload File</Label>
-                                <UploadMotion file={selectedFile} change={setSelectedFile} busy={uploading} progress={progress} accept={import.meta.env.VITE_ACADEX_BACKEND === "v1" ? ".pdf,.docx,.pptx" : ".pdf,.doc,.docx,.ppt,.pptx"}/>
+                                <UploadMotion file={selectedFile} change={setSelectedFile} busy={uploading} progress={progress} accept=".pdf,.docx,.pptx"/>
                               </div>
                               <Button 
                                 className="w-full" 

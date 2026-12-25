@@ -1,9 +1,9 @@
 import React from 'react';
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { newPasswordMinimum } from '@/lib/passwordPolicy';
+import { PASSWORD_MINIMUM } from '@/lib/passwordPolicy';
 
-const passwordMinimum = newPasswordMinimum(8);
+const passwordMinimum = PASSWORD_MINIMUM;
 
 interface PasswordStrengthCheckerProps {
   password: string;

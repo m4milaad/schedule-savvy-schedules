@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const rpc = vi.fn();
-vi.mock('@/integrations/supabase/client', () => ({ supabase: { rpc: (...args: unknown[]) => rpc(...args) } }));
+vi.mock('@/integrations/django/client', () => ({ api: { rpc: (...args: unknown[]) => rpc(...args) } }));
 vi.mock('@/lib/logger', () => ({ default: { error: vi.fn() } }));
 
 // Node 25+ ships its own (unusable) localStorage global that hides jsdom's, so bring a small one.

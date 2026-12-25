@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/integrations/django/client';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { Award, Filter } from 'lucide-react';
@@ -46,7 +46,7 @@ export const StudentEseResultTab: React.FC<StudentEseResultTabProps> = ({ studen
 
   const loadEnrollmentNo = async () => {
     try {
-      const { data } = await supabase
+      const { data } = await api
         .from('students')
         .select('student_enrollment_no')
         .eq('student_id', studentId)
@@ -80,7 +80,7 @@ export const StudentEseResultTab: React.FC<StudentEseResultTabProps> = ({ studen
     setLoading(true);
 
     try {
-      let query = supabase
+      let query = api
         .from('ese_results')
         .select('*')
         .ilike('enrollment_no', enrollmentNo)

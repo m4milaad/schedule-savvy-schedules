@@ -1,17 +1,9 @@
 // CUK Acadex Service Worker - Offline-First Caching
-// Cache version and Supabase URL are injected at build time by vite.config.ts.
-// In development the placeholders remain as-is, but the SW is only registered in production.
+// The cache version is injected at build time by vite.config.ts.
+// In development the placeholder remains as-is, but the SW is only registered in production.
 const CACHE_VERSION = '__BUILD_HASH__';
 const STATIC_CACHE = `cuk-static-${CACHE_VERSION}`;
 const IMAGE_CACHE = `cuk-images-${CACHE_VERSION}`;
-
-// Origin only: VITE_SUPABASE_URL may carry a trailing slash or path, which url.origin never has.
-let SUPABASE_ORIGIN = null;
-try {
-  SUPABASE_ORIGIN = new URL('__SUPABASE_URL__').origin;
-} catch {
-  // Placeholder not replaced (dev) or empty: no bypass.
-}
 
 // Static assets to precache on install
 const PRECACHE_ASSETS = [
@@ -70,10 +62,6 @@ self.addEventListener('fetch', (event) => {
 
   // Skip chrome-extension, data URIs, etc
   if (!url.protocol.startsWith('http')) return;
-
-  // Never cache Supabase: its answers depend on who is signed in (the cache key is only the URL),
-  // and a cached answer would show stale data right after a save. Offline data lives in src/lib/offlineCache.ts.
-  if (url.origin === SUPABASE_ORIGIN) return;
 
   // Skip auth endpoints — never cache these
   if (url.pathname.includes('/auth/') || url.pathname.includes('/~oauth')) return;

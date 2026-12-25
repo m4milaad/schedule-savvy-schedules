@@ -9,7 +9,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/integrations/django/client';
 import { formatDistanceToNow } from 'date-fns';
 import { cn } from '@/lib/utils';
 
@@ -45,52 +45,32 @@ export function NotificationCenter({ userId, minimal = false, pinned = [] }: Not
     loadNotifications();
 
     // Subscribe to new notifications
-    const channel = supabase
-      // Unique per mount: a reused topic throws when callbacks are added after subscribe (StrictMode, two bells).
-      .channel(`user-notifications:${userId}:${Math.random().toString(36).slice(2)}`)
+    const channel = api.channel()
       .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'user_notifications',
-          filter: `user_id=eq.${userId}`
-        },
+        'INSERT',
         (payload) => {
-          const newNotification = payload.new as Notification;
+          const newNotification = payload.new as unknown as Notification;
           setNotifications(prev => prev.some(n => n.id === newNotification.id) ? prev : [newNotification, ...prev]);
         }
       )
       .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'user_notifications',
-          filter: `user_id=eq.${userId}`
-        },
+        'UPDATE',
         (payload) => {
-          const updated = payload.new as Notification;
+          const updated = payload.new as unknown as Notification;
           setNotifications(prev => prev.map(n => n.id === updated.id ? updated : n));
         }
       )
       .on(
-        'postgres_changes',
-        {
-          event: 'DELETE',
-          schema: 'public',
-          table: 'user_notifications',
-          filter: `user_id=eq.${userId}`
-        },
+        'DELETE',
         (payload) => {
-          const deleted = payload.old as Notification;
+          const deleted = payload.old as unknown as Notification;
           setNotifications(prev => prev.filter(n => n.id !== deleted.id));
         }
       )
       .subscribe();
 
     return () => {
-      supabase.removeChannel(channel);
+      api.removeChannel(channel);
     };
   }, [userId]);
 
@@ -98,7 +78,7 @@ export function NotificationCenter({ userId, minimal = false, pinned = [] }: Not
     if (!userId) return;
 
     setLoading(true);
-    const { data, error } = await supabase
+    const { data, error } = await api
       .from('user_notifications')
       .select('*')
       .eq('user_id', userId)
@@ -112,7 +92,7 @@ export function NotificationCenter({ userId, minimal = false, pinned = [] }: Not
   };
 
   const markAsRead = async (id: string) => {
-    const { error } = await supabase
+    const { error } = await api
       .from('user_notifications')
       .update({ is_read: true })
       .eq('id', id);
@@ -124,7 +104,7 @@ export function NotificationCenter({ userId, minimal = false, pinned = [] }: Not
 
   const markAllAsRead = async () => {
     if (!userId) return;
-    const { error } = await supabase
+    const { error } = await api
       .from('user_notifications')
       .update({ is_read: true })
       .eq('user_id', userId)
@@ -136,7 +116,7 @@ export function NotificationCenter({ userId, minimal = false, pinned = [] }: Not
   };
 
   const deleteNotification = async (id: string) => {
-    const { error } = await supabase
+    const { error } = await api
       .from('user_notifications')
       .delete()
       .eq('id', id);
@@ -148,7 +128,7 @@ export function NotificationCenter({ userId, minimal = false, pinned = [] }: Not
 
   const clearAll = async () => {
     if (!userId) return;
-    const { error } = await supabase
+    const { error } = await api
       .from('user_notifications')
       .delete()
       .eq('user_id', userId);
