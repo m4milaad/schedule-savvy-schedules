@@ -14,7 +14,7 @@ services:
       timeout: 3s
       retries: 25
   verify:
-    build: ../../api
+    build: {context: ../../api, dockerfile: Dockerfile.v1}
     depends_on:
       fixture-db: {condition: service_healthy}
     working_dir: /lab

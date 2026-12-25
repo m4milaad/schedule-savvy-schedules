@@ -12,11 +12,7 @@ if (!rootEl) {
   throw new Error('Missing #root element')
 }
 
-if (import.meta.env.VITE_ACADEX_BACKEND === 'django') {
-  void import('./DjangoPortal').then(({ default: Portal }) => {
-    createRoot(rootEl).render(<Portal />)
-  })
-} else if (import.meta.env.VITE_ACADEX_BACKEND !== 'v1' && (!supabaseUrl || !supabaseKey)) {
+if (import.meta.env.VITE_ACADEX_BACKEND !== 'v1' && (!supabaseUrl || !supabaseKey)) {
   rootEl.innerHTML = `
     <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:1.5rem;font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0;">
       <div style="max-width:28rem;line-height:1.5;">
@@ -46,4 +42,4 @@ if (import.meta.env.VITE_ACADEX_BACKEND === 'django') {
     })
 }
 
-if (import.meta.env.VITE_ACADEX_BACKEND !== 'django') registerServiceWorker()
+registerServiceWorker()

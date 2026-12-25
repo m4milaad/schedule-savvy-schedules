@@ -8,7 +8,7 @@ Use synthetic data only. The Django adapter still has a development/test guard. 
 2. Run `npm run dev` in a second terminal, or `node node_modules/vite/bin/vite.js` if packages are installed and npm is unavailable. Open [React](http://127.0.0.1:8080/). Separate Firefox profiles keep the five synthetic sessions independent. Cookies for 127.0.0.1 span ports.
 3. Sign in before opening [Swagger UI](http://127.0.0.1:8080/api/v1/docs/) or [OpenAPI](http://127.0.0.1:8080/api/v1/schema/). [Health](http://127.0.0.1:8080/api/v1/health/) checks Django and PostgreSQL. The API proxy on 8092 serves no React assets.
 4. Open [Grafana](http://127.0.0.1:3000/d/acadex-health) with the initial username `admin` and `M2_GRAFANA_PASSWORD` from the private env file. Grafana persists its own password after initialization. Prometheus has no host port.
-5. For repeat starts with the same images use `--no-build`. The optional `--portal` switch starts a React bundle on 8093 for offline tests. `--android` also enables this bundle. `--generation` adds an optional local model. The legacy compose.preview.yaml is a different preview stack.
+5. For repeat starts with the same images use `--no-build`. The optional `--portal` switch starts a React bundle on 8093 for offline tests. `--android` also enables this bundle. `--generation` adds an optional local model.
 
 After setup, run these commands from the repository root. React runs locally on port 8080.
 

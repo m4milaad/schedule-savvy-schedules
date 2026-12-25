@@ -17,13 +17,13 @@ USER node
 CMD ["node", "/planner.cjs"]
 FROM source AS build
 COPY public public
-ARG PORTAL=django
+ARG PORTAL=v1
 RUN VITE_ACADEX_BACKEND=$PORTAL npm run build
 # Keep the dashboard loading skeleton without allowing arbitrary inline scripts.
 COPY deploy/dashboard-boot.cjs ./
 RUN node dashboard-boot.cjs
 FROM nginx:alpine
 COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
-ARG UPSTREAM=api
+ARG UPSTREAM=edge
 RUN sed -i "s/ api:8000/ ${UPSTREAM}:8000/" /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
