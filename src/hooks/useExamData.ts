@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { CourseTeacher, ExamScheduleItem, Holiday } from "@/types/examSchedule";
+import { fetchAllPages } from "@/lib/fetchAllPages";
 import { getCachedData, isOnline, setCachedData, DEFAULT_TTL } from "@/lib/offlineCache";
 import logger from '@/lib/logger';
 
@@ -61,7 +62,7 @@ export const useExamData = () => {
         dept_name: course.departments?.dept_name || 'Unknown',
         semester: course.semester || 1,
         program_type: course.program_type || 'B.Tech',
-        gap_days: course.gap_days || 2,
+        gap_days: course.gap_days ?? 2,
         course_id: course.course_id,
         teacher_id: '' // No teacher assigned yet
       }));
@@ -180,21 +181,13 @@ export const useExamData = () => {
         // Get all course IDs
         const courseIds = Array.from(courseCodeToId.values());
 
-        // Enrollments with their students, in pages: the API returns at most 1000 rows per request.
-        const PAGE = 1000;
-        const enrollmentsData = [];
-        for (let from = 0; ; from += PAGE) {
-          const { data: page, error: pageError } = await supabase
-            .from('student_enrollments')
-            .select('course_id, students(student_id, student_name, student_enrollment_no, abc_id)')
-            .in('course_id', courseIds)
-            .eq('is_active', true)
-            .order('id')
-            .range(from, from + PAGE - 1);
-          if (pageError) throw pageError;
-          enrollmentsData.push(...page);
-          if (page.length < PAGE) break;
-        }
+        const enrollmentsData = await fetchAllPages((from, to) => supabase
+          .from('student_enrollments')
+          .select('course_id, students(student_id, student_name, student_enrollment_no, abc_id)')
+          .in('course_id', courseIds)
+          .eq('is_active', true)
+          .order('id')
+          .range(from, to));
 
         // Group enrollments by course_id with student details
         const enrollmentsByCourse = new Map<string, { student_id: string; student_name: string; student_enrollment_no: string; abc_id?: string }[]>();
@@ -284,10 +277,13 @@ export const useExamData = () => {
     }
   };
 
-  const updateCourseGap = (courseId: string, newGap: number) => {
+  const updateCourseGap = async (courseId: string, newGap: number) => {
     try {
-      // For now, we'll just update the local state
-      // In a real implementation, you'd want to store gap days in the database
+      const { data, error } = await supabase.from('courses')
+        .update({ gap_days: newGap }).eq('course_id', courseId).select('course_id');
+      if (error) throw error;
+      // Row rules can match nothing without reporting an error.
+      if (!data.length) throw new Error('Course was not updated');
       setCourseTeachers(prev =>
         prev.map(ct => ct.id === courseId ? { ...ct, gap_days: newGap } : ct)
       );

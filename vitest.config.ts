@@ -2,6 +2,9 @@
 import { defineConfig } from "vite";
 import path from "path";
 
+// Campus time. Date bugs in India do not show up when CI runs in UTC.
+process.env.TZ ??= "Asia/Kolkata";
+
 export default defineConfig({
   test: {
     globals: true,
