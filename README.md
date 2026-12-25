@@ -1,20 +1,48 @@
 # <img src="./public/CUKLogo.ico" alt="icon" width="25"> Central University of Kashmir - Acadex
 
-**Accepted architecture** — [Acadex architecture decision](docs/architecture/0001-acadex.md) · [Identity API and local worker](docs/foundation/identity.md) · [OpenAPI](docs/foundation/openapi.yaml)
-
-**Run it anywhere with Docker**: in an empty folder run `docker run --rm -v "${PWD}:/out" ghcr.io/m4milaad/acadex`, then `docker compose up -d --wait`. See [the Acadex package](docs/foundation/package.md) and its limits.
-
-**Run Acadex locally** with `python scripts/migration/start_campus.py` for the Docker backend and `npm run dev` for React. Open [Acadex](http://127.0.0.1:8080/) and sign in using the private `campus-accounts.local` file. See [local startup, monitoring and recovery](docs/foundation/campus-operations.md) and [setup, verification and release gaps](docs/foundation/react-migration.md). The default production build and Android build still use Supabase.
+> **You are on `acadex-next-gen`**, the version of Acadex that runs on its own Django server in Docker. The [live demo](https://ds-cuk.vercel.app/) is built from `main` and uses Supabase.
 
 > A comprehensive academic management system with exam scheduling, marks management, attendance tracking, assignments, library, and real-time collaboration.
 
 [![Live Demo](https://img.shields.io/badge/demo-live-success)](https://ds-cuk.vercel.app/)
+[![Acadex package](https://github.com/m4milaad/schedule-savvy-schedules/actions/workflows/package.yml/badge.svg?branch=acadex-next-gen)](https://github.com/m4milaad/schedule-savvy-schedules/actions/workflows/package.yml)
 [![Version](https://img.shields.io/badge/version-6.6.8-blue)]()
 [![License](https://img.shields.io/badge/license-MIT-green)]()
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.5-blue)]()
 [![React](https://img.shields.io/badge/React-18.3-blue)]()
 
 ---
+
+## 🐳 Quick Start with Docker
+
+You need Docker with Compose 2.24 or later, on an Intel or AMD machine. No Git, Python or Node.
+
+1. In an **empty folder**, create the setup files, random secrets and test accounts:
+   ```sh
+   docker run --rm -v "${PWD}:/out" ghcr.io/m4milaad/acadex
+   ```
+2. Start Acadex:
+   ```sh
+   docker compose up -d --wait
+   ```
+3. Open http://127.0.0.1:8093 and sign in with an account from `campus-accounts.local` in that folder. Admin accounts also need a 6-digit code: add their `authenticator` key to any authenticator app.
+
+`docker compose down` stops it and keeps the data. Keep `.env.m2.local` safe: without it the database and backups cannot be read.
+
+> [!WARNING]
+> Not ready for the public internet yet. It opens only on the machine it runs on, uses test accounts and sends no real email.
+
+You run only the first package. It downloads the others for you:
+
+| Package | What it does |
+| --- | --- |
+| [`acadex`](https://github.com/m4milaad/schedule-savvy-schedules/pkgs/container/acadex) | Installer, **the only one you run** |
+| [`acadex-web`](https://github.com/m4milaad/schedule-savvy-schedules/pkgs/container/acadex-web) | The website |
+| [`acadex-api`](https://github.com/m4milaad/schedule-savvy-schedules/pkgs/container/acadex-api) | Django server and background jobs |
+| [`acadex-planner`](https://github.com/m4milaad/schedule-savvy-schedules/pkgs/container/acadex-planner) | Exam timetable planner |
+| [`acadex-ai`](https://github.com/m4milaad/schedule-savvy-schedules/pkgs/container/acadex-ai) | Help search for the chatbot |
+
+Each code push to `acadex-next-gen` builds, tests and publishes them. Upgrades, remote servers and limits: [the Acadex package](docs/foundation/package.md).
 
 ## 🚀 Overview
 
@@ -98,7 +126,7 @@ This section summarizes major user-visible improvements delivered between v6.0.0
 
 ### ⚡ Enterprise-Grade Performance
 - **AI-Powered Assistant**: Answers from the indexed university pages, with a configurable language model
-- **Real-Time Sync**: Supabase Realtime pushes updates instantly to all connected clients
+- **Real-Time Sync**: Updates reach open pages without a refresh, through Django here and Supabase Realtime on the live site
 - **Secure Operations**: Row-level security and role-based access control
 - **Mobile Native**: Native Android application with Kotlin WebView shell
 - **Performance Analytics**: Comprehensive tracking and visualization of academic performance
@@ -116,35 +144,34 @@ This section summarizes major user-visible improvements delivered between v6.0.0
 - **Mobile**: Kotlin + Android WebView shell for native app packaging
 - **Scraping**: Playwright, BeautifulSoup4, httpx
 
-## 🏁 Getting Started
+## 🏁 Development
 
-### Prerequisites
-- Node.js >= 18.0.0
-- npm >= 9.0.0
-- Supabase project credentials
+You need Docker, Python 3 and Node.js 22.
 
-### Installation & Development
-1. **Clone the repo**
+1. **Get the code**
    ```bash
-   git clone https://github.com/m4milaad/schedule-savvy-schedules.git
+   git clone -b acadex-next-gen https://github.com/m4milaad/schedule-savvy-schedules.git
    cd schedule-savvy-schedules
    ```
-2. **Install dependencies**
+2. **Build and start everything from source**
+   ```bash
+   python scripts/migration/start_campus.py --portal
+   ```
+   Open http://127.0.0.1:8093 and sign in with an account from `campus-accounts.local`.
+3. **Or work on the React app with live reload**
    ```bash
    npm install
-   ```
-3. **Environment Setup**
-   Create a `.env` file with your Supabase keys:
-   ```env
-   VITE_SUPABASE_URL=your_url
-   VITE_SUPABASE_ANON_KEY=your_key
-   ```
-4. **Run development server**
-   ```bash
+   python scripts/migration/start_campus.py
    npm run dev
    ```
+   Open http://127.0.0.1:8080.
 
-### Build & Deploy
+The source checkout and the Docker package share the project name `acadex`, so do not run both on one machine.
+
+### Build the Supabase version
+
+These commands still build the web and Android apps for Supabase. They need `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in a `.env` file.
+
 ```bash
 npm run build          # Production build
 npm run preview        # Preview build locally
@@ -154,12 +181,16 @@ npm run android:build  # Build release APK
 
 ## 🏗 Project Structure
 
+- `api`: Django server: accounts, exams, marks, permissions and background jobs
+- `compose.*.yaml`, `deploy`: Docker services and their settings
+- `backend`: Chatbot server for the live site, and the help search used in Docker
+- `docker-bake.hcl`, `.github/workflows/package.yml`: Build and publish the packages
 - `src/components/admin`: Admin-specific tabs and management tools
 - `src/components/teacher`: Teacher tools (marks, attendance, notices, assignments, resources)
 - `src/components/student`: Student views (courses, exams, marks, performance, library, leave)
 - `src/utils/scheduleAlgorithm.ts`: Core scheduling logic
 - `src/utils/seatingAlgorithm.ts`: Seating distribution logic
-- `supabase/migrations`: Database schema and RLS policies
+- `supabase/migrations`: Database schema and RLS policies for the live site
 
 ## 🎯 Core Modules
 
@@ -213,6 +244,17 @@ npm run android:build  # Build release APK
 - Bulk data operations via Excel
 - System-wide analytics and reporting
 
+## 📚 Documentation
+
+- [Docker package](docs/foundation/package.md)
+- [Local startup, monitoring and recovery](docs/foundation/campus-operations.md)
+- [Setup, verification and release gaps](docs/foundation/react-migration.md)
+- [Production readiness](docs/foundation/production-readiness.md)
+- [Architecture decision](docs/architecture/0001-acadex.md)
+- [Sign-in and identity](docs/foundation/identity.md) and [OpenAPI](docs/foundation/openapi.yaml)
+- [Assignment storage, backup recovery and load testing](docs/assignment-storage.md)
+- [Compute tuning](docs/performance/compute-tuning.md)
+
 ## 👨‍💻 Developers
 
 **Milad Ajaz Bhat** | [Portfolio](https://m4milaad.github.io) | mb4milad.bhattt@gmail.com
@@ -221,5 +263,3 @@ npm run android:build  # Build release APK
 ## 📄 License
 
 This project is developed for Central University of Kashmir. Licensed under the MIT License.
-
-[Assignment storage, migration, backup recovery and load testing](docs/assignment-storage.md)
