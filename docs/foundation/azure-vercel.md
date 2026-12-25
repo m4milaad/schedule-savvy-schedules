@@ -36,6 +36,16 @@ Caddy gets the HTTPS certificate by itself. No test accounts are created.
 
 `docker compose ps` shows `offsite` as unhealthy when no copy has arrived for 26 hours. The signature has an end date, so note when to renew it.
 
+### Getting the data back
+
+On a new server, in an empty folder:
+
+1. Copy your saved `.env.m2.local` and `.env` into the folder, then run the installer from step 1.
+2. Download the whole backup container into a folder called `backups`.
+3. Run `bash deploy/restore.sh ./backups`, then `docker compose up -d --wait`.
+
+Try this once before you need it.
+
 ## 3. The website on Vercel (optional)
 
 1. Import the repository and choose the `acadex-next-gen` branch. [vercel.json](../../vercel.json) sets the rest.
