@@ -85,12 +85,12 @@ def save_dates(scope, args):
     skipped, wanted = [], {}
     for item in args["p_exams"]:
         code = item["course_code"]
-        course = scope.courses.filter(course_code=code).first()
-        if not course:
-            course = scope.courses.filter(course_code=code.replace("BT-", "BTCS-")).first()
-        if not course:
+        # The scheduler merges BT- and BTCS- into one paper, so both courses sit it on that day.
+        codes = {code, code.replace("BT-", "BTCS-", 1)} if code.startswith("BT-") else {code}
+        courses = scope.courses.filter(course_code__in=codes)
+        if not courses:
             skipped.append(code)
-        else:
+        for course in courses:
             wanted.setdefault(course.pk, date.fromisoformat(item["exam_date"]))
     if skipped and not wanted:
         raise ValidationError("None of the selected papers matched a course.")

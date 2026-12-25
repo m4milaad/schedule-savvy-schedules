@@ -1,23 +1,16 @@
 import { describe, it, expect } from "vitest";
 
 /**
- * We test the internal helpers by importing the module. The exported functions
- * `generateEnhancedSchedule` and `generateOptimizedSchedule` are synchronous and
- * tested via an end-to-end style below. Internal helpers are tested through
- * the public API.
+ * Internal helpers are tested through `generateEnhancedSchedule`.
  *
  * Key helpers under test (indirectly via public API):
  * - calculateCoursePriority
  * - mergeSimilarCourses
- * - hasStudentConflict
- * - satisfiesGapRequirement
+ * - student conflicts and gaps
  * - scheduleWithBacktracking
  */
 
-import {
-  generateEnhancedSchedule,
-  generateOptimizedSchedule,
-} from "../scheduleAlgorithm";
+import { generateEnhancedSchedule } from "../scheduleAlgorithm";
 import type { CourseTeacher } from "@/types/examSchedule";
 
 // ---------------------------------------------------------------------------
@@ -66,13 +59,40 @@ describe("generateEnhancedSchedule", () => {
     ]);
   });
 
-  it("currently treats zero gap as two calendar days for shared enrollments", () => {
+  it("allows consecutive days, but never the same day, with a zero gap", () => {
     const courses = ["CS101", "CS102"].map(code =>
       makeCourse({ id: code, course_id: code, course_code: code, gap_days: 0 }));
     const result = generateEnhancedSchedule(courses, new Date(2026, 5, 1, 12),
       new Date(2026, 5, 3, 12), [], { s1: ["CS101", "CS102"] });
-    expect(result.map(item => item.date.getDate())).toEqual([1, 3]);
+    expect(result.map(item => item.date.getDate())).toEqual([1, 2]);
   });
+
+  // The calendar picks local midnight, which is still the previous day in UTC for India.
+  it("saves the day that was picked", () => {
+    const monday = new Date(2027, 2, 1);
+    const [exam] = generateEnhancedSchedule([makeCourse()], monday, monday, [], {});
+    expect([exam?.exam_date, exam?.day_of_week]).toEqual(["2027-03-01", "Monday"]);
+  });
+
+  it("counts students of both merged codes when checking clashes", () => {
+    const courses = ["BT-101", "BTCS-101", "CS-9"].map(code =>
+      makeCourse({ id: code, course_id: code, course_code: code, gap_days: 0 }));
+    for (const own of ["BT-101", "BTCS-101"]) {
+      const result = generateEnhancedSchedule(courses, new Date(2027, 2, 1), new Date(2027, 2, 5), [],
+        { s1: [own, "CS-9"] });
+      expect(result).toHaveLength(2);
+      expect(new Set(result.map(item => item.exam_date)).size).toBe(2);
+    }
+  });
+
+  it("gives up on an impossible schedule instead of freezing", () => {
+    const codes = Array.from({ length: 9 }, (_, i) => `CS-${i}`);
+    const courses = codes.map(code => makeCourse({ id: code, course_id: code, course_code: code, gap_days: 5 }));
+    const started = Date.now();
+    expect(() => generateEnhancedSchedule(courses, new Date(2027, 2, 1), new Date(2027, 3, 8), [], { s1: codes }))
+      .toThrow(/in time/);
+    expect(Date.now() - started).toBeLessThan(5000);
+  }, 20000);
 
   it("schedules a single course on the first available date", () => {
     const courses = [makeCourse()];
@@ -303,39 +323,5 @@ describe("generateEnhancedSchedule", () => {
     const date2 = result.find((r) => r.semester === 1);
     expect(date1).toBeTruthy();
     expect(date2).toBeTruthy();
-  });
-});
-
-// ---------------------------------------------------------------------------
-// generateOptimizedSchedule — delegates to enhanced
-// ---------------------------------------------------------------------------
-
-describe("generateOptimizedSchedule", () => {
-  it("produces the same result as generateEnhancedSchedule", () => {
-    const courses = [
-      makeCourse({ id: "c1", course_code: "CS101", course_id: "c1" }),
-      makeCourse({ id: "c2", course_code: "CS102", course_id: "c2" }),
-    ];
-    const { start, end } = dateRange("2026-06-01", 30);
-
-    const enhanced = generateEnhancedSchedule(
-      courses,
-      start,
-      end,
-      [],
-      {}
-    );
-    const optimized = generateOptimizedSchedule(
-      courses,
-      start,
-      end,
-      [],
-      {}
-    );
-
-    expect(optimized).toHaveLength(enhanced.length);
-    expect(optimized.map((e) => e.course_code).sort()).toEqual(
-      enhanced.map((e) => e.course_code).sort()
-    );
   });
 });

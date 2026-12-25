@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { format, parseISO } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -16,6 +17,7 @@ import { getExamTimeSlot } from "@/utils/scheduleUtils";
 import { ScheduleTable } from "@/components/exam-schedule/ScheduleTable";
 import { ScheduleSettings } from "@/components/exam-schedule/ScheduleSettings";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllPages } from "@/lib/fetchAllPages";
 import type { Tables } from "@/integrations/supabase/types";
 import { CourseEnrollmentCard } from "@/components/exam-schedule/CourseEnrollmentCard";
 import { AdminSidebar } from "@/components/admin/layout/AdminSidebar";
@@ -97,7 +99,7 @@ export default function Index({ embedded = false }: IndexProps) {
       return acc;
     }, {} as Record<number, CourseTeacher[]>);
     const reqs = Object.values(bySem).map(cs => {
-      const maxGap = Math.max(...cs.map(c => c.gap_days || 2));
+      const maxGap = Math.max(...cs.map(c => c.gap_days ?? 2));
       return Math.max(cs.length, (cs.length - 1) * maxGap + 1);
     });
     return Math.max(...reqs);
@@ -113,15 +115,14 @@ export default function Index({ embedded = false }: IndexProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startDate, selectedCourseTeachers]);
 
+  const loadEnrollments = () => fetchAllPages((from, to) => supabase
+    .from("student_enrollments").select("student_id, course_id").eq("is_active", true).order("id").range(from, to));
+
   const loadEnrollmentCounts = async () => {
     try {
-      const { data, error } = await supabase
-        .from("student_enrollments")
-        .select("course_id, student_id")
-        .eq("is_active", true);
-      if (error) throw error;
+      const data = await loadEnrollments();
       const counts: Record<string, Set<string>> = {};
-      data?.forEach((e: Record<string, unknown>) => {
+      data.forEach(e => {
         if (typeof e.course_id === 'string' && typeof e.student_id === 'string') {
           if (!counts[e.course_id]) counts[e.course_id] = new Set();
           counts[e.course_id]?.add(e.student_id);
@@ -167,7 +168,7 @@ export default function Index({ embedded = false }: IndexProps) {
     });
     const merged = Array.from(unique.values());
     const totalCourses = merged.length;
-    const avgGap = merged.reduce((s, c) => s + (c.gap_days || 2), 0) / totalCourses;
+    const avgGap = merged.reduce((s, c) => s + (c.gap_days ?? 2), 0) / totalCourses;
     const minimumDays = totalCourses === 1 ? 1 : Math.ceil(totalCourses + (avgGap * (totalCourses - 1)) / 2);
     return {
       totalCourses,
@@ -175,7 +176,7 @@ export default function Index({ embedded = false }: IndexProps) {
       studentBreakdown: merged.map(c => ({
         courseCode: c.course_code,
         studentCount: courseEnrollmentCounts[c.course_id] || 0,
-        gapDays: c.gap_days || 2,
+        gapDays: c.gap_days ?? 2,
       })),
     };
   };
@@ -231,12 +232,10 @@ export default function Index({ embedded = false }: IndexProps) {
     }
     try {
       setLoading(true);
-      const { data: enrollments, error: enrollErr } = await supabase
-        .from("student_enrollments").select("student_id, course_id").eq("is_active", true);
-      if (enrollErr) logger.error("Enrollment load error:", enrollErr);
+      const enrollments = await loadEnrollments();
       const codeById = new Map(courseTeachers.map(ct => [ct.course_id, ct.course_code]));
       const newMap: Record<string, string[]> = {};
-      enrollments?.forEach((e: Record<string, unknown>) => {
+      enrollments.forEach(e => {
         if (typeof e.course_id !== 'string') return;
         const code = codeById.get(e.course_id);
         if (typeof e.student_id === 'string' && code) {
@@ -265,7 +264,7 @@ export default function Index({ embedded = false }: IndexProps) {
         ? {
             ...exam,
             date: targetDate,
-            exam_date: targetDate.toISOString().split("T")[0] ?? '',
+            exam_date: format(targetDate, "yyyy-MM-dd"),
             dayOfWeek: targetDate.toLocaleDateString("en-US", { weekday: "long" }),
             day_of_week: targetDate.toLocaleDateString("en-US", { weekday: "long" }),
             timeSlot: getExamTimeSlot(targetDate),
@@ -329,7 +328,7 @@ export default function Index({ embedded = false }: IndexProps) {
         );
         const shared = draggedStu.filter(sid => examStu.includes(sid));
         if (shared.length > 0) {
-          const diff = Math.abs(Math.floor((targetDate.getTime() - new Date(exam.exam_date).getTime()) / 86400000));
+          const diff = Math.abs(Math.floor((targetDate.getTime() - parseISO(exam.exam_date).getTime()) / 86400000));
           if (diff < dragged.gap_days) {
             toast({
               title: "Gap Requirement Not Met",

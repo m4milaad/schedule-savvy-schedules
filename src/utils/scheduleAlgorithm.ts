@@ -1,3 +1,4 @@
+import { format } from "date-fns";
 import { CourseTeacher, ExamScheduleItem } from "@/types/examSchedule";
 import { generateExamDates, getExamTimeSlot } from "./scheduleUtils";
 import { groupCoursesByNormalizedCode, normalizeCourseCode } from "./courseUtils";
@@ -7,9 +8,13 @@ import { groupCoursesByNormalizedCode, normalizeCourseCode } from "./courseUtils
  * and optimized conflict resolution
  */
 
+/** Give up before the planner service times out (8 seconds in api/campus/planning.py). */
+const SEARCH_LIMIT_MS = 3000;
+
 interface SchedulingContext {
   examDates: Date[];
-  studentCourseMap: Record<string, string[]>;
+  deadline: number;
+  studentsByCourse: Map<string, Set<string>>;
   dateScheduleCount: Record<string, number>;
   studentExamDates: Record<string, Set<string>>;
   scheduledCourses: Set<string>;
@@ -25,19 +30,16 @@ interface CourseWithPriority extends CourseTeacher {
  * Calculates priority score for course scheduling
  * Higher priority = scheduled earlier
  */
-function calculateCoursePriority(course: CourseTeacher, studentCourseMap: Record<string, string[]>): number {
+function calculateCoursePriority(course: CourseTeacher, enrolledStudents: number): number {
   let priority = 0;
   
   // Priority based on semester (higher semesters get higher priority)
   priority += course.semester * 10;
   
   // Priority based on gap days (courses with higher gaps scheduled earlier)
-  priority += (course.gap_days || 2) * 5;
+  priority += (course.gap_days ?? 2) * 5;
   
   // Priority based on number of enrolled students (more students = higher priority)
-  const enrolledStudents = Object.values(studentCourseMap).filter(courses => 
-    courses.includes(course.course_code)
-  ).length;
   priority += enrolledStudents * 2;
   
   // Priority based on course credits (assuming higher credits need more preparation time)
@@ -75,55 +77,36 @@ function mergeSimilarCourses(courses: CourseTeacher[]): CourseTeacher[] {
 }
 
 /**
- * Checks if scheduling a course on a date would create student conflicts
+ * Students per merged course code, so BT and BTCS enrolments count as one course
  */
-function hasStudentConflict(
-  course: CourseTeacher,
-  dateStr: string,
-  context: SchedulingContext
-): boolean {
-  const studentsInCourse = Object.keys(context.studentCourseMap).filter(studentId => {
-    const courses = context.studentCourseMap[studentId];
-    return courses?.includes(course.course_code) ||
-      courses?.includes(normalizeCourseCode(course.course_code));
+function groupStudentsByCourse(studentCourseMap: Record<string, string[]>): Map<string, Set<string>> {
+  const groups = new Map<string, Set<string>>();
+  Object.entries(studentCourseMap).forEach(([studentId, codes]) => {
+    codes.forEach(code => {
+      const normalizedCode = normalizeCourseCode(code);
+      const students = groups.get(normalizedCode) ?? new Set<string>();
+      groups.set(normalizedCode, students.add(studentId));
+    });
   });
-  
-  return studentsInCourse.some(studentId => {
-    const studentDates = context.studentExamDates[studentId];
-    return studentDates?.has(dateStr) ?? false;
-  });
+  return groups;
 }
 
 /**
- * Checks if the gap requirement is satisfied for a course
+ * Checks that no student gets two exams on one day, or less than the gap apart
  */
-function satisfiesGapRequirement(
-  course: CourseTeacher,
+function fitsStudents(
+  course: CourseWithPriority,
   dateStr: string,
   context: SchedulingContext
 ): boolean {
-  const gapDays = course.gap_days || 2;
-  const currentDate = new Date(dateStr);
-  const studentsInCourse = Object.keys(context.studentCourseMap).filter(studentId => {
-    const courses = context.studentCourseMap[studentId];
-    return courses?.includes(course.course_code) ||
-      courses?.includes(normalizeCourseCode(course.course_code));
-  });
-  
-  for (const studentId of studentsInCourse) {
-    const studentDates = context.studentExamDates[studentId];
-    if (!studentDates) continue;
-    
-    for (const examDateStr of studentDates) {
-      const examDate = new Date(examDateStr);
-      const dayDifference = Math.abs((currentDate.getTime() - examDate.getTime()) / (1000 * 60 * 60 * 24));
-      
-      if (dayDifference < gapDays) {
-        return false;
-      }
+  const gapDays = course.gap_days ?? 2;
+  const currentDate = new Date(dateStr).getTime();
+  for (const studentId of context.studentsByCourse.get(course.normalizedCode) ?? []) {
+    for (const examDateStr of context.studentExamDates[studentId] ?? []) {
+      const days = Math.abs(currentDate - new Date(examDateStr).getTime()) / (1000 * 60 * 60 * 24);
+      if (days === 0 || days < gapDays) return false;
     }
   }
-  
   return true;
 }
 
@@ -142,6 +125,10 @@ function scheduleWithBacktracking(
   const course = courses[courseIndex];
   if (!course) return false;
   
+  if (Date.now() > context.deadline) {
+    throw new Error("No schedule found in time. Extend the dates or reduce the gaps.");
+  }
+  
   // Skip if already scheduled (merged courses)
   if (context.scheduledCourses.has(course.normalizedCode)) {
     return scheduleWithBacktracking(courses, courseIndex + 1, context);
@@ -151,11 +138,10 @@ function scheduleWithBacktracking(
   for (let dateIndex = 0; dateIndex < context.examDates.length; dateIndex++) {
     const examDate = context.examDates[dateIndex];
     if (!examDate) continue;
-    const dateStr = examDate.toISOString().split('T')[0] ?? '';
+    const dateStr = format(examDate, "yyyy-MM-dd");
     
     // Check constraints
-    if (hasStudentConflict(course, dateStr, context)) continue;
-    if (!satisfiesGapRequirement(course, dateStr, context)) continue;
+    if (!fitsStudents(course, dateStr, context)) continue;
     
     // Check daily exam limit (max 2 exams per day)
     const dailyLimit = examDate.getDay() === 5 ? 1 : 2; // Friday: 1 exam, others: 2 exams
@@ -175,7 +161,7 @@ function scheduleWithBacktracking(
       courseCode: course.course_code,
       dayOfWeek: examDate.toLocaleDateString('en-US', { weekday: 'long' }),
       timeSlot: getExamTimeSlot(examDate),
-      gap_days: course.gap_days || 2,
+      gap_days: course.gap_days ?? 2,
       is_first_paper: context.schedule.length === 0
     };
     
@@ -185,11 +171,7 @@ function scheduleWithBacktracking(
     context.dateScheduleCount[dateStr] = (context.dateScheduleCount[dateStr] ?? 0) + 1;
     
     // Update student exam dates
-    const studentsInCourse = Object.keys(context.studentCourseMap).filter(studentId => {
-      const courses = context.studentCourseMap[studentId];
-      return courses?.includes(course.course_code) ||
-        courses?.includes(normalizeCourseCode(course.course_code));
-    });
+    const studentsInCourse = context.studentsByCourse.get(course.normalizedCode) ?? new Set<string>();
     
     studentsInCourse.forEach(studentId => {
       if (!context.studentExamDates[studentId]) {
@@ -234,11 +216,15 @@ export function generateEnhancedSchedule(
   const mergedCourses = mergeSimilarCourses(courses);
   
   // Step 2: Calculate priorities and sort
-  const coursesWithPriority: CourseWithPriority[] = mergedCourses.map(course => ({
-    ...course,
-    priority: calculateCoursePriority(course, studentCourseMap),
-    normalizedCode: normalizeCourseCode(course.course_code)
-  }));
+  const studentsByCourse = groupStudentsByCourse(studentCourseMap);
+  const coursesWithPriority: CourseWithPriority[] = mergedCourses.map(course => {
+    const normalizedCode = normalizeCourseCode(course.course_code);
+    return {
+      ...course,
+      priority: calculateCoursePriority(course, studentsByCourse.get(normalizedCode)?.size ?? 0),
+      normalizedCode
+    };
+  });
   
   // Sort by priority (highest first)
   coursesWithPriority.sort((a, b) => b.priority - a.priority);
@@ -253,7 +239,8 @@ export function generateEnhancedSchedule(
   // Step 4: Initialize scheduling context
   const context: SchedulingContext = {
     examDates,
-    studentCourseMap,
+    deadline: Date.now() + SEARCH_LIMIT_MS,
+    studentsByCourse,
     dateScheduleCount: {},
     studentExamDates: {},
     scheduledCourses: new Set(),
@@ -277,35 +264,4 @@ export function generateEnhancedSchedule(
   });
   
   return context.schedule;
-}
-
-/**
- * Performance optimized version for large datasets
- */
-export function generateOptimizedSchedule(
-  courses: CourseTeacher[],
-  startDate: Date,
-  endDate: Date,
-  holidays: Date[],
-  studentCourseMap: Record<string, string[]>
-): ExamScheduleItem[] {
-  
-  // Pre-compute student-course conflicts for better performance
-  const studentConflictMap = new Map<string, Set<string>>();
-  
-  Object.entries(studentCourseMap).forEach(([studentId, courseCodes]) => {
-    courseCodes.forEach(courseCode => {
-      const normalizedCode = normalizeCourseCode(courseCode);
-      if (!studentConflictMap.has(normalizedCode)) {
-        studentConflictMap.set(normalizedCode, new Set());
-      }
-      const conflicts = studentConflictMap.get(normalizedCode);
-      if (conflicts) {
-        conflicts.add(studentId);
-      }
-    });
-  });
-  
-  // Use the enhanced algorithm with pre-computed conflicts
-  return generateEnhancedSchedule(courses, startDate, endDate, holidays, studentCourseMap);
 }
