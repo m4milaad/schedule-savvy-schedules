@@ -21,7 +21,7 @@ The tests create an isolated test database with synthetic users and records, the
 docker compose --env-file .env.m2.local -f compose.base.yaml stop
 ~~~
 
-Only the loopback backend port is published. The other three services use an internal network. Use the v1 Dockerfile and Compose file together. The default legacy manage.py entry point still targets the preview unless DJANGO_SETTINGS_MODULE is explicitly set to foundation.settings, as the v1 image does. Never point either application's migrations at the other database or at Supabase.
+Only the loopback backend port is published. The other three services use an internal network. Use the v1 Dockerfile and Compose file together. Never point its migrations at Supabase.
 
 ## API contract
 

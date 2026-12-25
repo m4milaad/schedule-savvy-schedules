@@ -34,7 +34,7 @@ Local images used pgvector 1.0.0 with btree_gist 1.7 on PG17 and 1.9 on PG19. Th
 
 ## Repeat offline checks
 
-From the repository root use Python 3.10+, installed npm dependencies and Docker Compose. The migration workflow requires the existing api/Dockerfile and api/requirements.txt preview files. Retain those in the change set before publishing any branch.
+From the repository root use Python 3.10+, installed npm dependencies and Docker Compose. The verifier uses the api/Dockerfile.v1 image.
 
 ~~~powershell
 python scripts/migration/baseline.py
