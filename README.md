@@ -95,7 +95,7 @@ This section summarizes major user-visible improvements delivered between v6.0.0
 - **Bulk Operations**: Excel import/export for efficient data management
 
 ### ⚡ Enterprise-Grade Performance
-- **AI-Powered Assistant**: Llama 3.3 70B model with RAG for intelligent responses
+- **AI-Powered Assistant**: Answers from the indexed university pages, with a configurable language model
 - **Real-Time Sync**: Supabase Realtime pushes updates instantly to all connected clients
 - **Secure Operations**: Row-level security and role-based access control
 - **Mobile Native**: Native Android application with Kotlin WebView shell
@@ -106,8 +106,9 @@ This section summarizes major user-visible improvements delivered between v6.0.0
 ## 🛠 Tech Stack
 
 - **Frontend**: React 18, TypeScript, Vite, Tailwind CSS, shadcn/ui, Framer Motion
-- **Backend**: Supabase (PostgreSQL, Auth, Storage, Real-time, pgvector)
-- **AI/ML**: Python, Llama 3.3 70B, sentence-transformers, FAISS, OpenRouter
+- **Backend (live site)**: Supabase (PostgreSQL, Auth, Storage, Real-time, pgvector)
+- **Backend (Docker Compose)**: Django, PostgreSQL, Celery, Redis, SeaweedFS, nginx
+- **AI/ML**: Python, FastAPI, sentence-transformers, FAISS or pgvector, OpenRouter or Ollama
 - **State Management**: TanStack Query (React Query)
 - **Utilities**: ExcelJS, jsPDF, Zod, React Hook Form
 - **Mobile**: Kotlin + Android WebView shell for native app packaging
@@ -176,9 +177,9 @@ npm run android:build  # Build release APK
 - **Vector Search**: sentence-transformers/all-MiniLM-L6-v2 embeddings
 - **Hybrid Retrieval**: Combined semantic + lexical (BM25) search
 - **Reranking**: cross-encoder/ms-marco-MiniLM-L-6-v2 for improved relevance
-- **LLM Generation**: Groq API with Llama 3.1 8B Instant
+- **LLM Generation**: Set by `MODEL_BACKEND` and `OPENROUTER_MODEL` in `backend/config.py`
 
-📖 **[Complete RAG System Documentation →](RAG_SYSTEM.md)**
+📖 **[Crawling and indexing guide →](scripts/README.md)**
 
 ### Student Features (Web & Android App)
 - Personalized dashboard with all academic information
