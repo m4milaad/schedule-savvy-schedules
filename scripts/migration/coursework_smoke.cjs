@@ -234,7 +234,7 @@ async function main() {
     const dialog = student.getByRole("dialog");
     await drop(dialog);
     const [result] = await Promise.all([
-      write(student, "assignment_submissions"),
+      student.waitForResponse((r) => r.url().endsWith("/portal/upload/")),
       button(dialog, "Submit Assignment").click(),
     ]);
     if (!result.ok()) throw Error();
@@ -263,11 +263,10 @@ async function main() {
     await dialog
       .locator('input[type="file"]')
       .setInputFiles({ ...file, name: "revision.pdf" });
-    await submit(
-      student,
-      "assignment_submissions",
-      button(dialog, "Submit Assignment"),
-    );
+    await Promise.all([
+      student.waitForResponse((r) => r.url().endsWith("/portal/upload/") && r.ok()),
+      button(dialog, "Submit Assignment").click(),
+    ]);
     await review.getByText("revision.pdf").waitFor({ timeout: 5000 });
     await teacher.keyboard.press("Escape");
 
