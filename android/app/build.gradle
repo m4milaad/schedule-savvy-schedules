@@ -18,6 +18,12 @@ def getSigningValue = { String key ->
     return propValue != null ? propValue.trim() : null
 }
 
+// The site this app opens: -PacadexUrl=https://… or the ACADEX_URL environment variable.
+def siteUrl = (findProperty('acadexUrl') ?: System.getenv('ACADEX_URL') ?: '').toString().replaceAll('/+$', '')
+if (!(siteUrl ==~ 'https://[A-Za-z0-9.-]+')) {
+    throw new GradleException('Set the Acadex address, for example: gradlew assembleRelease -PacadexUrl=https://acadex.example.org')
+}
+
 android {
     namespace "com.cukacadex.app"
     compileSdk rootProject.ext.compileSdkVersion
@@ -27,11 +33,9 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 10
         versionName "7.0.0"
+        buildConfigField "String", "SITE_URL", "\"$siteUrl\""
     }
-    androidResources {
-        // The default pattern also drops files starting with "_", which the web build can emit.
-        ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
-    }
+    buildFeatures { buildConfig true }
     signingConfigs {
         release {
             def storeFilePath = getSigningValue('RELEASE_STORE_FILE')
@@ -79,7 +83,6 @@ kotlin {
 dependencies {
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
-    implementation "androidx.webkit:webkit:$androidxWebkitVersion"
     implementation platform("com.google.firebase:firebase-bom:$firebaseBomVersion")
     implementation "com.google.firebase:firebase-messaging"
     testImplementation "junit:junit:4.13.2"

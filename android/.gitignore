@@ -90,6 +90,4 @@ lint/tmp/
 *.hprof
 
 
-# Web build copied in by npm run android:copy
-app/src/main/assets/public
 
