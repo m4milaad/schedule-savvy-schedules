@@ -18,6 +18,8 @@ Open http://127.0.0.1:8093. The first command creates random secrets and test ac
 | Remove with all data | `docker compose down -v` |
 | Open it from your computer when it runs on a server | `ssh -L 8093:127.0.0.1:8093 user@server`, then the address above |
 
+Every service starts again by itself after a server reboot, unless you stopped it.
+
 ## Limits
 
 * **Not for the public internet yet.** The application accepts only `localhost`, sends mail only to the bundled test mailbox and uses synthetic accounts. Public hosting needs HTTPS, a real domain, real mail and a first-administrator step.

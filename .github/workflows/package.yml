@@ -19,7 +19,7 @@ jobs:
     env:
       REGISTRY: ghcr.io/m4milaad
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Choose the version
         run: |
           if [ "$GITHUB_REF_TYPE" = tag ]; then echo "TAG=${GITHUB_REF_NAME#v}"; else echo "TAG=sha-${GITHUB_SHA::12}"; fi >> "$GITHUB_ENV"
@@ -37,6 +37,12 @@ jobs:
           docker run --rm -v "$PWD:/out" "$REGISTRY/acadex:$TAG"
           docker compose up -d --wait --wait-timeout 400
           python3 "$GITHUB_WORKSPACE/deploy/package_check.py"
+      - name: Come back after a server restart
+        run: |
+          cd "$RUNNER_TEMP/acadex"
+          sudo systemctl restart docker
+          for try in $(seq 30); do sleep 5; python3 "$GITHUB_WORKSPACE/deploy/package_check.py" && exit; done
+          exit 1
       - name: Show the logs after a failure
         if: failure()
         run: cd "$RUNNER_TEMP/acadex" && docker compose ps -a && docker compose logs --tail 25
