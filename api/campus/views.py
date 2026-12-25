@@ -1,4 +1,3 @@
-from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import F
@@ -24,8 +23,6 @@ from .workspace import Workspace
 
 class CampusAccess(BasePermission):
     def has_permission(self, request, view):
-        if settings.ENVIRONMENT not in ("test", "development"):
-            return False
         actor = resolve_profile(request.user)
         if not actor:
             return False

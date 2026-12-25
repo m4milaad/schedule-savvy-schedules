@@ -287,6 +287,8 @@ class Notification(m.Model):
         db_table = "user_notifications"
         indexes = [m.Index(fields=["created_at"], condition=m.Q(metadata__local_mail="pending"),
                            name="notification_pending_mail"),
+                   m.Index(fields=["created_at"], condition=m.Q(metadata__push="pending"),
+                           name="notification_pending_push"),
                    m.Index(fields=["user_id", "-created_at", "id"], name="notification_recent")]
 
 
@@ -323,6 +325,8 @@ class Upload(m.Model):
     name = m.CharField(max_length=200)
     # NULL points to the authenticated envelope at objects/<upload UUID>.
     content = m.BinaryField(null=True)
+    size = m.BigIntegerField(default=0)
+    created = m.DateTimeField(auto_now_add=True)
 
 
 class Announcement(Record):

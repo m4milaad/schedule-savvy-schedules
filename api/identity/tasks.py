@@ -23,8 +23,8 @@ MESSAGES = {
 
 @transaction.atomic
 def send_alert(tried, connection=None):
-    if settings.SECURE or (settings.ENVIRONMENT == "development" and settings.EMAIL_HOST != "mailpit"):
-        return False  # external mail transport has not been provisioned
+    if not settings.ALERT_MAIL:
+        return False
     notice = (SecurityEvent.objects.select_for_update(skip_locked=True, of=("self",))
               .filter(alert_pending=True).exclude(pk__in=tried).select_related("subject").order_by("created").first())
     if not notice:
@@ -45,7 +45,7 @@ def send_alert(tried, connection=None):
 @shared_task(name="identity.flush_mail", ignore_result=True)
 def flush_mail():
     drain(deliver_one, 25)
-    if settings.ENVIRONMENT == "development":
+    if settings.ENVIRONMENT != "test":
         Path("/tmp/mail-cycle").touch()
 
 
@@ -53,12 +53,12 @@ def flush_mail():
 def security_mail():
     """Bounded local delivery. Each alert is locked and committed independently."""
     from django.core.mail import get_connection
-    if settings.SECURE or (settings.ENVIRONMENT == "development" and settings.EMAIL_HOST != "mailpit"):
+    if not settings.ALERT_MAIL:
         return
     if SecurityEvent.objects.filter(alert_pending=True).exists():
         with get_connection() as connection:
             drain(lambda tried: send_alert(tried, connection), 100)
-    if settings.ENVIRONMENT == "development":
+    if settings.ENVIRONMENT != "test":
         Path("/tmp/security-cycle").touch()
 
 

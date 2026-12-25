@@ -1,0 +1,21 @@
+{
+	admin off
+}
+{$ACADEX_DOMAIN} {
+	# Only the website host knows this secret, so only it may say who the visitor is.
+	map {header.X-Acadex-Proxy} {visitor} {
+		{$ACADEX_PROXY_SECRET} {header.X-Real-IP}
+		default {remote_host}
+	}
+	header Strict-Transport-Security max-age=31536000
+	handle /api/* {
+		reverse_proxy edge:8000 {
+			header_up X-Real-IP {visitor}
+			# Removed here, not earlier: Caddy reads the map above only when it is used.
+			header_up -X-Acadex-Proxy
+		}
+	}
+	handle {
+		reverse_proxy portal:80
+	}
+}

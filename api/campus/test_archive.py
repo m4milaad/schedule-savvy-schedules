@@ -52,3 +52,44 @@ class ArchiveIntegrity(SimpleTestCase):
             with self.assertRaises(ValueError):
                 export(source, dest, "2026-12-23")
             self.assertEqual((dest/dump.name).read_bytes(), b"test-dump")
+
+    def test_old_archives_lose_only_unreferenced_files(self):
+        import json
+        from .archive_objects import prune
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "objects"
+            root.mkdir()
+            for name in ("shared", "old", "fresh"):
+                (root / name).write_bytes(b"x")
+                (root / name).with_suffix(".sha256").write_text("x")
+            (root / "acadex-1.dump.gpg.json").write_text(json.dumps({"shared": "x", "old": "x"}))
+            (root / "acadex-2.dump.gpg.json").write_text(json.dumps({"shared": "x", "fresh": "x"}))
+            prune(root)  # no dump at all: a wrong mount must not empty the archive
+            self.assertTrue((root / "old").exists())
+            (root.parent / "acadex-2.dump.gpg").touch()
+            prune(root)
+            self.assertEqual({p.name for p in root.iterdir()},
+                             {"shared", "shared.sha256", "fresh", "fresh.sha256", "acadex-2.dump.gpg.json"})
+
+    def test_second_copy_is_sent_once_and_lists_go_last(self):
+        from . import offsite
+        with tempfile.TemporaryDirectory() as src, tempfile.TemporaryDirectory() as sent:
+            source = Path(src)
+            (source / "objects").mkdir()
+            for name in ("acadex-1.dump.gpg", "acadex-2.dump.gpg.part", "objects/a1", "objects/acadex-1.dump.gpg.json"):
+                (source / name).write_bytes(b"x")
+            with patch.object(offsite, "SOURCE", source), patch.object(offsite, "SENT", Path(sent)), \
+                    patch.object(offsite.http, "request") as request:
+                request.return_value.status = 201
+                url = "https://store.example.invalid/backups?sig=secret"
+                self.assertEqual((offsite.copy_new(url), offsite.copy_new(url)), (3, 0))
+                for name, code, taken in (("a", "UnauthorizedBlobOverwrite", True), ("b", "AuthenticationFailed", False)):
+                    (source / f"acadex-{name}.gpg").touch()
+                    request.return_value.status, request.return_value.headers = 403, {"x-ms-error-code": code}
+                    if taken:
+                        self.assertEqual(offsite.copy_new(url), 1)
+                    else:
+                        self.assertRaises(OSError, offsite.copy_new, url)
+            self.assertEqual([c.args[1] for c in request.call_args_list[:3]], [
+                f"https://store.example.invalid/backups/{name}?sig=secret" for name in
+                ("objects/a1", "objects/acadex-1.dump.gpg.json", "acadex-1.dump.gpg")])

@@ -36,6 +36,18 @@ def verify_or_copy(conn, pk, target, checksum):
     return actual
 
 
+def prune(root):
+    """Forget attachments that only expired database backups refer to."""
+    kept = {dump.name + ".json" for dump in root.parent.glob("acadex-*.dump.gpg")}
+    lists = [path for path in root.glob("*.json") if path.name in kept]
+    if not lists:
+        return
+    needed = kept.union(*(json.loads(path.read_text()) for path in lists))
+    for path in root.iterdir():
+        if path.name not in needed and path.stem not in needed:
+            path.unlink()
+
+
 def snapshot(dump):
     conn = client("acadex-archive", os.environ["ARCHIVE_SECRET"])
     with psycopg.connect("") as db:
@@ -56,4 +68,5 @@ if __name__ == "__main__":
         dumps = sorted(ROOT.parent.glob("acadex-*.dump.gpg"))
         if dumps and not (ROOT / (dumps[-1].name + ".json")).exists():
             snapshot(dumps[-1])
+            prune(ROOT)
         time.sleep(60)

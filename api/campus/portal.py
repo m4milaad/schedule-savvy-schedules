@@ -1,6 +1,6 @@
-"""Same-origin integration for the original React application in local development."""
+"""Same-origin integration for the React application."""
 from time import perf_counter
-from django.db.models import Count, Q
+from django.db.models import Count, Q, Sum
 from django.conf import settings
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.password_validation import validate_password
@@ -27,6 +27,9 @@ from .queries import project, read, restricted
 from .rpc import rpc, clear_seats
 from .scope import MODELS, Scope
 from .views import CampusAccess
+
+
+QUOTA_MB = {Role.STUDENT: 500, Role.TEACHER: 5000}
 
 
 def register(request, body):
@@ -98,10 +101,6 @@ def query(request, scope, body):
 class Portal(PrivateResponse, APIView):
     permission_classes = [AllowAny]
 
-    def initial(self, request, *args, **kwargs):
-        super().initial(request, *args, **kwargs)
-        check(settings.ENVIRONMENT in ("development", "test"))
-
     @extend_schema(responses={200: dict}, description="Read the current session or a scoped course file.")
     def get(self, request, action=None, pk=None):
         if action == "award-rolls":
@@ -169,6 +168,11 @@ class Portal(PrivateResponse, APIView):
                 enrollment=r.student.student_enrollment_no, submitted=r.submission_date,
                 filename=names.get(r.file_url), url=r.file_url if r.file_url in names or
                 (r.file_url or "").startswith("https://") else None) for r in rows]})
+        if action == "export":
+            from .personal import my_data
+            check(CampusAccess().has_permission(request, self))
+            services.limit("portal.export", str(request.user.pk), 10)
+            return Response(my_data(request.actor))
         if action == "push":
             check(CampusAccess().has_permission(request, self))
             token = request.headers.get("X-Acadex-Device", "")
@@ -219,13 +223,20 @@ class Portal(PrivateResponse, APIView):
             if not request.user.is_authenticated and action == "query" and body.get("table") == "departments":
                 check(body.get("op") == "select")
                 return Response({"data": list(Department.objects.order_by("dept_name").values("dept_id", "dept_name"))})
+            if not request.user.is_authenticated and action == "rpc" and body.get("method") == "unregister_device_token":
+                # The session ended first. The phone must still be able to stop its notifications.
+                from .personal import own_device
+                check(isinstance(body["args"]["p_token"], str))
+                services.limit("device.ip", request.META.get("REMOTE_ADDR", ""), services.ADDRESS_LIMIT)
+                own_device(body["args"]["p_token"]).delete()
+                return Response({"data": None})
             check(CampusAccess().has_permission(request, self))
             if request.actor.user_type == Role.HOD:
                 check(action in ("query", "award-rolls", "password"))
                 if action == "query":
                     check(body.get("table") in ("profiles", "user_roles", "user_notifications"))
                     check(body.get("op") == "select" or body.get("table") == "user_notifications")
-            if action == "password":
+            if action in ("password", "close"):
                 services.limit("password.change", str(request.user.pk))
             if action == "sheet":
                 from .sheets import read_sheet
@@ -256,8 +267,10 @@ class Portal(PrivateResponse, APIView):
                     check(row)
                     if body["version"] != (row.updated_at.isoformat() if row.updated_at else None):
                         raise StalePlan("Submission changed. Review the latest work.")
+                    before = row.marks_obtained
                     publish_grade(row, body["marks"], body.get("feedback", ""))
-                    audit(scope, "assignment_submissions", "grade")
+                    audit(scope, "assignment_submissions", "grade", record=row.pk,
+                          old={"marks_obtained": before}, new={"marks_obtained": row.marks_obtained})
                     return Response({})
                 if action == "query":
                     return Response(query(request, scope, body))
@@ -275,8 +288,14 @@ class Portal(PrivateResponse, APIView):
                     file = request.FILES["file"]
                     from .uploads import checked_file
                     check(scope.student or scope.teacher)
-                    upload = Upload(owner=request.actor, name=file.name)
-                    encrypted = seal(upload, checked_file(file))
+                    data = checked_file(file)
+                    # The account row is locked above, so two uploads cannot both take the last space.
+                    used = Upload.objects.filter(owner=request.actor).aggregate(total=Sum("size"))["total"] or 0
+                    allowed = QUOTA_MB[request.actor.user_type]
+                    if used + len(data) > allowed * 1024 * 1024:
+                        raise ValidationError(f"Your {allowed} MB of file space is full. Remove old files first.")
+                    upload = Upload(owner=request.actor, name=file.name, size=len(data))
+                    encrypted = seal(upload, data)
                     external = bool(settings.OBJECT_SECRET and ("assignment_id" in body or
                                     body.get("purpose") == "assignment"))
                     upload.content = None if external else encrypted
@@ -305,10 +324,14 @@ class Portal(PrivateResponse, APIView):
                     if external:
                         store(app_client(), upload.pk, encrypted)
                     return Response({"url": url, "submission_id": changed[0].pk})
-                if action == "password":
-                    password = body["password"]
+                if action in ("password", "close"):
                     current = body.get("current_password")
                     check(isinstance(current, str) and 0 < len(current) <= 256 and user.check_password(current))
+                    if action == "close":
+                        from .personal import close_account
+                        close_account(request._request, scope, user)
+                        return Response({})
+                    password = body["password"]
                     check(isinstance(password, str) and len(password) <= 256 and password != current)
                     validate_password(password, user)
                     user.set_password(password)

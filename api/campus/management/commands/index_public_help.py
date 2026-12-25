@@ -1,7 +1,6 @@
-"""Rebuild the synthetic stack's public pgvector index from the private FastAPI service."""
+"""Rebuild the public pgvector index from the private FastAPI service."""
 from hashlib import sha256
 import json
-import os
 from time import sleep
 from urllib.request import urlopen
 
@@ -15,8 +14,8 @@ from campus.models import RagDocument
 
 class Command(BaseCommand):
     def handle(self, *args, **kwargs):
-        if settings.ENVIRONMENT != "development" or os.getenv("CAMPUS_LOCAL") != "1":
-            raise CommandError("Only available in the local campus stack")
+        if settings.ENVIRONMENT == "test":
+            raise CommandError("Not available in tests")
         for retry in range(30):
             try:
                 with urlopen("http://ai:8001/documents", timeout=10) as response:

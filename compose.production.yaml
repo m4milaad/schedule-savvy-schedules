@@ -1,0 +1,81 @@
+# Added by the installer when ACADEX_DOMAIN is set. Reads the .env file next to compose.yaml.
+x-live: &live
+  ACADEX_ENV: production
+  ACADEX_SITE_URL: ${ACADEX_SITE_URL:?Set it in .env}
+  # The address of this server, and of the website when it is hosted somewhere else.
+  ACADEX_HOSTS: ${ACADEX_DOMAIN:?Set it in .env}
+  # The database is only on the private network inside this server.
+  DB_SSLMODE: disable
+  ACADEX_PUSH: ${FCM_SERVICE_ACCOUNT:+1}
+x-mail: &mail
+  <<: *live
+  SMTP_HOST: ${SMTP_HOST:?Set it in .env. People cannot confirm their address without mail}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  MAIL_FROM: ${MAIL_FROM:?Set it in .env}
+services:
+  caddy:
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      ACADEX_DOMAIN: ${ACADEX_DOMAIN}
+      ACADEX_PROXY_SECRET: ${M2_PROXY_SECRET:?Run setup_acadex.py}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+    networks: [default]
+    depends_on:
+      edge: {condition: service_healthy}
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    logging: {driver: local, options: {max-size: 10m, max-file: "3"}}
+  # Only Caddy faces the internet.
+  edge:
+    ports: !override ["127.0.0.1:8025:8025"]
+  portal:
+    ports: !reset []
+  migrate: {environment: *live}
+  backend: {environment: *live}
+  signin: {environment: *live}
+  streams: {environment: *live}
+  worker:
+    environment: *mail
+    networks: [default, data, objects]
+  security-mail:
+    environment:
+      <<: *mail
+      FCM_SERVICE_ACCOUNT: ${FCM_SERVICE_ACCOUNT:-}
+    networks: [default, data]
+  # No made-up people on a live server. This only prepares the help search.
+  seed:
+    environment: *live
+    user: "10001"
+    cap_add: !reset []
+    volumes: !reset []
+    command: ["python", "manage.py", "index_public_help"]
+  offsite:
+    image: ghcr.io/m4milaad/acadex-api:${ACADEX_TAG:-latest}
+    command: ["python", "-m", "campus.offsite"]
+    user: "0:0"
+    environment:
+      OFFSITE_SAS_URL: ${OFFSITE_SAS_URL:-}
+    volumes:
+      - snapshots:/snapshots:ro
+      - offsite_sent:/sent
+    networks: [default]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    logging: {driver: local, options: {max-size: 10m, max-file: "3"}}
+    healthcheck:
+      # Unhealthy when a copy was asked for and none arrived for 26 hours.
+      test: ["CMD-SHELL", "[ -z \"$$OFFSITE_SAS_URL\" ] || find /sent ! -type d ! -name 'objects_*' -mmin -1560 | grep -q ."]
+      interval: 1m
+volumes:
+  certificates:
+  offsite_sent:

@@ -67,6 +67,38 @@ def classroom_pdf(data):
         return False
 
 
+FORMATS = {"jpg": "JPEG", "jpeg": "JPEG", "png": "PNG", "webp": "WEBP"}
+
+
+def without_details(data, ext):
+    """Rewrite a photo without its hidden details, such as where and when it was taken."""
+    from PIL import Image, ImageOps
+    try:
+        with Image.open(BytesIO(data), formats=[FORMATS[ext]]) as image:
+            if image.width * image.height > 60_000_000:  # about 180 MB in memory
+                raise ValidationError("Use a photo of 60 megapixels or less.")
+            if getattr(image, "is_animated", False) and image.format != "MPO":
+                raise ValidationError("Animated pictures are not supported.")
+            # The sideways flag is one of those details, so turn the pixels themselves.
+            turned = image.getexif().get(0x0112, 1) != 1
+            colours = image.info.get("icc_profile")
+            clean = ImageOps.exif_transpose(image) if turned else image
+            options = {"icc_profile": colours, "exif": b""}
+            if FORMATS[ext] == "JPEG":
+                keep = image.format == "JPEG" and not turned
+                options.update(quality="keep" if keep else 92, comment=b"")
+            elif FORMATS[ext] == "WEBP":
+                options.update(quality=92, xmp=b"")
+            else:
+                clean.load()
+                clean.info = {k: v for k, v in clean.info.items() if k == "transparency"}
+            output = BytesIO()
+            clean.save(output, FORMATS[ext], **options)
+            return output.getvalue()
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        raise ValidationError("This picture is damaged. Save it again and retry.") from None
+
+
 def checked_file(file):
     name = file.name
     if (not 0 < file.size <= 20*1024*1024 or len(name) > 200
@@ -97,4 +129,4 @@ def checked_file(file):
         valid = False
     if not valid:
         raise ValidationError("Unsupported or invalid file. Use PDF, modern Office, plain text, image or video.")
-    return data
+    return without_details(data, ext) if ext in FORMATS else data

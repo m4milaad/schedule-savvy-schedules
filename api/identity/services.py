@@ -133,8 +133,8 @@ def drain(step, maximum):
 
 @transaction.atomic
 def deliver_one(tried=None):
-    if settings.SECURE:
-        raise ImproperlyConfigured("Real mail delivery awaits approval")
+    if settings.SECURE and not settings.EMAIL_HOST:
+        raise ImproperlyConfigured("Set SMTP_HOST")
     now = timezone.now()
     intent = (MailIntent.objects.select_for_update(skip_locked=True, of=("self",))
               .select_related("user").filter(sent=None, closed=None, created__gt=now-LIFETIME,
@@ -145,11 +145,12 @@ def deliver_one(tried=None):
     if tried is not None:
         tried.append(intent.pk)
     token = signer(intent.user, intent.purpose).sign(str(intent.pk))
-    if settings.ENVIRONMENT == "development":
+    if settings.ENVIRONMENT != "test":
         page = "reset-password" if intent.purpose == "reset" else "email-verified"
         fragment = urlencode({"email": intent.user.email, "code": token})
-        token = f"{settings.LOCAL_FRONTEND_URL}/{page}#{fragment}"
-    if send_mail("Acadex " + intent.purpose, token, None, [intent.user.email]) != 1:
+        token = f"{settings.FRONTEND_URL}/{page}#{fragment}"
+    subject = "Reset your Acadex password" if intent.purpose == "reset" else "Confirm your Acadex email address"
+    if send_mail(subject, token, None, [intent.user.email]) != 1:
         raise RuntimeError("Undelivered mail")
     intent.sent = now
     intent.save(update_fields=["sent"])
