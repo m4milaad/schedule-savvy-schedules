@@ -6,7 +6,7 @@
 
 [![Live Demo](https://img.shields.io/badge/demo-live-success)](https://ds-cuk.vercel.app/)
 [![Acadex package](https://github.com/m4milaad/schedule-savvy-schedules/actions/workflows/package.yml/badge.svg?branch=acadex-next-gen)](https://github.com/m4milaad/schedule-savvy-schedules/actions/workflows/package.yml)
-[![Version](https://img.shields.io/badge/version-6.6.8-blue)]()
+[![Version](https://img.shields.io/badge/version-7.0.0-blue)]()
 [![License](https://img.shields.io/badge/license-MIT-green)]()
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.5-blue)]()
 [![React](https://img.shields.io/badge/React-18.3-blue)]()
@@ -49,9 +49,46 @@ Each code push to `acadex-next-gen` builds, tests and publishes them. Upgrades, 
 CUK Acadex is a complete academic management system for Central University of Kashmir. It provides a unified platform for students, teachers, and administrators to manage all aspects of academic life - from exam scheduling and marks to assignments, library, and performance tracking.
 
 
-## 🗒️ Change Log (v6.0.0 → v6.5.0)
+## 🗒️ What's New in v7.0.0
 
-This section summarizes major user-visible improvements delivered between v6.0.0 and v6.5.0.
+This version is about keeping your account and marks safe, and making Acadex faster.
+
+#### 🔒 Your account is safer
+- **Two-step sign-in**: Add a code from an authenticator app on top of your password. Administrators and Heads of Department always need one
+- **Recovery codes**: Lost your phone? Use a saved recovery code to get back in
+- **Security emails**: Get an email when your account is used in a new browser, your password changes, or someone keeps trying wrong passwords
+- **Stronger passwords**: New passwords need at least 15 characters
+- **Protection from password guessing**: Too many wrong tries pause sign-in, and the button shows when you can try again
+
+#### 🙈 Your information stays private
+- **Only your own results**: Students see only their own marks and their own exam seat
+- **Protected files**: Assignment files are stored encrypted and open only for people who are allowed to see them
+
+#### ⚡ Faster
+- **Quicker first visit**: The first download is almost 8 times smaller, which helps most on slow mobile data
+- **Ready for a full campus**: Tested with data for 40,000 made-up students
+- **More live updates**: Marks, notices, assignments and library changes now appear without refreshing the page
+
+#### 🎓 For students
+- **See files before you download them**: Open assignments and your own submissions inside Acadex
+- **Clear deadlines**: Deadlines follow Indian time, and you can see exactly when you submitted
+- **One tap from a notification**: Go straight to the mark, feedback, seat or notice it is about
+- **Library requests**: Ask to borrow, renew or return a book online
+
+#### 👨‍🏫 For teachers and Heads of Department
+- **Marks are checked before students see them**: Teachers submit marks, and the Head of Department approves them or sends them back with a note
+- **Choose the release time**: Publish marks after approval or at a set date and time
+- **Save drafts**: Keep unfinished marks private until you are ready
+- **New Head of Department page**: All marks waiting for review in one place
+
+#### 🗓️ For exam planners
+- **Correct exam dates**: Fixed dates that could be saved one day early
+- **Fewer clashes**: BT and BTCS versions of the same course are now checked together
+- **No more freezing**: If a timetable is not possible, Acadex tells you within seconds and suggests what to change
+- **Stable class lists**: Students cannot join or leave a course after its exam date is published or its marks are submitted
+
+---
+## 🗒️ Earlier Changes (v6.0.0 → v6.5.0)
 
 #### 🤖 AI-Powered Chatbot Assistant (NeMoX)
 - **Intelligent RAG System**: Hybrid retrieval-augmented generation with Supabase pgvector
