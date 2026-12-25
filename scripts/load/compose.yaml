@@ -16,6 +16,7 @@ services:
     mem_limit: 3g
   signin:
     image: acadex-signin
+    cpus: 8
   streams:
     image: acadex-streams
     mem_limit: 3g

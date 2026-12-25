@@ -119,7 +119,6 @@ services:
               "--workers", "${ACADEX_SIGNIN_WORKERS:-2}", "--threads", "2", "--max-requests", "1200", "--max-requests-jitter", "350",
               "--graceful-timeout", "30", "--forwarded-allow-ips", ""]
     networks: [default, data]
-    cpus: 8
     mem_limit: 3g
     healthcheck:
       test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health/')"]
