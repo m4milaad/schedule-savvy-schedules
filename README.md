@@ -130,60 +130,111 @@ This version is about keeping your account and marks safe, and making Acadex fas
 ---
 ## ✨ Key Features
 
+Items marked 🆕 are new in v7.0.0 and need the Django server on this branch.
+
 ### 🎓 Student Portal
-- **AI Chatbot Assistant (NeMoX)**: Get instant answers about admissions, faculty, departments, and university information
-- **Exam Schedule & Seating**: View exam dates, venues, and assigned seats with real-time updates
-- **Marks & Performance**: Track grades, view detailed performance analytics and trends
-- **Course Management**: Enroll in courses, view course details and materials
-- **Assignments**: Submit assignments, track deadlines, and view feedback
-- **Library**: Browse books, check availability, and manage borrowing
-- **Resources**: Access learning materials, notes, and study resources
-- **Leave Applications**: Apply for leave and track approval status
-- **Notices**: Stay updated with announcements and important information
+- **Exam Schedule & Seating**: See exam dates, venues and your own seat
+- **Marks & Performance**: See your released marks, ESE results and progress charts
+- **Courses**: Join courses and view their details
+- **Assignments**: Hand in work, track deadlines and read feedback. 🆕 Preview files without downloading them
+- **Library**: Browse books and see your loans. 🆕 Ask to borrow, renew or return a book
+- **Resources, Notices & Leave**: Open study material, read announcements and apply for leave
 
 ### 👨‍🏫 Teacher Dashboard
-- **AI Chatbot Assistant**: Quick access to university information and faculty contacts
-- **Marks Management**: Enter and manage student marks with bulk operations
-- **Attendance Tracking**: Record and monitor student attendance
-- **Assignment Grading**: Create assignments, review submissions, and provide feedback
-- **Resource Sharing**: Upload and manage learning materials for students
-- **Notice Board**: Post announcements for students and departments
-- **Leave Management**: Review and approve student leave requests
-- **Apply Leave**: Submit personal leave applications
+- **Award Roll**: Enter marks one by one or from Excel. 🆕 Save a private draft, then submit it to the Head of Department
+- **Attendance**: Record and follow student attendance
+- **Assignments**: Create assignments, review submissions and give feedback
+- **Resources & Notices**: Share study material and post announcements
+- **Leave**: Review student requests and apply for your own leave
+
+### 🧑‍💼 Head of Department Dashboard 🆕
+- **Marks Review**: See every award roll that is waiting for approval, with each student's marks
+- **Approve or Return**: Approve marks for release, or send them back to the teacher with a reason
+- **Release Time**: See when approved marks will reach students
 
 ### 🏛️ Admin Command Center
-- **AI Chatbot Assistant**: Access comprehensive university data and analytics
-- **Intelligent Scheduling Engine**: Automated exam timetable generation with constraint satisfaction
-- **Conflict Prevention**: Detects and prevents scheduling conflicts automatically
-- **Advanced Seating System**: Anti-cheating column-based algorithm for seating arrangements
-- **Drag & Drop Interface**: Visual rescheduling with real-time conflict warnings
-- **University Data Management**: Complete control over departments, courses, and holidays
-- **User Management**: Manage students, teachers, and administrators
-- **Bulk Operations**: Excel import/export for efficient data management
+- **Datesheet Generator**: Build an exam timetable that avoids clashes, then drag exams to adjust it
+- **Seating**: Create seating plans that keep students of the same paper apart
+- **University Data**: Manage schools, departments, courses, teachers, students, venues, sessions and holidays
+- **Requests**: 🆕 Department admins handle leave and library requests in one place
+- **Administrators & Audit Log**: Manage admin accounts and see who changed what
+- **Excel**: Import and export data in bulk
 
-### ⚡ Enterprise-Grade Performance
-- **AI-Powered Assistant**: Answers from the indexed university pages, with a configurable language model
-- **Real-Time Sync**: Updates reach open pages without a refresh, through Django here and Supabase Realtime on the live site
-- **Secure Operations**: Row-level security and role-based access control
-- **Mobile Native**: Native Android application with Kotlin WebView shell
-- **Performance Analytics**: Comprehensive tracking and visualization of academic performance
-- **Responsive Design**: Optimized for desktop, tablet, and mobile devices
-- **Offline-First**: Service worker caching for reliable offline access
+### 🌐 For Everyone
+- **AI Assistant (NeMoX)**: Answers questions about admissions, faculty and departments, with links to its sources. For students, teachers and admins
+- **Account Safety**: 🆕 Two-step sign-in, recovery codes and security emails
+- **Notifications**: Updates reach open pages without a refresh. 🆕 One tap opens the item
+- **Phone, Tablet and Desktop**: Works in the browser on any screen size. An Android app is available for the Supabase version
+
+## 🏛 Architecture
+
+Acadex runs as a group of small services in Docker. Only the website is open to users. The database, files and queues sit on private networks.
+
+```mermaid
+flowchart TB
+  user([Browser]) --> web["Website<br/>React + nginx"]
+  web --> edge["Gateway<br/>nginx, request limits"]
+
+  edge --> signin["Sign-in<br/>Django"]
+  edge --> api["Main API<br/>Django REST"]
+  edge --> live["Live updates<br/>Django"]
+
+  api --> planner["Exam planner<br/>Node.js"]
+  api --> ai["Help search<br/>FastAPI"]
+  api --> files[("Encrypted files<br/>SeaweedFS")]
+
+  signin --> db[("PostgreSQL 19<br/>row-level security")]
+  api --> db
+  live --> db
+  live --> cache[("Redis cache")]
+  api --> cache
+
+  broker[("Redis queue")] --> worker["Background jobs<br/>Celery"]
+  worker --> db
+  worker --> mail["Test mailbox<br/>Mailpit"]
+
+  db --> backup["Daily encrypted backup"]
+  files --> backup
+  metrics["Prometheus + Grafana"] -. watch .-> api
+```
+
+**What happens when marks are published**
+1. The teacher saves a draft and submits it to the Head of Department.
+2. The Head of Department approves it or sends it back with a reason.
+3. A background job releases approved marks at the chosen time.
+4. Each student gets a notification and sees only their own marks.
+
+**Main design choices**
+- **Sign-in runs on its own**, so a rush of people signing in does not slow down everyone else.
+- **Access is checked twice**: once in Django and again inside PostgreSQL.
+- **The AI search never gets student records.** It only knows public university pages.
+- **The planner works alone**, with a time limit, so a difficult timetable cannot block the site.
+
+The live site on `main` is different: the React app talks directly to Supabase. The reasons behind this design are in the [architecture decision](docs/architecture/0001-acadex.md).
 
 ## 🛠 Tech Stack
 
-- **Frontend**: React 18, TypeScript, Vite, Tailwind CSS, shadcn/ui, Framer Motion
-- **Backend (live site)**: Supabase (PostgreSQL, Auth, Storage, Real-time, pgvector)
-- **Backend (Docker Compose)**: Django, PostgreSQL, Celery, Redis, SeaweedFS, nginx
-- **AI/ML**: Python, FastAPI, sentence-transformers, FAISS or pgvector, OpenRouter or Ollama
-- **State Management**: TanStack Query (React Query)
-- **Utilities**: ExcelJS, jsPDF, Zod, React Hook Form
-- **Mobile**: Kotlin + Android WebView shell for native app packaging
-- **Scraping**: Playwright, BeautifulSoup4, httpx
+| Part | Built with |
+| --- | --- |
+| Website | React 18, TypeScript, Vite 7, Tailwind CSS, shadcn/ui, Framer Motion, TanStack Query |
+| Server | Python 3.13, Django 5.2, Django REST Framework, gunicorn, uvicorn |
+| Database | PostgreSQL 19 with pgvector and row-level security |
+| Background jobs and cache | Celery, Redis 7 |
+| File storage | SeaweedFS (S3-compatible), AES-GCM encryption |
+| Security | Argon2id passwords, authenticator codes (TOTP), request limits |
+| Exam planner | Node.js 22, sharing its rules with the website |
+| AI search in Docker | FastAPI, ONNX Runtime, all-MiniLM-L6-v2, optional local Qwen 2.5 through Ollama |
+| Gateway | nginx |
+| Monitoring | Prometheus, Alertmanager, Grafana |
+| Documents | ExcelJS, jsPDF, PDF.js |
+| Packaging | Docker Compose, GitHub Actions, GitHub Packages |
+| Tests | Vitest, Testing Library, Django tests, pytest |
+| Android app | Kotlin, WebView |
+| Live site on `main` | Supabase, Vercel, and a FastAPI chatbot using OpenRouter or Ollama |
 
 ## 🏁 Development
 
-You need Docker, Python 3 and Node.js 22.
+You need Docker, Python 3 and Node.js 22. No Supabase account.
 
 1. **Get the code**
    ```bash
@@ -197,89 +248,77 @@ You need Docker, Python 3 and Node.js 22.
    Open http://127.0.0.1:8093 and sign in with an account from `campus-accounts.local`.
 3. **Or work on the React app with live reload**
    ```bash
-   npm install
+   npm ci
    python scripts/migration/start_campus.py
    npm run dev
    ```
-   Open http://127.0.0.1:8080.
+   Open http://127.0.0.1:8080. `npm run dev` always uses the local Django server.
+
+**Run the tests**
+```bash
+npx tsc --noEmit -p tsconfig.app.json   # Types
+npm run lint                            # Code style
+npm run test:run                        # Website
+docker compose run --rm tests           # Django, after step 2 or 3
+```
+
+**Useful local pages:** test emails at http://127.0.0.1:8025 and monitoring at http://127.0.0.1:3000. The user is `admin` for both. The passwords are `M2_MAILPIT_PASSWORD` and `M2_GRAFANA_PASSWORD` in `.env.m2.local`.
 
 The source checkout and the Docker package share the project name `acadex`, so do not run both on one machine.
 
-### Build the Supabase version
+### Build for Supabase
 
-These commands still build the web and Android apps for Supabase. They need `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in a `.env` file.
+`npm run build` still makes the Supabase version, for the live site and the Android app. The 🆕 features do not work there. Create a `.env` file first:
+
+```env
+VITE_SUPABASE_URL=your_url
+VITE_SUPABASE_ANON_KEY=your_key
+```
 
 ```bash
-npm run build          # Production build
-npm run preview        # Preview build locally
-npm run android:copy   # Build + copy web assets into Android project
-npm run android:build  # Build release APK
+npm ci
+npm run build          # Website, into dist/
+npm run preview        # Open that build locally
+```
+
+The Android commands need Windows, JDK 17 and the Android SDK. To sign a release, copy `android/keystore.properties.example` to `android/keystore.properties` and fill in your own key. Never commit either one.
+
+```bash
+npm run android:copy   # Build the website and copy it into the Android project
+npm run android:build  # Build the release APK
 ```
 
 ## 🏗 Project Structure
 
-- `api`: Django server: accounts, exams, marks, permissions and background jobs
-- `compose.*.yaml`, `deploy`: Docker services and their settings
-- `backend`: Chatbot server for the live site, and the help search used in Docker
-- `docker-bake.hcl`, `.github/workflows/package.yml`: Build and publish the packages
-- `src/components/admin`: Admin-specific tabs and management tools
-- `src/components/teacher`: Teacher tools (marks, attendance, notices, assignments, resources)
-- `src/components/student`: Student views (courses, exams, marks, performance, library, leave)
-- `src/utils/scheduleAlgorithm.ts`: Core scheduling logic
-- `src/utils/seatingAlgorithm.ts`: Seating distribution logic
-- `supabase/migrations`: Database schema and RLS policies for the live site
+```text
+api/                     Django server
+  accounts/              People, roles and departments
+  identity/              Sign-in, two-step codes, security emails, limits
+  examinations/          Courses, sessions, venues and datesheets
+  campus/                Marks, assignments, library, leave, seating, files, live updates
+  foundation/            Settings, routes, health checks and metrics
+src/                     React website
+  pages/                 One file per page, including HodDashboard and AccountSecurity
+  components/            student/, teacher/, admin/, exam-schedule/ and shared parts
+  integrations/django/   Connects the website to Django
+  integrations/supabase/ Connects the website to Supabase
+  utils/                 Exam timetable and seating rules
+deploy/                  Docker images, nginx, planner, backups, monitoring, installer
+compose.base.yaml        Database, queues, Django services, backups
+compose.campus.yaml      Website, planner, AI search, files, monitoring
+compose.package.yaml     Published images for the Docker package
+docker-bake.hcl          Builds the five images
+.github/workflows/       Tests, and publishing in package.yml
+scripts/migration/       Local startup, checks and Android test tools
+scripts/load/            Load tests
+scripts/*.py             Crawl and index the university website
+backend/                 Chatbot for the live site, and the AI search used in Docker
+supabase/                Database and functions for the live site
+android/                 Android app
+docs/                    Guides, decisions and test results
+```
 
-## 🎯 Core Modules
-
-### 🤖 AI Chatbot Assistant (NeMoX)
-- **Intelligent Q&A System**: Answers questions about CUK admissions, faculty, departments, courses, and policies
-- **Advanced RAG Pipeline**: Hybrid retrieval (vector + BM25) with cross-encoder reranking
-- **Smart Query Processing**: Conversational memory with automatic query rewriting
-- **High Accuracy**: 95% accuracy in extracting contact information (emails, phones, names)
-- **Comprehensive Knowledge**: 3,500+ chunks from 150+ pages and 300+ PDFs
-- **Source Attribution**: Every answer includes clickable source links for verification
-- **Real-time Updates**: Skeleton loading UI with streaming response support
-- **Multi-role Access**: Available to students, teachers, and administrators
-
-**RAG System Components:**
-- **Web Crawler**: Autonomous Playwright crawler for CUK website data
-- **Data Pipeline**: PDF/DOCX/XLSX extraction with table preservation
-- **Vector Search**: sentence-transformers/all-MiniLM-L6-v2 embeddings
-- **Hybrid Retrieval**: Combined semantic + lexical (BM25) search
-- **Reranking**: cross-encoder/ms-marco-MiniLM-L-6-v2 for improved relevance
-- **LLM Generation**: Set by `MODEL_BACKEND` and `OPENROUTER_MODEL` in `backend/config.py`
-
-📖 **[Crawling and indexing guide →](scripts/README.md)**
-
-### Student Features (Web & Android App)
-- Personalized dashboard with all academic information
-- Real-time exam schedule and seat assignment notifications
-- Comprehensive marks and performance tracking with charts
-- Course enrollment and management
-- Assignment submission and tracking
-- Library book browsing and management
-- Resource access for learning materials
-- Leave application system
-- Notice board for announcements
-- Full mobile experience with native Android app
-
-### Teacher Features
-- Marks entry and management for assigned courses
-- Attendance recording and tracking
-- Assignment creation, grading, and feedback
-- Resource upload and sharing
-- Notice posting for students
-- Leave request approval workflow
-- Personal leave applications
-
-### Admin Features
-- Automated exam scheduling with intelligent algorithms
-- Visual seating arrangement with anti-cheating logic
-- Department and course management
-- User management (students, teachers, admins)
-- Holiday and session management
-- Bulk data operations via Excel
-- System-wide analytics and reporting
+How the chatbot collects its answers: [crawling and indexing guide](scripts/README.md).
 
 ## 📚 Documentation
 
