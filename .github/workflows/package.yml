@@ -45,9 +45,11 @@ jobs:
           TOKEN: ${{ github.token }}
         run: |
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          # GitHub can refuse the first upload of a new package while it is being created.
+          push() { for wait in 10 20 40 60; do docker push "$1" && return; sleep "$wait"; done; docker push "$1"; }
           # The installer goes last, so it never points at images that are not there yet.
           for name in acadex-api acadex-planner acadex-web acadex-ai acadex; do
             docker tag "$REGISTRY/$name:$TAG" "$REGISTRY/$name:latest"
-            docker push "$REGISTRY/$name:$TAG"
-            docker push "$REGISTRY/$name:latest"
+            push "$REGISTRY/$name:$TAG"
+            push "$REGISTRY/$name:latest"
           done
