@@ -1,5 +1,6 @@
 from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator
+from django.db import connection
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 
@@ -115,6 +116,14 @@ def approval(request, scope, profile, approved):
         user.save(update_fields=["session_generation"])
 
 
+def enrolment_open(course_id):
+    """From the published exam date until marks are released, only administrators change the roster."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT acadex_enrolment_locked(%s)", [course_id])
+        if cursor.fetchone()[0]:
+            raise ValidationError("Enrolment is closed for this course. Contact your department.")
+
+
 def validate(scope, model, row, values, creating):
     a = scope.actor
     if model is Enrollment and scope.student:
@@ -123,6 +132,8 @@ def validate(scope, model, row, values, creating):
         if creating:
             check(scope.identity("student_id", values.get("student_id")) == str(a.student.pk))
             check(values.get("course_id"))
+        if creating or values["is_active"] != row.is_active:
+            enrolment_open(values["course_id"] if creating else row.course_id)
     elif model in DIRECTORY and not scope.manager:
         only(values, {"abc_id", "student_address", "student_email", "contact_no", "student_enrollment_no"}
              if scope.student else {"teacher_name", "teacher_address", "teacher_email", "contact_no",

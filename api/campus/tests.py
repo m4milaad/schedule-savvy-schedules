@@ -97,6 +97,7 @@ class ReactTests(TestCase):
 
     def test_enrolment_noop_does_not_generate_an_alert(self):
         from .models import Notification
+        Datesheet.objects.all().delete()  # enrolment is open
         self.login("student")
         for value in (True, False, False, True):
             self.query("student_enrollments", "update", dict(is_active=value), [["eq","id",self.link.pk]])
@@ -405,6 +406,82 @@ class ReactTests(TestCase):
         args["p_exams"]=[]
         self.assertEqual(save().status_code,200)
         self.assertFalse(Datesheet.objects.exists())
+
+    def test_datesheet_covers_both_merged_codes(self):
+        self.login("admin")
+        for code in ("BT-7", "BTCS-7"):
+            Course.objects.create(dept=self.a, semester=1, course_code=code, course_name=code)
+        args = dict(p_session_id=self.session.pk, p_venue_id=self.room.pk,
+                    p_exams=[{"course_code": "BT-7", "exam_date": "2031-02-05"}])
+        response = self.client.post(URL+"rpc/", dict(method="save_datesheet", args=args), content_type="application/json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(set(Datesheet.objects.values_list("course__course_code", "exam_date")),
+                         {("BT-7", date(2031, 2, 5)), ("BTCS-7", date(2031, 2, 5))})
+
+    def test_students_cannot_change_a_locked_roster(self):
+        from .models import AwardRoll
+        def switch(active, code):
+            self.query("student_enrollments", "update", {"is_active": active}, [["eq", "id", self.link.pk]], code=code)
+        self.login("student")
+        switch(False, 400)  # exam date published
+        elective = Course.objects.create(dept=self.a, semester=1, course_code="CS3", course_name="Late")
+        Datesheet.objects.create(session=self.session, course=elective, exam_date=self.day)
+        self.query("student_enrollments", "insert",
+                   dict(student_id=self.student.profile_id, course_id=elective.pk, is_active=True), code=400)
+        Datesheet.objects.all().delete()
+        roll = AwardRoll.objects.create(course=self.course, teacher=self.people["teacher"], semester=1,
+                                        rows=[], status="submitted")
+        switch(False, 400)
+        self.login("admin")
+        switch(False, 200)
+        self.login("student")
+        # Released after the exam: next term's enrolment is open without any manual step.
+        Datesheet.objects.create(session=self.session, course=self.course, exam_date=date(2020, 1, 1))
+        roll.status, roll.released_at = "published", timezone.now()
+        roll.save()
+        switch(True, 200)
+
+    def test_students_cannot_write_or_read_others_records(self):
+        second = User.objects.create_user(username="second")
+        Grant.objects.create(user=second, role=Role.STUDENT)
+        profile = Profile.objects.create(user=second, user_type=Role.STUDENT, full_name="Second", is_approved=True, dept=self.a)
+        other = Student.objects.create(dept=self.a, profile=profile, student_name="Second", student_enrollment_no="S2")
+        Enrollment.objects.create(course=self.course, student=other, is_active=True)
+        Seat.objects.create(venue=self.room, course=self.course, student=other, exam_date=self.day,
+                            row_number=1, column_number=2, seat_label="R1C2")
+        me, course = self.people["student"], str(self.course.pk)
+        self.login("student")
+        for table, values in {
+            "student_marks": dict(student_id=me.pk, course_id=course, teacher_id=me.pk, semester=1, total_marks=100),
+            "attendance": dict(student_id=me.pk, course_id=course, teacher_id=me.pk,
+                               attendance_date="2031-01-01", status="present"),
+            "notices": dict(teacher_id=me.pk, title="Fake", content="Fake"),
+        }.items():
+            with self.subTest(table):
+                self.query(table, "insert", values, code=403)
+        for number in ("S2", "s2"):
+            self.query("students", "update", {"student_enrollment_no": number},
+                       [["eq", "student_id", self.student.pk]], code=403)
+        self.assertEqual(self.query("seat_assignments"), [])
+
+    def test_duplicate_marks_do_not_block_other_releases(self):
+        from .award_rolls import release_one
+        from .models import AwardRoll
+        second = Course.objects.create(dept=self.a, semester=1, course_code="CS4", course_name="Next")
+        Teaching.objects.create(teacher=self.teacher, course=second)
+        Enrollment.objects.create(course=second, student=self.student, is_active=True)
+        for _ in range(2):
+            Mark.objects.create(course=self.course, student=self.student, teacher=self.people["teacher"], semester=1)
+        rows = [dict(student_id=str(self.student.pk), component_marks=[], total_marks=70, grade="A")]
+        for course in (self.course, second):
+            AwardRoll.objects.create(course=course, teacher=self.people["teacher"], reviewer=self.people["hod"],
+                                     semester=1, rows=rows, status="approved")
+        self.assertTrue(release_one())
+        self.assertTrue(release_one())
+        first = AwardRoll.objects.get(course=self.course)
+        self.assertEqual(first.status, "returned")
+        self.assertIn("two saved marks", first.feedback)
+        self.assertEqual(AwardRoll.objects.get(course=second).status, "published")
 
     def test_coursework_files_and_submission(self):
         self.login("teacher")

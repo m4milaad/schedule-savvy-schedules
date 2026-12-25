@@ -208,14 +208,16 @@ export const StudentCoursesTab: React.FC<StudentCoursesTabProps> = ({ studentId 
           return;
         }
         // Reactivate
-        await supabase
+        const { error } = await supabase
           .from('student_enrollments')
           .update({ is_active: true })
           .eq('id', existing.id);
+        if (error) throw error;
       } else {
-        await supabase
+        const { error } = await supabase
           .from('student_enrollments')
           .insert({ student_id: studentId, course_id: courseId, is_active: true });
+        if (error) throw error;
       }
 
       toast({
@@ -307,21 +309,23 @@ export const StudentCoursesTab: React.FC<StudentCoursesTabProps> = ({ studentId 
 
       // Reactivate existing inactive enrollments
       if (toReactivate.length > 0) {
-        await supabase
+        const { error } = await supabase
           .from('student_enrollments')
           .update({ is_active: true })
           .in('id', toReactivate);
+        if (error) throw error;
       }
 
       // Insert new enrollments
       if (toInsert.length > 0) {
-        await supabase
+        const { error } = await supabase
           .from('student_enrollments')
           .insert(toInsert.map(course_id => ({
             student_id: studentId,
             course_id,
             is_active: true
           })));
+        if (error) throw error;
       }
 
       toast({
