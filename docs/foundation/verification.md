@@ -49,4 +49,3 @@ The second invocation is diagnostic only. The two temporary architecture project
 | Concurrent seating publication | Stable scope locking, expected revisions, immutable audit history, atomic notification diff and stale-writer rejection in transactional race tests. Existing unique indexes alone are insufficient |
 | Target architecture | Native ARM64 Redis and full application validation, TLS decisions, non-owner credentials, backup and restore evidence, load tests and release approval |
 
-The [separate seating proposal](seating-remediation.md) is a review document only. None of the unresolved policy or publication changes were applied.

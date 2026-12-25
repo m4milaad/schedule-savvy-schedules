@@ -4,7 +4,7 @@ on:
   push:
     branches: [acadex-next-gen]
     tags: ["v*"]
-    paths-ignore: ["docs/**", "**.md", "android/**", "supabase/**"]
+    paths-ignore: ["docs/**", "**.md", "android/**"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,7 +15,7 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     env:
       REGISTRY: ghcr.io/m4milaad
     steps:
@@ -43,9 +43,24 @@ jobs:
           sudo systemctl restart docker
           for try in $(seq 30); do sleep 5; python3 "$GITHUB_WORKSPACE/deploy/package_check.py" && exit; done
           exit 1
+      - name: Start it again as a live server with HTTPS
+        run: |
+          cd "$RUNNER_TEMP/acadex" && docker compose down -v
+          mkdir "$RUNNER_TEMP/live" && cd "$RUNNER_TEMP/live"
+          docker run --rm -v "$PWD:/out" -e ACADEX_DOMAIN=acadex.localhost "$REGISTRY/acadex:$TAG"
+          sudo sed -i 's/^SMTP_HOST=.*/SMTP_HOST=mail.invalid/; s/^MAIL_FROM=.*/MAIL_FROM=no-reply@acadex.test/' .env
+          sudo chown -R "$USER" . && docker compose up -d --wait --wait-timeout 400
+          web() { curl -sk --resolve acadex.localhost:443:127.0.0.1 --resolve acadex.localhost:80:127.0.0.1 "$@"; }
+          web --fail https://acadex.localhost/api/v1/health/
+          web --fail https://acadex.localhost/ | grep -q 'id="root"'
+          test "$(web -o /dev/null -w '%{http_code}' http://acadex.localhost/)" = 308
+          test ! -e campus-accounts.local
       - name: Show the logs after a failure
         if: failure()
-        run: cd "$RUNNER_TEMP/acadex" && docker compose ps -a && docker compose logs --tail 25
+        run: |
+          for folder in acadex live; do
+            if [ -e "$RUNNER_TEMP/$folder/compose.yaml" ]; then (cd "$RUNNER_TEMP/$folder" && docker compose ps -a && docker compose logs --tail 25); fi
+          done
       - name: Publish
         env:
           TOKEN: ${{ github.token }}

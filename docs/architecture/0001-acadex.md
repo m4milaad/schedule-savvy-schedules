@@ -1,6 +1,6 @@
 # ADR 0001 · Acadex application architecture
 
-**Accepted** for the migration. Applies to new work in the versioned Django stack. Supabase and Vercel remain the active production systems pending separate cutover approval.
+**Accepted** for the migration. Applies to new work in the versioned Django stack. This branch no longer contains any Supabase code (26 December 2026).
 
 ## Decision
 
@@ -34,7 +34,7 @@ Write durable intents alongside domain changes. The first outbox contains verifi
 
 The 256 MiB Redis cache uses allkeys-lfu. The separate 512 MiB broker uses noeviction and AOF. Cache eviction cannot clear login limits or approval state. PostgreSQL retains pending work during broker outages. Monitor backlog age, failed jobs, memory, service latency and authorization denials before deployment.
 
-For seating, lock a stable scope row, check the expected revision, validate uniqueness, publish and append history in one transaction. Keep [the seating proposal](../foundation/seating-remediation.md) separate from implementation.
+For seating, lock a stable scope row, check the expected revision, validate uniqueness, publish and append history in one transaction.
 
 ## Evolution
 

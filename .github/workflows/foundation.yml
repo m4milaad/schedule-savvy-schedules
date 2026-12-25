@@ -7,7 +7,6 @@ on:
       - "compose.base.yaml"
       - "compose.campus.yaml"
       - "deploy/**"
-      - "backend/**"
       - "src/**"
       - "package*.json"
       - "scripts/migration/**"
@@ -22,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: python3 scripts/migration/setup_acadex.py
       - run: docker compose config --quiet
       - name: Validate local alert routing

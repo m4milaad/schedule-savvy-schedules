@@ -88,6 +88,6 @@ ACADEX_ENV must be development, test, staging or production. SECRET_KEY, DB_HOST
 
 ## Release decision
 
-**No production release.** See [verification and remaining risks](verification.md) and [proposed seating policy remediation and future publication design](seating-remediation.md). No production actions are authorized by these documents.
+**No production release.** See [verification and remaining risks](verification.md). No production actions are authorized by these documents.
 
 **Proposed Milestone 3, awaiting approval** — design and implement the identity lifecycle and approval boundary on synthetic accounts. Confirm authority and department exceptions, verified enrollment and staff crosswalks, email verification, password recovery, administrator MFA, session expiry and revocation, rate limits, auditable approvals, and mobile-compatible session tests. Require negative tests for all roles, explicit handling of previous accounts and no privilege escalation through registration. Any live Supabase remediation, credential migration or client cutover needs separate approval.

@@ -10,7 +10,7 @@ Run Docker Desktop and use Python 3 from the repository root.
 python scripts/migration/start_campus.py
 ~~~
 
-Open [Acadex on port 8093](http://127.0.0.1:8093/). Use that host consistently so the CSRF cookie, session and local email links have the same origin. The script builds the React app with VITE_ACADEX_BACKEND=v1. No Supabase environment variables are required. The frontend uses the original App.tsx routes, login, navigation, dashboards, academic tabs, themes, file pickers and print views. The small portal on port 8088 is an older preview.
+Open [Acadex on port 8093](http://127.0.0.1:8093/). Use that host consistently so the CSRF cookie, session and local email links have the same origin. The frontend uses the original App.tsx routes, login, navigation, dashboards, academic tabs, themes, file pickers and print views. The small portal on port 8088 is an older preview.
 
 The startup script generates a private campus-accounts.local file. Use the email and password under student, teacher, department_admin or admin. For administrators, add the authenticator setup key to a TOTP app and enter its six-digit code when the browser prompts. The student and teacher accounts need no additional code. Each administrator code works once. The rate limiter counts login attempts, including MFA challenges. Do not share the local files, add them to Git or use them outside development.
 
@@ -31,7 +31,7 @@ docker compose --env-file .env.m2.local -f compose.base.yaml -f compose.campus.y
 
 ## Architecture and behavior
 
-Nginx serves the original React build and proxies same-origin API requests to Django. The interface still uses the shared client import. In the v1 build, src/integrations/django/client.ts implements the operations used by those screens with Django sessions, CSRF, allowed model projections, FK joins and scoped server commands. The other build retains its existing Supabase connection. No client-supplied column is interpreted as SQL or an arbitrary ORM lookup.
+Nginx serves the original React build and proxies same-origin API requests to Django. src/integrations/django/client.ts implements the operations used by those screens with Django sessions, CSRF, allowed model projections, FK joins and scoped server commands. No client-supplied column is interpreted as SQL or an arbitrary ORM lookup.
 
 | Area | Implementation |
 |---|---|
@@ -58,8 +58,6 @@ The local test run passed 43 Django tests and 43 frontend tests across nine file
 
 ~~~powershell
 docker compose --env-file .env.m2.local -f compose.base.yaml -f compose.campus.yaml run --rm --build tests
-$env:VITE_SUPABASE_URL='https://example.invalid'
-$env:VITE_SUPABASE_ANON_KEY='fixture'
 npm run test:run -- --reporter=dot --testTimeout=20000
 node_modules/.bin/tsc.cmd -p tsconfig.app.json --noEmit
 npm install --prefix .taste-skill/checks --ignore-scripts --no-audit --no-fund playwright-core@1.66.1 otpauth@9.6.0
@@ -74,6 +72,6 @@ See [local integration and verification](local-delivery.md) for the Android APK,
 
 ## Release status
 
-Keep the deployment on its existing backend until the production authentication and data migrations have a reviewed import, backup, test restore, rollback and reconciliation process. Validate scoped access across the full dataset, real MFA recovery, monitoring, file storage, mail delivery, push delivery, model retrieval, workload performance and native ARM64. Review [the seating policy proposal](seating-remediation.md) separately. The production seating policy has not changed.
+See [Acadex on Azure and Vercel](azure-vercel.md) for a live server and what has not been tested there.
 
-The release Android shell still loads bundled content on appassets.androidplatform.net. The separate debug APK uses the loopback Django origin with the original React app. A release build still needs HTTPS origin, WebView session, update, notification, deep link and physical device verification.
+The release Android app opens the live HTTPS site. It still needs testing on real phones, with real notifications and an update.

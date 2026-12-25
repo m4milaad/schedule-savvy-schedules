@@ -2,9 +2,11 @@
 
 See the [subsequent security verification](security-verification.md) for updated authentication, backup and regression results.
 
-21 December 2026 • Local verification • **NO-GO for production cutover**
+21 December 2026 • Local verification • **An older report**
 
-Keep the existing deployments unchanged. Testing used disposable or isolated development services, synthetic identities, local AI, Mailpit and an Android emulator. No production data was copied, provider messages sent, production policies changed or remote deployments triggered. This report supersedes the test counts and coverage limits in earlier local reports.
+Update, 26 December 2026: production mode, real mail, phone notifications, off-site backups and the first administrator now exist. See [Acadex on Azure and Vercel](azure-vercel.md) for how to use them and what is untested. The rest of this page is the report as it was.
+
+Testing used disposable or isolated development services, synthetic identities, local AI, Mailpit and an Android emulator. No production data was copied, provider messages sent, production policies changed or remote deployments triggered. This report supersedes the test counts and coverage limits in earlier local reports.
 
 ## Automated results
 
@@ -61,8 +63,8 @@ An earlier restore also passed with 0.95 s dump, 2.12 s candidate and 2.13 s rol
 
 ## Release blockers
 
-1. Production authentication and portal access remain gated in [portal.py](../../api/campus/portal.py) and [views.py](../../api/campus/views.py). The [mail service](../../api/identity/services.py) also guards unconfigured delivery. Complete secure provider configuration and test recovery, sessions and notifications in a separately authorized environment.
-2. Review [anonymous seating access](seating-remediation.md) separately. No live policy was changed. Repeat role-based list and object checks across departments and publication races on representative staging data. Local competing publications produced one commit and one stale result. Anonymous exposure, unauthorized access or two successful writes at the same revision must block release.
+1. Test the mail provider, Firebase, account recovery, sessions and notifications on the real server.
+2. Repeat role-based list and object checks across departments and publication races on representative staging data. Local competing publications produced one commit and one stale result. Anonymous exposure, unauthorized access or two successful writes at the same revision must block release.
 3. Run the full ARM64 overlay on a native ARM64 host with a compatible kernel. Verify both Redis services, persistence, restarts, workers and workload performance without suppressing safeguards. Repeat the load and recovery exercises against the deployment topology.
 4. Complete the sanitized migration and cutback rehearsal described above, set recovery and capacity targets and verify monitoring. Qualify the release Android package, live test providers and representative print and offline use cases before sign-off.
 
@@ -71,7 +73,6 @@ An earlier restore also passed with 0.95 s dump, 2.12 s candidate and 2.13 s rol
 Use an isolated checkout with the [local setup](local-delivery.md), local images built and synthetic accounts seeded. Run the browser checks sequentially because logins can invalidate earlier sessions. The [foundation workflow](../../.github/workflows/foundation.yml) lists dependencies and commands for the main browser checks. The admin drill uses a separate project on loopback port 8193. The migration drill creates and removes its own random Compose project.
 
 ```sh
-python -m unittest discover -s scripts/migration
 python -m pip install cryptography==49.0.0
 python scripts/migration/rehearsal.py
 docker info --format '{{.Architecture}}'
