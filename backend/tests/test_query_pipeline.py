@@ -5,6 +5,7 @@ import types
 import unittest
 
 import pytest
+from starlette.requests import Request
 
 from backend.query_rewrite import rewrite_query
 from backend.rag import RetrievalOutput, RetrievedChunk
@@ -113,13 +114,13 @@ class TestApiResponseShapes:
             )
         )
         payload = SearchRequest(query="test query")
-        result = await search(payload)
+        request = Request({"type": "http", "method": "POST", "path": "/search", "headers": []})
+        result = await search(request, payload)
         assert "retrieval" in result
         assert result["retrieval"]["candidate_count"] == 7
 
     @pytest.mark.asyncio
     async def test_chat_returns_required_fields(self):
-        from starlette.requests import Request
 
         from backend.main import ChatRequest, app, chat
         from backend import main as main_mod

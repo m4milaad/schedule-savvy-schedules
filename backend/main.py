@@ -187,7 +187,8 @@ async def health() -> dict[str, Any]:
 
 
 @app.post("/search")
-async def search(payload: SearchRequest) -> dict[str, Any]:
+@limiter.limit("20/minute")
+async def search(request: Request, payload: SearchRequest = Body(...)) -> dict[str, Any]:
     history = [{"content": t.content} for t in payload.history[-settings.query_rewrite_history_turns :]]
     rewritten_query = rewrite_query(payload.query, history, enabled=settings.query_rewrite_enabled)
     retrieval = app.state.rag.retrieve(rewritten_query)
