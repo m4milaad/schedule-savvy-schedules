@@ -2,6 +2,8 @@
 
 **Accepted architecture** — [Acadex architecture decision](docs/architecture/0001-acadex.md) · [Identity API and local worker](docs/foundation/identity.md) · [OpenAPI](docs/foundation/openapi.yaml)
 
+**Run it anywhere with Docker**: in an empty folder run `docker run --rm -v "${PWD}:/out" ghcr.io/m4milaad/acadex`, then `docker compose up -d --wait`. See [the Acadex package](docs/foundation/package.md) and its limits.
+
 **Run Acadex locally** with `python scripts/migration/start_campus.py` for the Docker backend and `npm run dev` for React. Open [Acadex](http://127.0.0.1:8080/) and sign in using the private `campus-accounts.local` file. See [local startup, monitoring and recovery](docs/foundation/campus-operations.md) and [setup, verification and release gaps](docs/foundation/react-migration.md). The default production build and Android build still use Supabase.
 
 > A comprehensive academic management system with exam scheduling, marks management, attendance tracking, assignments, library, and real-time collaboration.

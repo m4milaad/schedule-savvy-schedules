@@ -1,6 +1,7 @@
 """Generate isolated, local-only secrets. Never overwrite existing configuration."""
-from base64 import b64encode
+from base64 import b32encode, b64encode
 from hashlib import sha1
+import json
 from pathlib import Path
 from secrets import token_bytes, token_urlsafe
 
@@ -27,3 +28,17 @@ if len(password) < 32:
 salt = token_bytes(16)
 digest = b64encode(sha1(password.encode() + salt).digest() + salt).decode()
 path.with_name(".mailpit-users.local").write_text("admin:{SSHA}" + digest + "\n", encoding="ascii")
+
+# Random sign-ins for the synthetic people that seed_campus creates.
+path = path.with_name("campus-accounts.local")
+accounts = json.loads(path.read_text(encoding="utf8")) if path.exists() else {}
+missing = [role for role in ("student", "teacher", "department_admin", "admin", "hod") if role not in accounts]
+for role in missing:
+    accounts[role] = dict(email=role + "@example.invalid", password=token_urlsafe(24))
+    if role in ("department_admin", "admin", "hod"):
+        accounts[role]["authenticator"] = b32encode(token_bytes(20)).decode()
+if missing:
+    temp = path.with_suffix(".new.local")
+    temp.touch(mode=0o600)
+    temp.write_text(json.dumps(accounts, indent=2), encoding="utf8")
+    temp.replace(path)

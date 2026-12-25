@@ -1,0 +1,53 @@
+name: Acadex package
+# Builds the images, tests them, then publishes to GitHub Packages. Nothing is published if a test fails.
+on:
+  push:
+    branches: [acadex-next-gen]
+    tags: ["v*"]
+    paths-ignore: ["docs/**", "**.md", "android/**", "supabase/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: package-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      REGISTRY: ghcr.io/m4milaad
+    steps:
+      - uses: actions/checkout@v4
+      - name: Choose the version
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then echo "TAG=${GITHUB_REF_NAME#v}"; else echo "TAG=sha-${GITHUB_SHA::12}"; fi >> "$GITHUB_ENV"
+      - name: Build
+        run: docker buildx bake --load
+      - name: Django tests
+        run: |
+          python3 scripts/migration/setup_acadex.py
+          export ACADEX_TAG="$TAG"
+          docker compose -p acadexci --env-file .env.m2.local -f compose.base.yaml -f compose.campus.yaml -f compose.package.yaml run --rm tests
+          docker compose -p acadexci --env-file .env.m2.local -f compose.base.yaml -f compose.campus.yaml -f compose.package.yaml down -v
+      - name: Install and start in an empty folder
+        run: |
+          mkdir "$RUNNER_TEMP/acadex" && cd "$RUNNER_TEMP/acadex"
+          docker run --rm -v "$PWD:/out" "$REGISTRY/acadex:$TAG"
+          docker compose up -d --wait --wait-timeout 400
+          python3 "$GITHUB_WORKSPACE/deploy/package_check.py"
+      - name: Show the logs after a failure
+        if: failure()
+        run: cd "$RUNNER_TEMP/acadex" && docker compose ps -a && docker compose logs --tail 25
+      - name: Publish
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          # The installer goes last, so it never points at images that are not there yet.
+          for name in acadex-api acadex-planner acadex-web acadex-ai acadex; do
+            docker tag "$REGISTRY/$name:$TAG" "$REGISTRY/$name:latest"
+            docker push "$REGISTRY/$name:$TAG"
+            docker push "$REGISTRY/$name:latest"
+          done

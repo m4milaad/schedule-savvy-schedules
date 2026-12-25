@@ -1,0 +1,7 @@
+name: acadex
+include:
+  - path:
+      - compose.base.yaml
+      - compose.campus.yaml
+      - compose.package.yaml
+    env_file: .env.m2.local

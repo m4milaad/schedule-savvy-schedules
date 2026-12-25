@@ -1,0 +1,60 @@
+# Published images for the downloadable package. See deploy/package.Dockerfile.
+services:
+  migrate:
+    image: ghcr.io/m4milaad/acadex-api:${ACADEX_TAG:-latest}
+    build: !reset null
+  backend:
+    image: ghcr.io/m4milaad/acadex-api:${ACADEX_TAG:-latest}
+    build: !reset null
+    environment: {CAMPUS_PORTAL: "1"}
+  signin:
+    image: ghcr.io/m4milaad/acadex-api:${ACADEX_TAG:-latest}
+    build: !reset null
+  streams:
+    image: ghcr.io/m4milaad/acadex-api:${ACADEX_TAG:-latest}
+    build: !reset null
+  worker:
+    image: ghcr.io/m4milaad/acadex-api:${ACADEX_TAG:-latest}
+    build: !reset null
+    environment: {CAMPUS_PORTAL: "1"}
+  security-mail:
+    image: ghcr.io/m4milaad/acadex-api:${ACADEX_TAG:-latest}
+    build: !reset null
+  object-backup:
+    image: ghcr.io/m4milaad/acadex-api:${ACADEX_TAG:-latest}
+    build: !reset null
+  metrics:
+    image: ghcr.io/m4milaad/acadex-api:${ACADEX_TAG:-latest}
+    build: !reset null
+  tests:
+    image: ghcr.io/m4milaad/acadex-api:${ACADEX_TAG:-latest}
+    build: !reset null
+  planner:
+    image: ghcr.io/m4milaad/acadex-planner:${ACADEX_TAG:-latest}
+    build: !reset null
+  ai:
+    image: ghcr.io/m4milaad/acadex-ai:${ACADEX_TAG:-latest}
+    build: !reset null
+  portal:
+    image: ghcr.io/m4milaad/acadex-web:${ACADEX_TAG:-latest}
+    build: !reset null
+    profiles: !reset []
+    depends_on:
+      seed: {condition: service_completed_successfully}
+  # Creates the synthetic people once. Later starts leave them unchanged.
+  seed:
+    extends: {file: compose.base.yaml, service: backend}
+    image: ghcr.io/m4milaad/acadex-api:${ACADEX_TAG:-latest}
+    build: !reset null
+    ports: !reset []
+    healthcheck: {disable: true}
+    # The accounts file is readable only by its owner on the host.
+    user: "0:0"
+    cap_add: [DAC_OVERRIDE]
+    environment: {CAMPUS_LOCAL: "1", CAMPUS_PORTAL: "1"}
+    networks: !override [data, tools]
+    depends_on:
+      backend: {condition: service_healthy}
+      ai: {condition: service_started}
+    volumes: ["./campus-accounts.local:/accounts.json:ro"]
+    command: ["sh", "-ec", "python manage.py seed_campus < /accounts.json && python manage.py index_public_help"]
