@@ -14,7 +14,7 @@ def get(path):
         return json.load(response)
 address = sys.stdin.readline().strip()
 for mail in get("messages?limit=100")["messages"]:
-    if mail["Subject"] in ("Acadex verify", "Acadex reset") and any(to["Address"] == address for to in mail["To"]):
+    if mail["Subject"] in ("Confirm your Acadex email address", "Reset your Acadex password") and any(to["Address"] == address for to in mail["To"]):
         print(get("message/" + mail["ID"])["Text"].strip().splitlines()[0])
         break
 """], input=address, cwd=ROOT, capture_output=True, text=True, check=True)

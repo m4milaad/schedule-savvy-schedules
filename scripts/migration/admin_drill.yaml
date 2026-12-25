@@ -15,3 +15,9 @@ services:
   backend:
     image: acadex-backend
     ports: !reset []
+  signin:
+    image: acadex-backend
+  streams:
+    image: acadex-backend
+  security-mail:
+    image: acadex-backend
