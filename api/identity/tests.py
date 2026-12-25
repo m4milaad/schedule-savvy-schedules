@@ -335,6 +335,21 @@ class Lifecycle(TestCase):
         flush_mail()
         self.assertEqual(len(mail.outbox), 1)
 
+    def test_undeliverable_mail_does_not_hold_up_the_queue(self):
+        from smtplib import SMTPRecipientsRefused
+        from django.core.mail import send_mail
+        self.signup()
+        self.credentials["email"] = "next@example.invalid"
+        self.signup()
+        def deliver(subject, body, sender, to, **options):
+            if to == ["candidate@example.invalid"]:
+                raise SMTPRecipientsRefused({})
+            return send_mail(subject, body, sender, to, **options)
+        with patch("identity.services.send_mail", side_effect=deliver), self.assertRaises(SMTPRecipientsRefused):
+            flush_mail()
+        self.assertEqual([m.to for m in mail.outbox], [["next@example.invalid"]])
+        self.assertEqual(MailIntent.objects.filter(sent=None).count(), 1)
+
     def test_unverified_session_and_device_removal(self):
         data = self.provision(Role.ADMIN)
         user = User.objects.get(email=data["email"])

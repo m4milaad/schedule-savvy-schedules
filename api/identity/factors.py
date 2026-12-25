@@ -125,7 +125,7 @@ class Factor(PrivateResponse, APIView):
 
     @extend_schema(responses={200: Result}, description="Reauthenticate to manage MFA. Confirm setup within five minutes.")
     def post(self, request):
-        services.limit("mfa.ip", request.META.get("REMOTE_ADDR", ""), 60)
+        services.limit("mfa.ip", request.META.get("REMOTE_ADDR", ""), services.ADDRESS_LIMIT)
         form = self.serializer_class(data=request.data)
         form.is_valid(raise_exception=True)
         if self.serializer_class is Start:

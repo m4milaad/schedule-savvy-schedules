@@ -51,6 +51,7 @@ def install_academic_policies(cursor):
 
 def install_roll_policies(cursor):
     cursor.execute("""
+        GRANT EXECUTE ON FUNCTION acadex_enrolment_locked(uuid) TO acadex_api;
         DROP POLICY IF EXISTS academic_write ON student_marks;
         ALTER TABLE award_rolls ENABLE ROW LEVEL SECURITY;
         DROP POLICY IF EXISTS roll_scope ON award_rolls;

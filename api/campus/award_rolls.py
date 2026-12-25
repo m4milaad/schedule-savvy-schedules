@@ -178,19 +178,24 @@ def release_one():
              and Teaching.objects.filter(course=course, teacher__profile=roll.teacher).exists()
              and roll.semester == (course.semester or 1)
              and roster == {UUID(row["student_id"]) for row in roll.rows})
+    feedback = "Course, approval or enrolment changed. Review the current roster and resubmit."
+    previous = {}
     if valid:
         # A null academic year is not unique in PostgreSQL. Lock the course
         # before splitting inserts and updates, and reject ambiguous history.
         with connection.cursor() as cursor:
             cursor.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
                            [f"acadex:release:{course.pk}"])
-        previous = {}
         for mark in Mark.objects.select_for_update().filter(
             course=course, semester=roll.semester, academic_year=None, student_id__in=roster
         ):
             if mark.student_id in previous:
-                raise Mark.MultipleObjectsReturned("Duplicate marks for the current year")
+                # Return it. Raising would retry this roll first on every run and block the others.
+                valid = False
+                feedback = "A student has two saved marks for this course. Ask an administrator to remove one."
+                break
             previous[mark.student_id] = mark
+    if valid:
         new, changed = [], []
         for row in roll.rows:
             student_id = UUID(row["student_id"])
@@ -213,7 +218,7 @@ def release_one():
         inform(recipients, "Marks published", course.course_code, kind="marks")
     else:
         roll.status = "returned"
-        roll.feedback = "Course, approval or enrolment changed. Review the current roster and resubmit."
+        roll.feedback = feedback
     roll.revision += 1
     roll.save(update_fields=["status", "released_at", "revision", "feedback", "updated_at"])
     inform([roll.teacher.user_id, roll.reviewer.user_id], "Marks " + roll.status, course.course_code, kind="marks")

@@ -33,7 +33,7 @@ def register(request, body):
     form = Credentials(data=body)
     form.is_valid(raise_exception=True)
     email, password = form.validated_data["email"], form.validated_data["password"]
-    services.limit("register.ip", request.META.get("REMOTE_ADDR", ""), 60)
+    services.limit("register.ip", request.META.get("REMOTE_ADDR", ""), services.ADDRESS_LIMIT)
     services.limit("register", email)
     role = body.get("role")
     name = body["full_name"].strip()

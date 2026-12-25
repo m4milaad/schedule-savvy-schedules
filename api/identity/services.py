@@ -23,6 +23,8 @@ from accounts.access import resolve_profile
 from .models import AttemptWindow, MailIntent, SecurityEvent
 
 LIFETIME = timedelta(minutes=20)
+# Per ten minutes. A whole campus can share one public address; accounts have their own lower limits.
+ADDRESS_LIMIT = 600
 
 
 def event(user, action, actor=None, *, alert=False):
@@ -113,16 +115,35 @@ def signer(user, purpose):
                                         + "." + user.email)
 
 
+def drain(step, maximum):
+    """Run step(tried) until nothing is left. A failing row is retried next run, after the rows behind it.
+
+    shortcut: `maximum` rows that always fail would still fill a run, add a retry time if that happens.
+    """
+    tried, failure = [], None
+    for _ in range(maximum):
+        try:
+            if not step(tried):
+                break
+        except (RuntimeError, OSError) as error:  # includes SMTP errors
+            failure = error
+    if failure:
+        raise failure
+
+
 @transaction.atomic
-def deliver_one():
+def deliver_one(tried=None):
     if settings.SECURE:
         raise ImproperlyConfigured("Real mail delivery awaits approval")
     now = timezone.now()
     intent = (MailIntent.objects.select_for_update(skip_locked=True, of=("self",))
               .select_related("user").filter(sent=None, closed=None, created__gt=now-LIFETIME,
-                                            user__is_active=True).order_by("created").first())
+                                            user__is_active=True).exclude(pk__in=tried or [])
+              .order_by("created").first())
     if not intent:
         return False
+    if tried is not None:
+        tried.append(intent.pk)
     token = signer(intent.user, intent.purpose).sign(str(intent.pk))
     if settings.ENVIRONMENT == "development":
         page = "reset-password" if intent.purpose == "reset" else "email-verified"

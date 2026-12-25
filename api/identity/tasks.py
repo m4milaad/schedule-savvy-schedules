@@ -7,7 +7,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from .models import AttemptWindow, SecurityEvent
-from .services import deliver_one
+from .services import deliver_one, drain
 
 
 MESSAGES = {
@@ -22,13 +22,14 @@ MESSAGES = {
 
 
 @transaction.atomic
-def send_alert(connection=None):
+def send_alert(tried, connection=None):
     if settings.SECURE or (settings.ENVIRONMENT == "development" and settings.EMAIL_HOST != "mailpit"):
         return False  # external mail transport has not been provisioned
     notice = (SecurityEvent.objects.select_for_update(skip_locked=True, of=("self",))
-              .filter(alert_pending=True).select_related("subject").order_by("created").first())
+              .filter(alert_pending=True).exclude(pk__in=tried).select_related("subject").order_by("created").first())
     if not notice:
         return False
+    tried.append(notice.pk)
     user = notice.subject
     if user.is_active and user.email and user.email == user.verified_email:
         message = (f"{MESSAGES[notice.action]}\nTime (UTC) {notice.created.isoformat()}\n"
@@ -43,9 +44,7 @@ def send_alert(connection=None):
 
 @shared_task(name="identity.flush_mail", ignore_result=True)
 def flush_mail():
-    for _ in range(25):
-        if not deliver_one():
-            break
+    drain(deliver_one, 25)
     if settings.ENVIRONMENT == "development":
         Path("/tmp/mail-cycle").touch()
 
@@ -58,9 +57,7 @@ def security_mail():
         return
     if SecurityEvent.objects.filter(alert_pending=True).exists():
         with get_connection() as connection:
-            for _ in range(100):
-                if not send_alert(connection):
-                    break
+            drain(lambda tried: send_alert(tried, connection), 100)
     if settings.ENVIRONMENT == "development":
         Path("/tmp/security-cycle").touch()
 

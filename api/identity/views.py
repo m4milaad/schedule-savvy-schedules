@@ -89,7 +89,8 @@ class Command(PrivateResponse, APIView):
         if not isinstance(data, dict) or set(data) - set(form.fields):
             raise ValidationError({"body": ["Unexpected input."]})
         if AllowAny in self.permission_classes:
-            reservation = services.limit(self.command + ".ip", request.META.get("REMOTE_ADDR", ""), 60)
+            reservation = services.limit(self.command + ".ip", request.META.get("REMOTE_ADDR", ""),
+                                         services.ADDRESS_LIMIT)
         form.is_valid(raise_exception=True)
         fields = form.validated_data
         if "email" in fields:
