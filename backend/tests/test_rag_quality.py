@@ -85,7 +85,8 @@ class ApiMetadataTests(unittest.IsolatedAsyncioTestCase):
             )
         )
         payload = SearchRequest(query="test query")
-        result = await search(payload)
+        request = Request({"type": "http", "method": "POST", "path": "/search", "headers": []})
+        result = await search(request, payload)
         self.assertIn("retrieval", result)
         self.assertEqual(result["retrieval"]["candidate_count"], 7)
 
