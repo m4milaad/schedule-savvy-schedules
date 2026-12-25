@@ -24,7 +24,7 @@ jobs:
         run: |
           if [ "$GITHUB_REF_TYPE" = tag ]; then echo "TAG=${GITHUB_REF_NAME#v}"; else echo "TAG=sha-${GITHUB_SHA::12}"; fi >> "$GITHUB_ENV"
       - name: Build
-        run: docker buildx bake --load
+        run: docker buildx bake -f docker-bake.hcl --load
       - name: Django tests
         run: |
           python3 scripts/migration/setup_acadex.py
