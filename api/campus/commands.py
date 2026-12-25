@@ -1,4 +1,8 @@
+import json
+
+from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.serializers.json import DjangoJSONEncoder
 from django.core.validators import URLValidator
 from django.db import connection
 from django.utils import timezone
@@ -25,9 +29,12 @@ def only(values, allowed):
 
 
 def inform(users, title, message, **metadata):
+    # Test mail is for the local mailbox only. Live systems use the bell and the phone.
+    outbox = {} if settings.SECURE else {"local_mail": "pending"}
+    if settings.PUSH:
+        outbox["push"] = "pending"
     events = Notification.objects.bulk_create([
-        Notification(user_id=uid, title=title, message=message, type="info",
-                     metadata={**metadata, "local_mail": "pending"})
+        Notification(user_id=uid, title=title, message=message, type="info", metadata={**metadata, **outbox})
         for uid in set(users) if uid
     ])
     wake(events)
@@ -86,9 +93,33 @@ def audience(row):
     return set(students.values_list("profile__user_id", flat=True))
 
 
-def audit(scope, table, action):
-    Audit.objects.create(user_id=scope.actor.user_id, user_type=scope.actor.user_type,
-                         table_name=table, action=action, description=f"{action} · {table}")
+# The audit log says that these changed, never the value.
+PRIVATE = {"contact_no", "contact_info", "student_address", "teacher_address", "abc_id"}
+# Reading and bookmarking are not worth a full record each.
+MINOR = (Notification, Bookmark, ReadReceipt)
+
+
+def audit_row(scope, table, action, record=None, old=None, new=None):
+    def plain(values):
+        if values is None:
+            return None
+        values = {k: "(hidden)" if k in PRIVATE and v else v for k, v in values.items()}
+        return json.loads(json.dumps(values, cls=DjangoJSONEncoder))
+    return Audit(user_id=scope.actor.user_id, user_type=scope.actor.user_type, table_name=table, action=action,
+                 description=f"{action} · {table}", record_id=record, old_data=plain(old), new_data=plain(new))
+
+
+def audit(scope, table, action, record=None, old=None, new=None):
+    audit_row(scope, table, action, record, old, new).save(force_insert=True)
+
+
+def stored(row):
+    return {column: getattr(row, name) for column, name in columns(type(row)).items()}
+
+
+def difference(before, after):
+    changed = [k for k in after if after[k] != before[k] and k != "updated_at"]
+    return {k: before[k] for k in changed}, {k: after[k] for k in changed}
 
 
 def approval(request, scope, profile, approved):
@@ -247,8 +278,10 @@ def write(request, scope, model, body, rows):
             user.is_active = False
             user.save()
             grant.delete()
-        audit(scope, "user_roles", "revoke")
+            audit(scope, "user_roles", "revoke", record=user.pk, old={"role": grant.role})
         return []
+    table, trail = model._meta.db_table, []
+    detailed = model not in MINOR and not (scope.student and model in (Notice, Resource))
     check(model is not Mark)  # Only the approved release job writes student_marks.
     scope.allow_write(model, op)
     if model is Audit:
@@ -279,8 +312,10 @@ def write(request, scope, model, body, rows):
                            row.assignment.title, kind="submission", assignment_id=str(row.assignment_id))
                 if model in (Student, Teacher):
                     check(not row.profile_id)
+                if detailed:
+                    trail.append(audit_row(scope, table, "DELETE", row.pk, old=stored(row)))
                 row.delete()
-            audit(scope, model._meta.db_table, op)
+            Audit.objects.bulk_create(trail or [audit_row(scope, table, op)], batch_size=500)
             return []
         targets = [(row, body["values"], False) for row in records]
     else:
@@ -290,6 +325,7 @@ def write(request, scope, model, body, rows):
     for row, raw, creating in targets:
         values = dict(raw)
         if model is Profile and set(values) == {"is_approved"}:
+            trail.append(audit_row(scope, table, "UPDATE", row.pk, {"is_approved": row.is_approved}, values))
             approval(request, scope, row, values["is_approved"])
             if values["is_approved"]:
                 inform([row.user_id], "Account approved", "Your campus account is ready.", kind="account")
@@ -298,10 +334,13 @@ def write(request, scope, model, body, rows):
         broadcast = model in (Assignment, Resource, Notice) and scope.teacher
         before = audience(row) if broadcast and not creating else set()
         old_membership = membership(row) if not creating else None
-        original = None if creating else {f.attname: getattr(row, f.attname) for f in model._meta.concrete_fields}
+        original = None if creating else stored(row)
         validate(scope, model, row, values, creating)
-        changed = creating or any(getattr(row, k) != value for k, value in original.items())
+        changed = creating or stored(row) != original
         row.save(force_insert=creating)
+        if detailed and changed:
+            old, new = (None, stored(row)) if creating else difference(original, stored(row))
+            trail.append(audit_row(scope, table, "INSERT" if creating else "UPDATE", row.pk, old, new))
         if model in (Assignment, Submission) and row.file_url and row.file_url != previous:
             from django.conf import settings
             prefix = "/api/v1/portal/file/"
@@ -334,5 +373,5 @@ def write(request, scope, model, body, rows):
             leave_requested(row)
         if model is Leave and not creating:
             inform([row.applicant.user_id], "Leave decision", row.status, kind="leave")
-    audit(scope, model._meta.db_table, op)
+    Audit.objects.bulk_create(trail or [audit_row(scope, table, op)], batch_size=500)
     return result

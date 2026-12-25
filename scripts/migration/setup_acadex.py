@@ -2,6 +2,7 @@
 from base64 import b32encode, b64encode
 from hashlib import sha1
 import json
+import os
 from pathlib import Path
 from secrets import token_bytes, token_urlsafe
 
@@ -9,7 +10,7 @@ path = Path(__file__).resolve().parents[2] / ".env.m2.local"
 keys = ("M2_SECRET_KEY", "M2_DB_PASSWORD", "M2_API_PASSWORD", "M2_WORKER_PASSWORD",
         "M2_CACHE_PASSWORD", "M2_BROKER_PASSWORD", "M2_BACKUP_PASSWORD", "M2_BACKUP_KEY",
         "M2_METRICS_PASSWORD", "M2_GRAFANA_PASSWORD", "M2_MAILPIT_PASSWORD", "M2_UPLOAD_KEY",
-        "M2_OBJECT_SECRET", "M2_ARCHIVE_SECRET")
+        "M2_OBJECT_SECRET", "M2_ARCHIVE_SECRET", "M2_CLEANER_SECRET", "M2_PROXY_SECRET")
 existing = path.read_text(encoding="utf8") if path.exists() else ""
 present = {line.split("=", 1)[0].strip() for line in existing.splitlines()}
 with path.open("a", encoding="utf8") as output:
@@ -32,7 +33,8 @@ path.with_name(".mailpit-users.local").write_text("admin:{SSHA}" + digest + "\n"
 # Random sign-ins for the synthetic people that seed_campus creates.
 path = path.with_name("campus-accounts.local")
 accounts = json.loads(path.read_text(encoding="utf8")) if path.exists() else {}
-missing = [role for role in ("student", "teacher", "department_admin", "admin", "hod") if role not in accounts]
+# A live server creates its first administrator with the first_admin command instead.
+missing = [] if os.getenv("ACADEX_DOMAIN") else [role for role in ("student", "teacher", "department_admin", "admin", "hod") if role not in accounts]
 for role in missing:
     accounts[role] = dict(email=role + "@example.invalid", password=token_urlsafe(24))
     if role in ("department_admin", "admin", "hod"):

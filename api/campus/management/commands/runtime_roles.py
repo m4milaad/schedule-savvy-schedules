@@ -12,8 +12,8 @@ from identity.models import AttemptWindow, MailIntent, SecurityEvent
 class Command(BaseCommand):
     @transaction.atomic
     def handle(self, **options):
-        if settings.ENVIRONMENT != "development" or connection.settings_dict["NAME"] != "acadex_m2":
-            raise CommandError("Restricted to the local campus database.")
+        if settings.ENVIRONMENT == "test" or connection.settings_dict["NAME"] != "acadex_m2":
+            raise CommandError("Restricted to the campus database.")
         with connection.cursor() as c:
             for service in ("api", "worker", "backup", "metrics"):
                 name = "acadex_" + service
@@ -97,7 +97,13 @@ class Command(BaseCommand):
             c.execute("ALTER TABLE device_tokens ENABLE ROW LEVEL SECURITY")
             c.execute("DROP POLICY IF EXISTS own_device ON device_tokens")
             c.execute("CREATE POLICY own_device ON device_tokens TO acadex_api "
-                      "USING (user_id::text = current_setting('acadex.actor',true)) "
+                      "USING (user_id::text = current_setting('acadex.actor',true) "
+                      "OR token = current_setting('acadex.device',true)) "
                       "WITH CHECK (user_id::text = current_setting('acadex.actor',true))")
+            c.execute("GRANT SELECT, DELETE ON device_tokens TO acadex_worker")
+            c.execute("DROP POLICY IF EXISTS worker_devices ON device_tokens")
+            c.execute("CREATE POLICY worker_devices ON device_tokens TO acadex_worker USING (true)")
+            c.execute("GRANT EXECUTE ON FUNCTION acadex_expire_records(), "
+                      "acadex_drop_unused_uploads(integer) TO acadex_worker")
             c.execute("DROP POLICY IF EXISTS backup_devices ON device_tokens")
             c.execute("CREATE POLICY backup_devices ON device_tokens FOR SELECT TO acadex_backup USING (true)")

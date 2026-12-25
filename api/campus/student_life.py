@@ -152,5 +152,5 @@ def decide_library(scope, body):
     item.reviewer = scope.actor
     item.decided_at = timezone.now()
     item.save(update_fields=["decision", "reviewer", "decided_at"])
-    audit(scope, "library_requests", decision)
+    audit(scope, "library_requests", decision, record=item.pk, new={"operation": item.operation, "book": item.book.title})
     invalidate([scope.actor.user_id], "LibraryQueue")

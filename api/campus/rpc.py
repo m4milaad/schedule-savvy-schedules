@@ -5,6 +5,7 @@ from django.db.models import F
 from accounts.models import Department, Student
 from examinations.models import Datesheet, Enrollment, Session, Venue
 from .commands import audit, check, inform, exam_recipients
+from .personal import own_device
 from .models import Device, History, Publication, Seat
 from .planning import StalePlan
 from .queries import revisions
@@ -72,7 +73,7 @@ def clear_seats(scope, body):
             plan.revision += 1
             plan.save()
             History.objects.create(actor=scope.actor, publication=plan, revision=plan.revision, plan=[])
-    audit(scope, "seat_assignments", "clear")
+    audit(scope, "seat_assignments", "clear", old={"exam_date": day})
     return {"data": [], "day": value, "revisions": revisions(scope, day)}
 
 
@@ -95,6 +96,7 @@ def save_dates(scope, args):
     if skipped and not wanted:
         raise ValidationError("None of the selected papers matched a course.")
     current = Datesheet.objects.select_for_update().filter(session=session, course__in=scope.courses)
+    before, after = {}, {}
     for row in current:
         target = wanted.pop(row.course_id, None)
         if row.exam_date == target:
@@ -102,6 +104,7 @@ def save_dates(scope, args):
         if Seat.objects.filter(course_id=row.course_id, exam_date=row.exam_date).exists():
             raise ValidationError("Clear the published seats before rescheduling this paper.")
         course = row.course
+        before[course.course_code], after[course.course_code] = row.exam_date, target
         if target:
             Datesheet.objects.filter(pk=row.pk).update(exam_date=target)
         else:
@@ -109,7 +112,9 @@ def save_dates(scope, args):
         inform(exam_recipients(course.pk), "Exam schedule", f"{course.course_code} · {target or 'cancelled'}")
     for course_id, day in wanted.items():
         Datesheet.objects.create(session=session, course_id=course_id, exam_date=day, venue_assigned=venue)
+        after[scope.courses.get(pk=course_id).course_code] = day
         inform(exam_recipients(course_id), "Exam schedule", f"Exam scheduled for {day}.")
+    audit(scope, "datesheets", "publish", record=session.pk, old=before or None, new=after or None)
     return {"data": skipped}
 
 
@@ -123,16 +128,17 @@ def rpc(scope, body):
         token = args["p_token"]
         check(isinstance(token, str) and 0 < len(token) <= 4096)
         if method == "register_device_token":
-            device, _ = Device.objects.get_or_create(token=token, defaults={"user": scope.actor.user})
-            check(device.user_id == scope.actor.user_id)
+            # A shared phone belongs to whoever signed in last.
+            own_device(token).exclude(user=scope.actor.user).delete()
+            Device.objects.get_or_create(token=token, defaults={"user": scope.actor.user})
         else:
             Device.objects.filter(user=scope.actor.user, token=token).delete()
         return {"data": None}
     check(scope.manager)
     list(scope.rows(Department).select_for_update().order_by("pk"))
     if method == "save_datesheet":
-        audit(scope, "datesheets", "publish")
         return save_dates(scope, args)
     check(method == "save_seating")
-    audit(scope, "seat_assignments", "publish")
+    audit(scope, "seat_assignments", "publish",
+          new={"exam_date": args["p_exam_date"], "seats": len(args["p_seats"])})
     return save_plan(scope, date.fromisoformat(args["p_exam_date"]), args["p_seats"], body.get("revisions"))

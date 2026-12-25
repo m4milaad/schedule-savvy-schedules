@@ -242,8 +242,11 @@ class ReactTests(TestCase):
         self.assertEqual([m["title"] for m in feed().json()["messages"]], ["Assignment"])
         self.login("teacher")
         self.assertEqual(feed().status_code, 403)
-        self.assertEqual(rpc("register_device_token"), 403)
+        # A shared phone moves to whoever signed in last.
+        self.assertEqual(rpc("register_device_token"), 200)
         self.login("student")
+        self.assertEqual(feed().status_code, 403)
+        self.assertEqual(rpc("register_device_token"), 200)
         self.assertEqual(rpc("unregister_device_token"), 200)
         self.assertEqual(feed().status_code, 403)
 
@@ -778,3 +781,163 @@ class ConcurrentSeating(TransactionTestCase):
         self.assertCountEqual(results, ["committed", "stale"])
         self.assertEqual(Seat.objects.count(), 1)
         self.assertEqual(History.objects.count(), 1)
+
+
+class PersonalData(TestCase):
+    client_class = MatrixClient
+    login, query = ReactTests.login, ReactTests.query
+
+    def setUp(self):
+        roster(self)
+
+    def post(self, action, body):
+        return self.client.post(f"{URL}{action}/", body, content_type="application/json")
+
+    def test_audit_log_says_what_changed_but_hides_contact_details(self):
+        from .models import Audit
+        self.login("admin")
+        self.query("courses", "update", {"course_name": "Data Science"},
+                   [["eq", "course_id", str(self.course.pk)]])
+        entry = Audit.objects.get(table_name="courses")
+        self.assertEqual((entry.record_id, entry.action, entry.old_data, entry.new_data),
+                         (self.course.pk, "UPDATE", {"course_name": "Data"}, {"course_name": "Data Science"}))
+        self.query("students", "update", {"contact_no": "5550100"}, [["eq", "student_id", str(self.student.pk)]])
+        entry = Audit.objects.get(table_name="students")
+        self.assertEqual(entry.new_data, {"contact_no": "(hidden)"})
+
+    def test_export_holds_only_my_records(self):
+        self.assertEqual(self.client.get(URL + "export/").status_code, 403)
+        other = Student.objects.create(dept=self.a, student_name="Other", student_enrollment_no="S2")
+        Enrollment.objects.create(course=self.course, student=other, is_active=True)
+        self.login("student")
+        data = self.client.get(URL + "export/").json()
+        self.assertEqual([r["student_id"] for r in data["students"]], [str(self.student.pk)])
+        self.assertEqual([r["student_id"] for r in data["student_enrollments"]], [str(self.student.pk)])
+        self.login("teacher")
+        self.assertNotIn("students", self.client.get(URL + "export/").json())
+
+    def test_closing_an_account_keeps_the_academic_record(self):
+        user = self.people["student"].user
+        user.set_password("a long test password")
+        user.save()
+        self.login("teacher")
+        self.assertEqual(self.post("close", {"current_password": "x"}).status_code, 403)
+        self.login("student")
+        self.assertEqual(self.post("close", {"current_password": "wrong"}).status_code, 403)
+        self.assertEqual(self.post("close", {"current_password": "a long test password"}).status_code, 200)
+        user.refresh_from_db()
+        self.student.refresh_from_db()
+        self.assertEqual((user.is_active, user.email, self.student.profile_id), (False, "", None))
+        self.assertTrue(Enrollment.objects.filter(student=self.student).exists())
+        self.assertIsNone(self.client.get(URL + "session/").json()["session"])
+
+    def test_photo_details_are_removed_and_space_is_limited(self):
+        from io import BytesIO
+        from unittest.mock import patch
+        from PIL import Image
+        from .file_crypto import unseal
+        from .models import Upload
+        exif = Image.Exif()
+        exif[0x0112], exif[0x010F] = 6, "Secret camera"
+        exif.get_ifd(0x8825)[1] = "N"
+        self.login("teacher")
+        for ext, kind in (("jpg", "JPEG"), ("png", "PNG"), ("webp", "WEBP")):
+            photo = BytesIO()
+            Image.new("RGB", (40, 20), "red").save(photo, kind, exif=exif)
+            self.assertIn(b"Secret camera", photo.getvalue())
+            sent = self.client.post(URL + "upload/", {"file": SimpleUploadedFile("p." + ext, photo.getvalue())})
+            self.assertEqual(sent.status_code, 200, sent.content)
+            data = unseal(Upload.objects.get(name="p." + ext))
+            self.assertNotIn(b"Secret camera", data)
+            with Image.open(BytesIO(data)) as image:
+                self.assertEqual((image.size, len(image.getexif())), ((20, 40), 0))
+        with patch.dict("campus.portal.QUOTA_MB", {"teacher": 0}):
+            full = self.client.post(URL + "upload/", {"file": SimpleUploadedFile("n.txt", b"x")})
+            self.assertEqual(full.status_code, 400)
+
+    def test_old_records_and_unused_files_are_deleted(self):
+        from datetime import timedelta
+        from unittest.mock import patch
+        from .models import Audit, Notification, Resource, Upload
+        from .tasks import clean_up
+        long_ago = timezone.now() - timedelta(days=4 * 365)
+        owner = self.teacher.profile
+        used, unused, fresh = (Upload.objects.create(name=n, owner=owner) for n in ("used", "unused", "fresh"))
+        Resource.objects.create(teacher=owner, course=self.course, title="R", resource_type="pdf",
+                                file_url=f"/api/v1/portal/file/{used.pk}/")
+        Upload.objects.exclude(pk=fresh.pk).update(created=long_ago)
+        for when in (long_ago, timezone.now()):
+            row = Notification.objects.create(user_id=owner.user_id, title="T", message="M", type="info")
+            Notification.objects.filter(pk=row.pk).update(created_at=when)
+            row = Audit.objects.create(user_id=owner.user_id, user_type="teacher", action="x", table_name="x")
+            Audit.objects.filter(pk=row.pk).update(created_at=when)
+        with self.settings(CLEANER_SECRET="test"), patch("campus.object_store.client"), \
+                patch("campus.object_store.remove") as remove:
+            clean_up()
+        self.assertEqual(set(Upload.objects.values_list("name", flat=True)), {"used", "fresh"})
+        self.assertEqual([c.args[1] for c in remove.call_args_list], [unused.pk])
+        self.assertEqual((Notification.objects.count(), Audit.objects.count()), (1, 1))
+
+    def test_phone_notifications(self):
+        from unittest.mock import patch
+        from . import push
+        from .commands import inform
+        from .models import Device, Notification
+        from .tasks import send_push
+        student, teacher, admin = (self.people[r].user for r in ("student", "teacher", "admin"))
+        Device.objects.create(token="good", user=student)
+        Device.objects.create(token="removed", user=teacher)
+        answers = {"good": push.Unavailable("busy"), "removed": "gone"}
+
+        def states():
+            return {n.user_id: n.metadata["push"] for n in Notification.objects.all()}
+        with self.settings(PUSH=True, FCM_SERVICE_ACCOUNT="{}"), patch("campus.push.access_token"), \
+                patch("campus.push.send", side_effect=lambda note, token, _: self.answer(answers[token])):
+            inform([student.pk, teacher.pk, admin.pk], "Marks published", "CS1")
+            send_push()
+            self.assertEqual(states(), {student.pk: "pending", teacher.pk: "sent", admin.pk: "skipped"})
+            self.assertEqual(list(Device.objects.values_list("token", flat=True)), ["good"])
+            answers["good"] = "sent"
+            send_push()
+            self.assertEqual(states()[student.pk], "sent")
+
+    @staticmethod
+    def answer(result):
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+    def test_firebase_request(self):
+        import json as j
+        from types import SimpleNamespace as Reply
+        from unittest.mock import patch
+        from cryptography.hazmat.primitives import serialization as s
+        from cryptography.hazmat.primitives.asymmetric import rsa
+        from . import push
+        from .models import Notification
+        key = rsa.generate_private_key(65537, 2048).private_bytes(
+            s.Encoding.PEM, s.PrivateFormat.PKCS8, s.NoEncryption()).decode()
+        note = Notification(title="T", message="M", type="info")
+        replies = [Reply(status=200, json=lambda: {"access_token": "bearer", "expires_in": 3600}),
+                   Reply(status=200), Reply(status=404), Reply(status=503)]
+        push.account.cache_clear()
+        push._token["expires"] = 0
+        self.addCleanup(push.account.cache_clear)
+        with self.settings(FCM_SERVICE_ACCOUNT=j.dumps(dict(project_id="p", client_email="e", private_key=key))), \
+                patch.object(push.http, "request", side_effect=replies) as request, \
+                patch("campus.push.ThreadPoolExecutor") as pool:
+            pool.return_value.__enter__.return_value.map = map
+            sent, gone, busy = push.send_all([(note, "a"), (note, "b"), (note, "c")])
+        self.assertEqual((sent, gone), ("sent", "gone"))
+        self.assertIsInstance(busy, push.Unavailable)
+        call = request.call_args_list[1]
+        self.assertEqual(call.args[1], "https://fcm.googleapis.com/v1/projects/p/messages:send")
+        self.assertEqual(j.loads(call.kwargs["body"])["message"]["token"], "a")
+        push._token["expires"] = 0
+
+    def test_first_admin_only_once(self):
+        from django.core.management import CommandError, call_command
+        from unittest.mock import patch
+        with patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True):
+            with self.assertRaisesMessage(CommandError, "already exists"):
+                call_command("first_admin")

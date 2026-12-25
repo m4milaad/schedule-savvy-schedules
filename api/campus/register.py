@@ -35,7 +35,7 @@ def save_register(scope, values):
     check(set(recipients) == set(requested))
     current = {row.student_id:row for row in Attendance.objects.select_for_update().filter(
         course=course, attendance_date=day, student_id__in=requested)}
-    added, updated = [], []
+    added, updated, before = [], [], {}
     now = timezone.now()
     for student, item in requested.items():
         record = current.get(student)
@@ -46,6 +46,7 @@ def save_register(scope, values):
             check(record.teacher_id == scope.actor.pk)
             if record.status == item["status"] and record.remarks == item.get("remarks",record.remarks):
                 continue
+            before[str(student)] = record.status
             updated.append(record)
         record.status = item["status"]
         record.remarks = item.get("remarks", record.remarks)
@@ -57,5 +58,6 @@ def save_register(scope, values):
     if changed:
         inform([recipients[r.student_id] for r in changed], "Attendance updated", course.course_code,
                kind="attendance")
-        audit(scope, "attendance", "register")
+        audit(scope, "attendance", "register", record=course.pk, old={"status": before} if before else None,
+              new={"attendance_date": day, "status": {str(r.student_id): r.status for r in changed}})
     return {"data": [], "count": len(changed)}

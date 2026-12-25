@@ -1,8 +1,8 @@
-FROM python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534
+FROM python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f
 WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 HOME=/tmp DJANGO_SETTINGS_MODULE=foundation.settings
 COPY requirements-v1.txt ./
-RUN pip install --no-cache-dir -r requirements-v1.txt
+RUN pip install --no-cache-dir -r requirements-v1.txt && pip uninstall -y pip
 COPY manage.py .
 COPY accounts accounts
 COPY identity identity

@@ -1,5 +1,9 @@
+x-logs: &logs
+  driver: local
+  options: {max-size: 10m, max-file: "3"}
 services:
   seaweedfs:
+    logging: *logs
     image: chrislusf/seaweedfs@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
     cgroup_parent: "${COMPOSE_PROJECT_NAME}_seaweedfs.slice"
     entrypoint: ["/bin/sh","/start-objects.sh"]
@@ -25,6 +29,7 @@ services:
       HOME: /data
       OBJECT_SECRET: ${M2_OBJECT_SECRET:?Run setup_acadex.py}
       ARCHIVE_SECRET: ${M2_ARCHIVE_SECRET:?Run setup_acadex.py}
+      CLEANER_SECRET: ${M2_CLEANER_SECRET:?Run setup_acadex.py}
     volumes:
       - assignment_objects:/data
       - ./deploy/start-objects.sh:/start-objects.sh:ro
@@ -35,11 +40,13 @@ services:
       timeout: 4s
       retries: 18
   object-gateway:
+    logging: *logs
     image: nginx@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
     cgroup_parent: "${COMPOSE_PROJECT_NAME}_object-gateway.slice"
     network_mode: service:seaweedfs
     depends_on:
-      seaweedfs: {condition: service_healthy}
+      # It shares the network of seaweedfs, so it must restart with it.
+      seaweedfs: {condition: service_healthy, restart: true}
     user: "101:101"
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -54,13 +61,17 @@ services:
       timeout: 4s
       retries: 12
   postgres19:
+    logging: *logs
     command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements", "-c", "pg_stat_statements.track_utility=off"]
     cgroup_parent: "${COMPOSE_PROJECT_NAME}_postgres19.slice"
   cache:
+    logging: *logs
     cgroup_parent: "${COMPOSE_PROJECT_NAME}_cache.slice"
   broker:
+    logging: *logs
     cgroup_parent: "${COMPOSE_PROJECT_NAME}_broker.slice"
   migrate:
+    logging: *logs
     networks: [data, objects]
     environment:
       OBJECT_SECRET: ${M2_OBJECT_SECRET}
@@ -69,6 +80,7 @@ services:
     command: ["sh", "-ec", "python manage.py migrate --noinput && python manage.py runtime_roles && python manage.py move_assignment_files"]
     cgroup_parent: "${COMPOSE_PROJECT_NAME}_migrate.slice"
   object-backup:
+    logging: *logs
     cgroup_parent: "${COMPOSE_PROJECT_NAME}_object-backup.slice"
     build: {context: ./api, dockerfile: Dockerfile.v1}
     user: "0:0"
@@ -94,24 +106,31 @@ services:
       interval: 30s
       start_period: 1m
   backup:
+    logging: *logs
     cgroup_parent: "${COMPOSE_PROJECT_NAME}_backup.slice"
   tests:
+    logging: *logs
     cgroup_parent: "${COMPOSE_PROJECT_NAME}_tests.slice"
   mailpit:
+    logging: *logs
     cgroup_parent: "${COMPOSE_PROJECT_NAME}_mailpit.slice"
-    image: axllent/mailpit:v1.27.8
+    image: axllent/mailpit:v1.27.8@sha256:6abc8e633df15eaf785cfcf38bae48e66f64beecdc03121e249d0f9ec15f0707
     networks: [data, mail]
     volumes: ["alert_mail:/data"]
+    cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     environment:
       MP_DATABASE: /data/alerts.db
       MP_MAX_MESSAGES: "500"
       MP_QUIET: "true"
   signin:
+    logging: *logs
     cgroup_parent: "${COMPOSE_PROJECT_NAME}_signin.slice"
   streams:
+    logging: *logs
     cgroup_parent: "${COMPOSE_PROJECT_NAME}_streams.slice"
   security-mail:
+    logging: *logs
     cgroup_parent: "${COMPOSE_PROJECT_NAME}_security-mail.slice"
     environment:
       CAMPUS_LOCAL: "1"
@@ -119,13 +138,17 @@ services:
       mailpit: {condition: service_started}
       worker: {condition: service_started}
   worker:
+    logging: *logs
     cgroup_parent: "${COMPOSE_PROJECT_NAME}_worker.slice"
+    networks: [data, objects]
     environment:
+      CLEANER_SECRET: ${M2_CLEANER_SECRET}
       CAMPUS_LOCAL: "1"
       CAMPUS_PORTAL: "${CAMPUS_PORTAL:-0}"
     depends_on:
       mailpit: {condition: service_started}
   backend:
+    logging: *logs
     cgroup_parent: "${COMPOSE_PROJECT_NAME}_backend.slice"
     ports: !reset []
     # One database connection per thread. More workers use more memory, and more CPU only under load.
@@ -143,6 +166,7 @@ services:
       CAMPUS_LOCAL: "1"
       CAMPUS_PORTAL: "${CAMPUS_PORTAL:-0}"
   planner:
+    logging: *logs
     cgroup_parent: "${COMPOSE_PROJECT_NAME}_planner.slice"
     build:
       context: .
@@ -154,6 +178,7 @@ services:
     restart: unless-stopped
     mem_limit: 256m
   ai:
+    logging: *logs
     cgroup_parent: "${COMPOSE_PROJECT_NAME}_ai.slice"
     build:
       context: .
@@ -162,6 +187,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
   edge:
+    logging: *logs
     sysctls:
       net.ipv4.ip_local_port_range: "1024 65535"
     cgroup_parent: "${COMPOSE_PROJECT_NAME}_edge.slice"
@@ -188,6 +214,7 @@ services:
       timeout: 3s
       retries: 10
   metrics:
+    logging: *logs
     cgroup_parent: "${COMPOSE_PROJECT_NAME}_metrics.slice"
     build:
       context: ./api
@@ -208,6 +235,7 @@ services:
     depends_on:
       backend: {condition: service_healthy}
   alertmanager:
+    logging: *logs
     cgroup_parent: "${COMPOSE_PROJECT_NAME}_alertmanager.slice"
     image: prom/alertmanager@sha256:27c475db5fb156cab31d5c18a4251ac7ed567746a2483ff264516437a39b15ba
     command: ["--config.file=/etc/alertmanager/alertmanager.yml", "--storage.path=/alertmanager", "--cluster.listen-address="]
@@ -219,7 +247,9 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
   prometheus:
+    logging: *logs
     cgroup_parent: "${COMPOSE_PROJECT_NAME}_prometheus.slice"
+    cap_drop: [ALL]
     image: prom/prometheus@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
     volumes:
       - ./deploy/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
@@ -229,7 +259,9 @@ services:
     security_opt: ["no-new-privileges:true"]
     depends_on: [metrics, alertmanager]
   grafana:
+    logging: *logs
     cgroup_parent: "${COMPOSE_PROJECT_NAME}_grafana.slice"
+    cap_drop: [ALL]
     image: grafana/grafana@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${M2_GRAFANA_PASSWORD:?Run setup_acadex.py}
@@ -251,15 +283,16 @@ services:
     networks: [telemetry, default]
     depends_on: [prometheus]
   portal:
+    logging: *logs
     cgroup_parent: "${COMPOSE_PROJECT_NAME}_portal.slice"
     profiles: [portal]
     build:
       context: .
       dockerfile: deploy/web.Dockerfile
       args:
-        PORTAL: v1
         UPSTREAM: edge
     ports: ["127.0.0.1:8093:80"]
+    security_opt: ["no-new-privileges:true"]
     depends_on:
       edge: {condition: service_healthy}
       planner: {condition: service_started}

@@ -1,4 +1,7 @@
 name: acadex
+x-logs: &logs
+  driver: local
+  options: {max-size: 10m, max-file: "3"}
 x-api: &api
   build:
     context: ./api
@@ -21,6 +24,7 @@ x-api: &api
   networks: [data]
 services:
   postgres19:
+    logging: *logs
     image: pgvector/pgvector:pg19@sha256:982950097fbc56a7e66f3e2a064d767c7421bd58cf879d9ea1e4be403e2bb837
     environment:
       POSTGRES_USER: acadex_m2
@@ -34,6 +38,7 @@ services:
       timeout: 3s
       retries: 20
   cache:
+    logging: *logs
     image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     environment:
       REDISCLI_AUTH: ${M2_CACHE_PASSWORD}
@@ -46,6 +51,7 @@ services:
       timeout: 2s
       retries: 10
   broker:
+    logging: *logs
     image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     environment:
       REDISCLI_AUTH: ${M2_BROKER_PASSWORD}
@@ -55,6 +61,7 @@ services:
     volumes: [queue:/data]
     healthcheck: *redis-check
   migrate:
+    logging: *logs
     <<: *api
     environment:
       <<: *settings
@@ -65,6 +72,7 @@ services:
       BACKUP_PASSWORD: ${M2_BACKUP_PASSWORD:?Run setup_acadex.py}
     command: ["sh", "-ec", "python manage.py migrate --noinput && python manage.py runtime_roles"]
   backup:
+    logging: *logs
     image: pgvector/pgvector:pg19@sha256:982950097fbc56a7e66f3e2a064d767c7421bd58cf879d9ea1e4be403e2bb837
     networks: [data]
     depends_on:
@@ -88,6 +96,7 @@ services:
       start_period: 1m
       timeout: 5s
   backend:
+    logging: *logs
     <<: *api
     environment:
       <<: *settings
@@ -105,6 +114,7 @@ services:
       timeout: 3s
       retries: 20
   signin:
+    logging: *logs
     <<: *api
     environment:
       <<: *settings
@@ -127,6 +137,7 @@ services:
       retries: 12
   # Live updates only. Each open page holds one connection, which would block a gunicorn thread.
   streams:
+    logging: *logs
     <<: *api
     environment:
       <<: *settings
@@ -145,6 +156,7 @@ services:
       timeout: 4s
       retries: 12
   worker: &worker
+    logging: *logs
     <<: *api
     environment:
       <<: *settings
@@ -163,6 +175,7 @@ services:
     tmpfs:
       - /tmp:mode=1777
   security-mail:
+    logging: *logs
     <<: *worker
     command: ["sh","-ec","umask 077 && exec celery -A foundation.worker:app worker -Q security --concurrency=2 --loglevel=WARNING"]
     healthcheck:
@@ -172,6 +185,7 @@ services:
       start_period: 60s
       retries: 3
   tests:
+    logging: *logs
     <<: *api
     profiles: [test]
     environment:

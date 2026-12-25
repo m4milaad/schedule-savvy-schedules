@@ -82,3 +82,11 @@ def move_to_objects(upload):
         raise StorageUnavailable()
     upload.content = None
     upload.save(update_fields=["content"])
+
+
+def remove(conn, pk):
+    """Deleting a missing object succeeds, so a repeated run is safe."""
+    try:
+        conn.delete_object(Bucket=BUCKET, Key=object_name(pk))
+    except (BotoCoreError, ClientError, OSError):
+        raise StorageUnavailable() from None

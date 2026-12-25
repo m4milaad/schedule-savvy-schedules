@@ -336,7 +336,7 @@ class Lifecycle(TestCase):
 
     def test_outbox_failure_and_retry(self):
         self.signup()
-        with self.settings(SECURE=True), self.assertRaises(ImproperlyConfigured):
+        with self.settings(SECURE=True, EMAIL_HOST=""), self.assertRaises(ImproperlyConfigured):
             flush_mail()
         with patch("identity.services.send_mail", return_value=0), self.assertRaises(RuntimeError):
             flush_mail()
