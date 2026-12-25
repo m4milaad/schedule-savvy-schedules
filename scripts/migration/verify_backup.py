@@ -15,7 +15,7 @@ set -eu
 export PGHOST=/tmp
 initdb -D /tmp/db --auth-local=trust --auth-host=reject >/dev/null
 pg_ctl -D /tmp/db -o "-c listen_addresses='' -k /tmp" -l /tmp/server.log -w start >/dev/null
-psql -Xq -v ON_ERROR_STOP=1 -d postgres -c "CREATE ROLE acadex_api; CREATE ROLE acadex_backup;"
+psql -Xq -v ON_ERROR_STOP=1 -d postgres -c "CREATE ROLE acadex_api; CREATE ROLE acadex_worker; CREATE ROLE acadex_backup;"
 pg_restore --no-owner --no-acl --exit-on-error --single-transaction -d postgres
 psql -XAtq -v ON_ERROR_STOP=1 -d postgres -c "SELECT count(*) FROM django_migrations" | grep -Eq '^[1-9][0-9]*$'
 pg_ctl -D /tmp/db -m fast -w stop >/dev/null
