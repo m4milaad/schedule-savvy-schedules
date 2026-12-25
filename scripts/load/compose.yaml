@@ -16,6 +16,9 @@ services:
     mem_limit: 3g
   signin:
     image: acadex-signin
+  streams:
+    image: acadex-streams
+    mem_limit: 3g
   security-mail:
     image: acadex-security-mail
   worker:

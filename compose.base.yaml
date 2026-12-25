@@ -116,11 +116,30 @@ services:
     depends_on:
       migrate: {condition: service_completed_successfully}
     command: ["gunicorn", "foundation.signin:application", "--bind", "0.0.0.0:8000",
-              "--workers", "8", "--threads", "2", "--max-requests", "1200", "--max-requests-jitter", "350",
+              "--workers", "${ACADEX_SIGNIN_WORKERS:-2}", "--threads", "2", "--max-requests", "1200", "--max-requests-jitter", "350",
               "--graceful-timeout", "30", "--forwarded-allow-ips", ""]
     networks: [default, data]
     cpus: 8
     mem_limit: 3g
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health/')"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+  # Live updates only. Each open page holds one connection, which would block a gunicorn thread.
+  streams:
+    <<: *api
+    environment:
+      <<: *settings
+      DB_USER: acadex_api
+      DB_PASSWORD: ${M2_API_PASSWORD}
+      DB_POOL_SIZE: "${ACADEX_DB_POOL_SIZE:-6}"
+      ACADEX_COMPOSE_EDGE: "1"
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    command: ["uvicorn", "foundation.asgi:application", "--host", "0.0.0.0", "--port", "8000",
+              "--workers", "${ACADEX_STREAM_WORKERS:-1}", "--no-access-log", "--no-proxy-headers"]
+    networks: [default, data]
     healthcheck:
       test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health/')"]
       interval: 5s

@@ -68,7 +68,7 @@ SESSION_COOKIE_AGE = 3600
 CSRF_FAILURE_VIEW = "identity.middleware.csrf_failure"
 # Keep previously issued Django hashes readable during the upgrade.
 PASSWORD_HASHERS = [
-    "django.contrib.auth.hashers.Argon2PasswordHasher",
+    "identity.hashers.CampusArgon2",
     "django.contrib.auth.hashers.PBKDF2PasswordHasher",
     "django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher",
 ]

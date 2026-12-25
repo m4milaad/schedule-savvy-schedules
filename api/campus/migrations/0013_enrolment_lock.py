@@ -5,7 +5,7 @@ LOCK = """
 CREATE FUNCTION acadex_enrolment_locked(target uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
     SELECT EXISTS (SELECT 1 FROM award_rolls
-                   WHERE course_id = target AND status IN ('submitted', 'approved'))
+                   WHERE course_id = target AND status IN ('pending', 'approved'))
         OR EXISTS (SELECT 1 FROM datesheets d WHERE d.course_id = target AND NOT EXISTS (
             SELECT 1 FROM award_rolls r WHERE r.course_id = target AND r.status = 'published'
                 AND r.released_at::date >= d.exam_date))

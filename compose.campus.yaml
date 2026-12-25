@@ -109,6 +109,8 @@ services:
       MP_QUIET: "true"
   signin:
     cgroup_parent: "${COMPOSE_PROJECT_NAME}_signin.slice"
+  streams:
+    cgroup_parent: "${COMPOSE_PROJECT_NAME}_streams.slice"
   security-mail:
     cgroup_parent: "${COMPOSE_PROJECT_NAME}_security-mail.slice"
     environment:
@@ -126,7 +128,9 @@ services:
   backend:
     cgroup_parent: "${COMPOSE_PROJECT_NAME}_backend.slice"
     ports: !reset []
-    command: ["sh","-c","exec uvicorn foundation.asgi:application --host 0.0.0.0 --port 8000 --workers ${ACADEX_WEB_WORKERS:-8} --no-access-log --no-proxy-headers"]
+    # One database connection per thread. More workers use more memory, and more CPU only under load.
+    command: ["gunicorn", "foundation.wsgi:application", "--bind", "0.0.0.0:8000", "--forwarded-allow-ips", "",
+              "--workers", "${ACADEX_WEB_WORKERS:-2}", "--threads", "${ACADEX_DB_POOL_SIZE:-6}", "--timeout", "120"]
     networks: [default, data, tools, objects]
     environment:
       OBJECT_SECRET: ${M2_OBJECT_SECRET}
@@ -177,6 +181,7 @@ services:
     depends_on:
       backend: {condition: service_healthy}
       signin: {condition: service_healthy}
+      streams: {condition: service_healthy}
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/api/v1/health/"]
       interval: 5s

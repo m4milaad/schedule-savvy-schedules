@@ -38,7 +38,7 @@ Run `python scripts/migration/firefox_qa.py --suite marks` with the local Firefo
 
 ## Firefox and notifications
 
-The Compose project is `acadex`. Compose supplies the instance suffix in names such as `acadex-worker-1`. Use service names with `docker compose exec` so a container replacement does not break scripts. The old preview in compose.preview.yaml uses `acadex-preview`. On workstations with existing acadex-m2 volumes, stop the old project and migrate those volumes before starting the renamed stack. A project rename by itself does not migrate volumes.
+The Compose project is `acadex`. Compose supplies the instance suffix in names such as `acadex-worker-1`. Use service names with `docker compose exec` so a container replacement does not break scripts. On workstations with existing acadex-m2 volumes, stop the old project and migrate those volumes before starting the renamed stack. A project rename by itself does not migrate volumes.
 
 Use the administrator dashboard's **Audit log → Open Grafana** shortcut in Vite. Sign in to Grafana separately. The application never places the password in the URL or the React bundle. Local monitoring is restricted to the machine running Docker.
 

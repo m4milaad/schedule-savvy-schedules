@@ -10,7 +10,7 @@ from urllib.request import Request, urlopen
 
 import psycopg
 
-CORE = "signin security-mail seaweedfs object-gateway object-backup ai alertmanager backend backup broker cache edge grafana mailpit metrics planner postgres19 prometheus worker".split()
+CORE = "signin streams security-mail seaweedfs object-gateway object-backup ai alertmanager backend backup broker cache edge grafana mailpit metrics planner postgres19 prometheus worker".split()
 OPTIONAL = "portal emulator generator migrate tests".split()
 BUCKETS = (.005, .01, .025, .05, .1, .2, .3, .5, .75, 1, 2, 3, 5, 10, 30, 90)
 ALERTS = ("repeated_failures", "unrecognized_browser", "reset", "mfa_change_or_recovery", "password_changed")

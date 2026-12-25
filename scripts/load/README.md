@@ -4,7 +4,7 @@ This is an isolated Django and PostgreSQL development test. It does not accept a
 
 ## Concurrent users
 
-The full-roster test needs the dedicated local fixture database and the generated .env.load.local. Run setup.py on first use only. Use the main project's current Docker images (docker compose build backend signin tests migrate worker security-mail metrics ai planner). From the repository root in PowerShell run
+The full-roster test needs the dedicated local fixture database and the generated .env.load.local. Run setup.py on first use only. Use the main project's current Docker images (docker compose build backend signin streams tests migrate worker security-mail metrics ai planner). From the repository root in PowerShell run
 
 ```powershell
 $dc = @("compose","-p","acadexload","--env-file",".env.load.local","-f","compose.base.yaml","-f","compose.campus.yaml","-f","scripts/load/compose.yaml")
@@ -21,7 +21,7 @@ The pilot opens 2,000 streams. The full test uses eight client containers and op
 
 Session keys live only in the private test data store and client memory volume. Sessions expire after an hour. Run sequentially on a local development machine with sufficient resources. No production targets. The tests exclude sign-in, browser rendering, file transfers and database writes from dashboard actions. The notice pulse uses real Redis delivery with a content-free invalidation. Clients do not automatically fetch all notification contents on receipt.
 
-Eight Uvicorn workers each have a six-connection PostgreSQL pool. Keep the product of ACADEX_WEB_WORKERS and ACADEX_DB_POOL_SIZE below the available PostgreSQL connection budget, allowing space for migrations, background jobs and monitoring. ACADEX_LOAD_CPUS controls the benchmark backend CPU quota. Prometheus CPU percentages count 100% per core. Report memory includes cache. The historical four-worker run preceded the bounded revalidation executor.
+The load project sets eight web, sign-in and stream workers in .env.load.local. The normal project defaults to two, two and one. Web and stream workers each have a six-connection PostgreSQL pool, and sign-in workers have two. Keep the total below the available PostgreSQL connection budget, allowing space for migrations, background jobs and monitoring. ACADEX_LOAD_CPUS controls the benchmark backend CPU quota. Prometheus CPU percentages count 100% per core. Report memory includes cache. The historical four-worker run preceded the bounded revalidation executor.
 
 After saving the results, keep only historical Prometheus and Grafana running in the isolated project.
 
