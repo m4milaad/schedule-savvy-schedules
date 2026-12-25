@@ -1,10 +1,7 @@
 """Start the development stack, retain random synthetic credentials locally."""
 import argparse
-import base64
-import json
 import os
 from pathlib import Path
-import secrets
 import subprocess
 import sys
 
@@ -42,24 +39,6 @@ def main():
     build = "--no-build" if flags.no_build else "--build"
     subprocess.run(compose + ["up", "-d", build, "--wait", *services], check=True, cwd=ROOT)
     path = ROOT / "campus-accounts.local"
-    if not path.exists():
-        accounts = {}
-        for role in ["student", "teacher", "department_admin", "admin"]:
-            accounts[role] = dict(email=role+"@example.invalid", password=secrets.token_urlsafe(24))
-            if role.endswith("admin"):
-                accounts[role]["authenticator"] = base64.b32encode(secrets.token_bytes(20)).decode()
-        with path.open("x", encoding="utf8") as out:
-            path.chmod(0o600)
-            json.dump(accounts, out, indent=2)
-    accounts = json.loads(path.read_text())
-    if "hod" not in accounts:
-        accounts["hod"] = dict(email="hod@example.invalid", password=secrets.token_urlsafe(24),
-                               authenticator=base64.b32encode(secrets.token_bytes(20)).decode())
-        temp = path.with_suffix(".new.local")
-        with temp.open("x") as out:
-            temp.chmod(0o600)
-            json.dump(accounts, out, indent=2)
-        temp.replace(path)
     subprocess.run(compose + ["exec", "-T", "backend", "python", "manage.py", "seed_campus"],
                    input=path.read_bytes(), check=True, cwd=ROOT)
     subprocess.run(compose + ["exec", "-T", "backend", "python", "manage.py", "index_public_help"],

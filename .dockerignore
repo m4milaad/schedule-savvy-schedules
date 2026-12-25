@@ -8,4 +8,6 @@
 !public/**
 !deploy/**
 !backend/*.py
+!compose.*.yaml
+!scripts/migration/setup_acadex.py
 **/.env*
