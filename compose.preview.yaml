@@ -1,0 +1,59 @@
+name: acadex-preview
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: acadex
+      POSTGRES_PASSWORD: ${ACADEX_DB_PASSWORD:?Run the local setup first}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./deploy/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h localhost -U acadex"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    networks: [records]
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    networks: [records]
+  ai:
+    build:
+      context: .
+      dockerfile: deploy/ai.Dockerfile
+    environment:
+      DEMO_MODE: "true"
+      RAG_STORE: sparse
+    networks: [search]
+  api:
+    build: ./api
+    environment:
+      DB_PASSWORD: ${ACADEX_DB_PASSWORD}
+      SECRET_KEY: ${ACADEX_SECRET_KEY:?Run the local setup first}
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health/')"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+    networks: [default, records, search]
+  web:
+    profiles: [portal]
+    build:
+      context: .
+      dockerfile: deploy/web.Dockerfile
+    ports: ["127.0.0.1:${ACADEX_PORT:-8088}:80"]
+    depends_on:
+      api: {condition: service_healthy}
+volumes:
+  pgdata:
+networks:
+  records: {internal: true}
+  search: {internal: true}

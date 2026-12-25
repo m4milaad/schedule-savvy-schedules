@@ -1,0 +1,569 @@
+{
+  "start": 1798027265,
+  "requested": 2000,
+  "final": [
+    {
+      "t": 1798027295,
+      "live": 250,
+      "fresh": 250,
+      "received": 250,
+      "errors": {},
+      "reads": 305,
+      "opened": 250
+    },
+    {
+      "t": 1798027295,
+      "live": 250,
+      "fresh": 250,
+      "received": 250,
+      "errors": {},
+      "reads": 303,
+      "opened": 250
+    },
+    {
+      "t": 1798027295,
+      "live": 250,
+      "fresh": 250,
+      "received": 250,
+      "errors": {},
+      "reads": 305,
+      "opened": 250
+    },
+    {
+      "t": 1798027295,
+      "live": 250,
+      "fresh": 250,
+      "received": 250,
+      "errors": {},
+      "reads": 305,
+      "opened": 250
+    },
+    {
+      "t": 1798027295,
+      "live": 250,
+      "fresh": 250,
+      "received": 250,
+      "errors": {},
+      "reads": 305,
+      "opened": 250
+    },
+    {
+      "t": 1798027295,
+      "live": 250,
+      "fresh": 250,
+      "received": 250,
+      "errors": {},
+      "reads": 303,
+      "opened": 250
+    },
+    {
+      "t": 1798027295,
+      "live": 250,
+      "fresh": 250,
+      "received": 250,
+      "errors": {},
+      "reads": 305,
+      "opened": 250
+    },
+    {
+      "t": 1798027295,
+      "live": 250,
+      "fresh": 250,
+      "received": 250,
+      "errors": {},
+      "reads": 306,
+      "opened": 250
+    }
+  ],
+  "connect_ms": {
+    "50": 15.2,
+    "95": 39.1,
+    "99": 59.0,
+    "100": 94.6
+  },
+  "statuses": {
+    "200": 2437
+  },
+  "api_ms": {
+    "50": 13.16,
+    "95": 43.19,
+    "99": 61.76,
+    "100": 103.71
+  },
+  "endpoints": {
+    "courses": {
+      "50": 13.66,
+      "95": 48.15,
+      "99": 68.74,
+      "100": 103.71
+    },
+    "marks": {
+      "50": 15.7,
+      "95": 50.12,
+      "99": 72.12,
+      "100": 98.92
+    },
+    "notifications": {
+      "50": 11.72,
+      "95": 39.54,
+      "99": 52.61,
+      "100": 97.51
+    },
+    "session": {
+      "50": 9.59,
+      "95": 34.68,
+      "99": 49.4,
+      "100": 75.3
+    }
+  },
+  "series": [
+    [
+      {
+        "t": 1798027265,
+        "live": 0,
+        "fresh": 0,
+        "received": 0,
+        "errors": {},
+        "reads": 0,
+        "opened": 0
+      },
+      {
+        "t": 1798027270,
+        "live": 125,
+        "fresh": 125,
+        "received": 0,
+        "errors": {},
+        "reads": 49,
+        "opened": 125
+      },
+      {
+        "t": 1798027275,
+        "live": 250,
+        "fresh": 250,
+        "received": 0,
+        "errors": {},
+        "reads": 100,
+        "opened": 250
+      },
+      {
+        "t": 1798027280,
+        "live": 250,
+        "fresh": 250,
+        "received": 0,
+        "errors": {},
+        "reads": 154,
+        "opened": 250
+      },
+      {
+        "t": 1798027285,
+        "live": 250,
+        "fresh": 250,
+        "received": 250,
+        "errors": {},
+        "reads": 205,
+        "opened": 250
+      },
+      {
+        "t": 1798027290,
+        "live": 250,
+        "fresh": 250,
+        "received": 250,
+        "errors": {},
+        "reads": 252,
+        "opened": 250
+      }
+    ],
+    [
+      {
+        "t": 1798027265,
+        "live": 0,
+        "fresh": 0,
+        "received": 0,
+        "errors": {},
+        "reads": 0,
+        "opened": 0
+      },
+      {
+        "t": 1798027270,
+        "live": 125,
+        "fresh": 125,
+        "received": 0,
+        "errors": {},
+        "reads": 49,
+        "opened": 125
+      },
+      {
+        "t": 1798027275,
+        "live": 250,
+        "fresh": 250,
+        "received": 0,
+        "errors": {},
+        "reads": 99,
+        "opened": 250
+      },
+      {
+        "t": 1798027280,
+        "live": 250,
+        "fresh": 250,
+        "received": 0,
+        "errors": {},
+        "reads": 152,
+        "opened": 250
+      },
+      {
+        "t": 1798027285,
+        "live": 250,
+        "fresh": 250,
+        "received": 250,
+        "errors": {},
+        "reads": 203,
+        "opened": 250
+      },
+      {
+        "t": 1798027290,
+        "live": 250,
+        "fresh": 250,
+        "received": 250,
+        "errors": {},
+        "reads": 249,
+        "opened": 250
+      }
+    ],
+    [
+      {
+        "t": 1798027265,
+        "live": 0,
+        "fresh": 0,
+        "received": 0,
+        "errors": {},
+        "reads": 0,
+        "opened": 0
+      },
+      {
+        "t": 1798027270,
+        "live": 125,
+        "fresh": 125,
+        "received": 0,
+        "errors": {},
+        "reads": 49,
+        "opened": 125
+      },
+      {
+        "t": 1798027275,
+        "live": 250,
+        "fresh": 250,
+        "received": 0,
+        "errors": {},
+        "reads": 99,
+        "opened": 250
+      },
+      {
+        "t": 1798027280,
+        "live": 250,
+        "fresh": 250,
+        "received": 0,
+        "errors": {},
+        "reads": 153,
+        "opened": 250
+      },
+      {
+        "t": 1798027285,
+        "live": 250,
+        "fresh": 250,
+        "received": 250,
+        "errors": {},
+        "reads": 204,
+        "opened": 250
+      },
+      {
+        "t": 1798027290,
+        "live": 250,
+        "fresh": 250,
+        "received": 250,
+        "errors": {},
+        "reads": 251,
+        "opened": 250
+      }
+    ],
+    [
+      {
+        "t": 1798027265,
+        "live": 0,
+        "fresh": 0,
+        "received": 0,
+        "errors": {},
+        "reads": 0,
+        "opened": 0
+      },
+      {
+        "t": 1798027270,
+        "live": 125,
+        "fresh": 125,
+        "received": 0,
+        "errors": {},
+        "reads": 49,
+        "opened": 125
+      },
+      {
+        "t": 1798027275,
+        "live": 250,
+        "fresh": 250,
+        "received": 0,
+        "errors": {},
+        "reads": 100,
+        "opened": 250
+      },
+      {
+        "t": 1798027280,
+        "live": 250,
+        "fresh": 250,
+        "received": 0,
+        "errors": {},
+        "reads": 153,
+        "opened": 250
+      },
+      {
+        "t": 1798027285,
+        "live": 250,
+        "fresh": 250,
+        "received": 0,
+        "errors": {},
+        "reads": 204,
+        "opened": 250
+      },
+      {
+        "t": 1798027290,
+        "live": 250,
+        "fresh": 250,
+        "received": 250,
+        "errors": {},
+        "reads": 250,
+        "opened": 250
+      }
+    ],
+    [
+      {
+        "t": 1798027265,
+        "live": 0,
+        "fresh": 0,
+        "received": 0,
+        "errors": {},
+        "reads": 0,
+        "opened": 0
+      },
+      {
+        "t": 1798027270,
+        "live": 125,
+        "fresh": 125,
+        "received": 0,
+        "errors": {},
+        "reads": 50,
+        "opened": 125
+      },
+      {
+        "t": 1798027275,
+        "live": 250,
+        "fresh": 250,
+        "received": 0,
+        "errors": {},
+        "reads": 101,
+        "opened": 250
+      },
+      {
+        "t": 1798027280,
+        "live": 250,
+        "fresh": 250,
+        "received": 0,
+        "errors": {},
+        "reads": 154,
+        "opened": 250
+      },
+      {
+        "t": 1798027285,
+        "live": 250,
+        "fresh": 250,
+        "received": 0,
+        "errors": {},
+        "reads": 205,
+        "opened": 250
+      },
+      {
+        "t": 1798027290,
+        "live": 250,
+        "fresh": 250,
+        "received": 250,
+        "errors": {},
+        "reads": 251,
+        "opened": 250
+      }
+    ],
+    [
+      {
+        "t": 1798027265,
+        "live": 0,
+        "fresh": 0,
+        "received": 0,
+        "errors": {},
+        "reads": 0,
+        "opened": 0
+      },
+      {
+        "t": 1798027270,
+        "live": 125,
+        "fresh": 125,
+        "received": 0,
+        "errors": {},
+        "reads": 49,
+        "opened": 125
+      },
+      {
+        "t": 1798027275,
+        "live": 250,
+        "fresh": 250,
+        "received": 0,
+        "errors": {},
+        "reads": 98,
+        "opened": 250
+      },
+      {
+        "t": 1798027280,
+        "live": 250,
+        "fresh": 250,
+        "received": 0,
+        "errors": {},
+        "reads": 151,
+        "opened": 250
+      },
+      {
+        "t": 1798027285,
+        "live": 250,
+        "fresh": 250,
+        "received": 0,
+        "errors": {},
+        "reads": 202,
+        "opened": 250
+      },
+      {
+        "t": 1798027290,
+        "live": 250,
+        "fresh": 250,
+        "received": 250,
+        "errors": {},
+        "reads": 249,
+        "opened": 250
+      }
+    ],
+    [
+      {
+        "t": 1798027265,
+        "live": 0,
+        "fresh": 0,
+        "received": 0,
+        "errors": {},
+        "reads": 0,
+        "opened": 0
+      },
+      {
+        "t": 1798027270,
+        "live": 125,
+        "fresh": 125,
+        "received": 0,
+        "errors": {},
+        "reads": 50,
+        "opened": 125
+      },
+      {
+        "t": 1798027275,
+        "live": 250,
+        "fresh": 250,
+        "received": 0,
+        "errors": {},
+        "reads": 100,
+        "opened": 250
+      },
+      {
+        "t": 1798027280,
+        "live": 250,
+        "fresh": 250,
+        "received": 0,
+        "errors": {},
+        "reads": 154,
+        "opened": 250
+      },
+      {
+        "t": 1798027285,
+        "live": 250,
+        "fresh": 250,
+        "received": 0,
+        "errors": {},
+        "reads": 205,
+        "opened": 250
+      },
+      {
+        "t": 1798027290,
+        "live": 250,
+        "fresh": 250,
+        "received": 250,
+        "errors": {},
+        "reads": 251,
+        "opened": 250
+      }
+    ],
+    [
+      {
+        "t": 1798027265,
+        "live": 0,
+        "fresh": 0,
+        "received": 0,
+        "errors": {},
+        "reads": 0,
+        "opened": 0
+      },
+      {
+        "t": 1798027270,
+        "live": 125,
+        "fresh": 125,
+        "received": 0,
+        "errors": {},
+        "reads": 50,
+        "opened": 125
+      },
+      {
+        "t": 1798027275,
+        "live": 250,
+        "fresh": 250,
+        "received": 0,
+        "errors": {},
+        "reads": 100,
+        "opened": 250
+      },
+      {
+        "t": 1798027280,
+        "live": 250,
+        "fresh": 250,
+        "received": 0,
+        "errors": {},
+        "reads": 154,
+        "opened": 250
+      },
+      {
+        "t": 1798027285,
+        "live": 250,
+        "fresh": 250,
+        "received": 0,
+        "errors": {},
+        "reads": 205,
+        "opened": 250
+      },
+      {
+        "t": 1798027290,
+        "live": 250,
+        "fresh": 250,
+        "received": 250,
+        "errors": {},
+        "reads": 252,
+        "opened": 250
+      }
+    ]
+  ]
+}

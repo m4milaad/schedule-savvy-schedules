@@ -1,6 +1,9 @@
 import React from 'react';
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { newPasswordMinimum } from '@/lib/passwordPolicy';
+
+const passwordMinimum = newPasswordMinimum(8);
 
 interface PasswordStrengthCheckerProps {
   password: string;
@@ -8,7 +11,7 @@ interface PasswordStrengthCheckerProps {
 
 // Same rules the sign-up and reset forms enforce on submit.
 const RULES = [
-  { label: '8+ characters', test: (p: string) => p.length >= 8 },
+  { label: passwordMinimum + '+ characters', test: (p: string) => p.length >= passwordMinimum },
   { label: 'Uppercase (A–Z)', test: (p: string) => /[A-Z]/.test(p) },
   { label: 'Lowercase (a–z)', test: (p: string) => /[a-z]/.test(p) },
   { label: 'Number (0–9)', test: (p: string) => /[0-9]/.test(p) },

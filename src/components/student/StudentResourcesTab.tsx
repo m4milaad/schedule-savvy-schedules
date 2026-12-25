@@ -1,3 +1,4 @@
+import { FilePreview } from '@/components/FilePreview';
 import React, { useState, useEffect } from 'react';
 import { TabLoader } from '@/components/ui/loading-screen';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -39,6 +40,9 @@ export const StudentResourcesTab: React.FC<StudentResourcesTabProps> = ({ studen
 
   useEffect(() => {
     loadData();
+    const sync=()=>void loadData();
+    window.addEventListener("acadex:Resource", sync);
+    return ()=>window.removeEventListener("acadex:Resource",sync);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [studentId]);
 
@@ -351,13 +355,14 @@ export const StudentResourcesTab: React.FC<StudentResourcesTabProps> = ({ studen
                               </Button>
                               {resource.file_url && (
                                 <>
+                                  {resource.file_url.startsWith("/api/v1/portal/file/") ? <FilePreview icon url={resource.file_url}/> :
                                   <Button 
                                     variant="ghost" 
                                     size="icon"
                                     onClick={() => window.open(resource.file_url ?? undefined, '_blank')}
                                   >
                                     <Eye className="h-4 w-4" />
-                                  </Button>
+                                  </Button>}
                                   <Button 
                                     variant="ghost" 
                                     size="icon"
@@ -445,13 +450,14 @@ export const StudentResourcesTab: React.FC<StudentResourcesTabProps> = ({ studen
                               </Button>
                               {resource.file_url && (
                                 <>
+                                  {resource.file_url.startsWith("/api/v1/portal/file/") ? <FilePreview icon url={resource.file_url}/> :
                                   <Button 
                                     variant="ghost" 
                                     size="icon"
                                     onClick={() => window.open(resource.file_url ?? undefined, '_blank')}
                                   >
                                     <Eye className="h-4 w-4" />
-                                  </Button>
+                                  </Button>}
                                   <Button 
                                     variant="ghost" 
                                     size="icon"

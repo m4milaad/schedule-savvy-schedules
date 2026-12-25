@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: Campus
+    type: file
+    options:
+      path: /etc/acadex

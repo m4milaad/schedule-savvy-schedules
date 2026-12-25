@@ -1,23 +1,25 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { UploadMotion } from '@/components/UploadMotion';
+import { uploadCourseFile } from '@/integrations/django/client';
+import { FilePreview } from '@/components/FilePreview';
+import React,{ useState, useEffect } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
-import { FileText, Upload, Clock, CheckCircle, AlertCircle, Download, X } from 'lucide-react';
-import { format } from 'date-fns';
+import { FileText, Upload, Clock } from 'lucide-react';
+import { format, parseISO } from 'date-fns';
 import { TabLoader } from '@/components/ui/loading-screen';
 import logger from '@/lib/logger';
 import type { Tables } from '@/integrations/supabase/types';
 import { getErrorMessage } from '@/lib/utils';
-import { AssignmentSchema } from '@/schemas/database';
 
 
 interface StudentAssignmentsTabProps {
   studentId: string;
+  requestedGrade?:{id:string};
 }
 
 interface Assignment extends Tables<'assignments'> {
@@ -31,19 +33,31 @@ interface Assignment extends Tables<'assignments'> {
   >;
 }
 
-export const StudentAssignmentsTab: React.FC<StudentAssignmentsTabProps> = ({ studentId }) => {
+export const StudentAssignmentsTab: React.FC<StudentAssignmentsTabProps> = ({ studentId,requestedGrade }) => {
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [selectedAssignment, setSelectedAssignment] = useState<Assignment | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [submitDialogOpen, setSubmitDialogOpen] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [progress,setProgress]=useState(0);
   const { toast } = useToast();
 
   useEffect(() => {
     loadAssignments();
+    const sync=()=>void loadAssignments();
+    window.addEventListener("acadex:Assignment", sync);
+
+    const refresh=()=>void loadAssignments();
+    window.addEventListener("acadex:graded", refresh);
+    return ()=>{window.removeEventListener("acadex:graded",refresh);window.removeEventListener("acadex:Assignment", sync);};
   }, [studentId]);
+  useEffect(()=>{
+    if(!requestedGrade)return;
+    const target=document.getElementById("work-"+requestedGrade.id);
+    target?.focus({preventScroll:true});
+    target?.scrollIntoView({block:"center"});
+  },[requestedGrade,assignments]);
 
   const loadAssignments = async () => {
     try {
@@ -117,22 +131,10 @@ export const StudentAssignmentsTab: React.FC<StudentAssignmentsTabProps> = ({ st
     }
   };
 
-  const isOverdue = (dueDate: string) => new Date(dueDate) < new Date();
-
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 10 * 1024 * 1024) { // 10MB limit
-        toast({
-          title: 'Error',
-          description: 'File size must be less than 10MB',
-          variant: 'destructive',
-        });
-        return;
-      }
-      setSelectedFile(file);
-    }
-  };
+  const isOverdue = (dueDate: string) => dueDate < (import.meta.env.VITE_ACADEX_BACKEND === "v1"
+    ? new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(new Date())
+    : format(new Date(), "yyyy-MM-dd"));
+  const closed = (dueDate: string) => import.meta.env.VITE_ACADEX_BACKEND === "v1" && isOverdue(dueDate);
 
   const handleSubmit = async () => {
     if (!selectedAssignment || !selectedFile) {
@@ -144,49 +146,62 @@ export const StudentAssignmentsTab: React.FC<StudentAssignmentsTabProps> = ({ st
       return;
     }
 
+    if (closed(selectedAssignment.due_date)) {
+      toast({ title: "Submission closed", description: "The deadline has passed in campus time (IST)." });
+      setSubmitDialogOpen(false);
+      return;
+    }
     setUploading(true);
 
     try {
-      // Upload file to Supabase Storage
-      const fileExt = selectedFile.name.split('.').pop();
-      const fileName = `${studentId}/${selectedAssignment.id}/${Date.now()}.${fileExt}`;
-
-      const { data: uploadData, error: uploadError } = await supabase.storage
-        .from('assignments')
-        .upload(fileName, selectedFile);
-
-      if (uploadError) throw uploadError;
-
-      // Get public URL
-      const { data: urlData } = supabase.storage
-        .from('assignments')
-        .getPublicUrl(fileName);
-
-      // Create or update submission
-      if (selectedAssignment.submission) {
-        // Update existing submission
-        const { error } = await supabase
-          .from('assignment_submissions')
-          .update({
-            file_url: urlData.publicUrl,
-            submission_date: new Date().toISOString(),
-            status: 'submitted',
-          })
-          .eq('id', selectedAssignment.submission.id);
-
-        if (error) throw error;
+      if (import.meta.env.VITE_ACADEX_BACKEND === "v1") {
+        await uploadCourseFile(selectedFile, setProgress, {
+          id: selectedAssignment.id,
+          submissionId: selectedAssignment.submission?.id,
+        });
       } else {
-        // Create new submission
-        const { error } = await supabase
-          .from('assignment_submissions')
-          .insert({
-            assignment_id: selectedAssignment.id,
-            student_id: studentId || '',
-            file_url: urlData.publicUrl,
-            status: 'submitted',
-          });
+        const fileExt = selectedFile.name.split('.').pop();
+        const fileName = `${studentId}/${selectedAssignment.id}/${Date.now()}.${fileExt}`;
 
-        if (error) throw error;
+        const { error: uploadError } = await supabase.storage
+          .from('assignments')
+          .upload(fileName, selectedFile);
+
+        if (uploadError) throw uploadError;
+
+        // Get public URL
+        const { data: urlData } = supabase.storage
+          .from('assignments')
+          .getPublicUrl(fileName);
+
+        const uploaded = urlData.publicUrl;
+        // Create or update submission
+        if (selectedAssignment.submission) {
+          // Update existing submission
+          const { error } = await supabase
+            .from('assignment_submissions')
+            .update({
+              file_url: uploaded,
+              submission_date: new Date().toISOString(),
+              status: 'submitted',
+            })
+            .eq('id', selectedAssignment.submission.id);
+
+          if (error) throw error;
+        } else {
+          // Create new submission
+          const { error } = await supabase
+            .from('assignment_submissions')
+            .insert({
+              assignment_id: selectedAssignment.id,
+              student_id: studentId || '',
+              file_url: uploaded,
+              status: 'submitted',
+            });
+
+          if (error) throw error;
+        }
+
       }
 
       toast({
@@ -271,10 +286,10 @@ export const StudentAssignmentsTab: React.FC<StudentAssignmentsTabProps> = ({ st
             <div className="space-y-4">
               {assignments.map((assignment) => (
                 <div
-                  key={assignment.id}
+                  key={assignment.id} id={"work-"+assignment.id} tabIndex={-1}
                   className={`p-4 border rounded-lg ${isOverdue(assignment.due_date) && !assignment.submission ? 'border-red-200 bg-red-50 dark:bg-red-950/20' : ''}`}
                 >
-                  <div className="flex items-start justify-between">
+                  <div className="flex flex-wrap gap-3 items-start justify-between">
                     <div className="flex-1">
                       <div className="flex items-center gap-2 mb-2">
                         <h3 className="font-semibold">{assignment.title}</h3>
@@ -286,12 +301,19 @@ export const StudentAssignmentsTab: React.FC<StudentAssignmentsTabProps> = ({ st
                           {assignment.description}
                         </p>
                       )}
-                      <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                      <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
                         <span className="flex items-center gap-1">
                           <Clock className="h-3 w-3" />
-                          Due: {format(new Date(assignment.due_date), 'MMM dd, yyyy')}
+                          Due: {format(parseISO(assignment.due_date), 'MMM dd, yyyy')}
                         </span>
                         <span>Max Marks: {assignment.max_marks}</span>
+                        {assignment.submission?.submission_date && (
+                          <time dateTime={assignment.submission.submission_date}>
+                            Submitted {new Date(assignment.submission.submission_date).toLocaleString("en-IN", {
+                              timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short",
+                            })} IST
+                          </time>
+                        )}
                         {assignment.submission?.marks_obtained != null && (
                           <span className="font-medium text-green-600">
                             Score: {assignment.submission?.marks_obtained}/{assignment.max_marks}
@@ -304,18 +326,15 @@ export const StudentAssignmentsTab: React.FC<StudentAssignmentsTabProps> = ({ st
                         </div>
                       )}
                     </div>
-                    <div className="flex gap-2">
-                      {assignment.submission?.file_url && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => window.open(assignment.submission?.file_url ?? undefined, '_blank')}
-                        >
-                          <Download className="h-4 w-4" />
-                        </Button>
+                    <div className="flex flex-wrap gap-2">
+                      {assignment.file_url && <FilePreview url={assignment.file_url} label="View assignment"/>}
+                      {assignment.submission?.file_url && <FilePreview url={assignment.submission.file_url} label="Preview submission"/>}
+                      {closed(assignment.due_date) && !assignment.submission && (
+                        <span className="text-sm text-muted-foreground">Submissions closed (IST)</span>
                       )}
-                      {assignment.submission?.marks_obtained == null && (
+                      {!closed(assignment.due_date) && assignment.submission?.marks_obtained == null && (
                         <Dialog open={submitDialogOpen && selectedAssignment?.id === assignment.id} onOpenChange={(open) => {
+                          if(uploading)return;
                           setSubmitDialogOpen(open);
                           if (!open) {
                             setSelectedFile(null);
@@ -339,57 +358,7 @@ export const StudentAssignmentsTab: React.FC<StudentAssignmentsTabProps> = ({ st
                             <div className="space-y-4">
                               <div className="space-y-2">
                                 <Label>Upload File</Label>
-                                <div 
-                                  className="border-2 border-dashed rounded-lg p-6 text-center cursor-pointer hover:border-primary transition-colors"
-                                  onClick={() => fileInputRef.current?.click()}
-                                  role="button"
-                                  tabIndex={0}
-                                  onKeyDown={(e) => {
-                                    if (e.key === "Enter" || e.key === " ") {
-                                      e.preventDefault();
-                                      fileInputRef.current?.click();
-                                    }
-                                  }}
-                                >
-                                  {selectedFile ? (
-                                    <div className="flex items-center justify-center gap-2">
-                                      <FileText className="h-8 w-8 text-primary" />
-                                      <div className="text-left">
-                                        <p className="font-medium">{selectedFile.name}</p>
-                                        <p className="text-xs text-muted-foreground">
-                                          {(selectedFile.size / 1024 / 1024).toFixed(2)} MB
-                                        </p>
-                                      </div>
-                                      <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          setSelectedFile(null);
-                                        }}
-                                      >
-                                        <X className="h-4 w-4" />
-                                      </Button>
-                                    </div>
-                                  ) : (
-                                    <>
-                                      <Upload className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
-                                      <p className="text-sm text-muted-foreground">
-                                        Click to upload or drag and drop
-                                      </p>
-                                      <p className="text-xs text-muted-foreground">
-                                        PDF, DOC, DOCX, PPT, PPTX (Max 10MB)
-                                      </p>
-                                    </>
-                                  )}
-                                </div>
-                                <input
-                                  ref={fileInputRef}
-                                  type="file"
-                                  accept=".pdf,.doc,.docx,.ppt,.pptx"
-                                  onChange={handleFileSelect}
-                                  className="hidden"
-                                />
+                                <UploadMotion file={selectedFile} change={setSelectedFile} busy={uploading} progress={progress} accept={import.meta.env.VITE_ACADEX_BACKEND === "v1" ? ".pdf,.docx,.pptx" : ".pdf,.doc,.docx,.ppt,.pptx"}/>
                               </div>
                               <Button 
                                 className="w-full" 

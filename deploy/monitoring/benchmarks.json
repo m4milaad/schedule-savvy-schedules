@@ -1,0 +1,262 @@
+{
+  "uid": "acadex-benchmarks",
+  "title": "Acadex / PDF benchmarks",
+  "schemaVersion": 39,
+  "tags": [
+    "acadex",
+    "benchmark"
+  ],
+  "editable": false,
+  "refresh": "",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "links": [
+    {
+      "type": "link",
+      "title": "Operations and security",
+      "url": "/d/acadex-health/",
+      "targetBlank": false
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "title": "Recorded test results  /  23 Dec 2026",
+      "type": "text",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 4
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "**SeaweedFS \u00b7 isolated Docker benchmark** \u00b7 40,000 synthetic students \u00b7 40 departments \u00b7 8 concurrent clients. All downloads matched the originals. 169.9 GiB uploaded and read back in 35.3 active minutes (18.9 verified submissions/s). Total including Django authentication and setup was 42.7 minutes."
+      }
+    },
+    {
+      "id": 2,
+      "title": "Submit and save \u00b7 p95",
+      "type": "bargauge",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "acadex"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "1 MiB",
+          "expr": "vector(487.1)",
+          "instant": true,
+          "range": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "acadex"
+          }
+        },
+        {
+          "refId": "B",
+          "legendFormat": "5 MiB",
+          "expr": "vector(611.82)",
+          "instant": true,
+          "range": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "acadex"
+          }
+        },
+        {
+          "refId": "C",
+          "legendFormat": "10 MiB",
+          "expr": "vector(748.7)",
+          "instant": true,
+          "range": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "acadex"
+          }
+        },
+        {
+          "refId": "D",
+          "legendFormat": "15 MiB",
+          "expr": "vector(879.74)",
+          "instant": true,
+          "range": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "acadex"
+          }
+        },
+        {
+          "refId": "E",
+          "legendFormat": "20 MiB",
+          "expr": "vector(987.37)",
+          "instant": true,
+          "range": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "acadex"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "min": 0,
+          "max": 5000,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 3,
+      "title": "Download and verify \u00b7 p95",
+      "type": "bargauge",
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "acadex"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "1 MiB",
+          "expr": "vector(100.1)",
+          "instant": true,
+          "range": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "acadex"
+          }
+        },
+        {
+          "refId": "B",
+          "legendFormat": "5 MiB",
+          "expr": "vector(192.6)",
+          "instant": true,
+          "range": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "acadex"
+          }
+        },
+        {
+          "refId": "C",
+          "legendFormat": "10 MiB",
+          "expr": "vector(285.48)",
+          "instant": true,
+          "range": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "acadex"
+          }
+        },
+        {
+          "refId": "D",
+          "legendFormat": "15 MiB",
+          "expr": "vector(375.04)",
+          "instant": true,
+          "range": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "acadex"
+          }
+        },
+        {
+          "refId": "E",
+          "legendFormat": "20 MiB",
+          "expr": "vector(421.68)",
+          "instant": true,
+          "range": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "acadex"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "min": 0,
+          "max": 5000,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 4,
+      "title": "Transfer times by file size",
+      "type": "text",
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 24,
+        "h": 9
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "| File size | Pages | Upload median | Upload p95 | Download p95 | Verified |\n|---|---:|---:|---:|---:|---:|\n| 1 MiB | 1 | 177 ms | 487 ms | 100 ms | 24,000 / 24,000 |\n| 5 MiB | 5 | 318 ms | 612 ms | 193 ms | 8,000 / 8,000 |\n| 10 MiB | 10 | 423 ms | 749 ms | 285 ms | 4,000 / 4,000 |\n| 15 MiB | 15 | 523 ms | 880 ms | 375 ms | 2,000 / 2,000 |\n| 20 MiB | 20 | 624 ms | 987 ms | 422 ms | 2,000 / 2,000 |"
+      }
+    },
+    {
+      "id": 5,
+      "title": "How to read the results",
+      "type": "text",
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 24,
+        "h": 6
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "These files are grayscale rasterizations of synthetic coursework, with one image per page. The client measured HTTP requests through NGINX using authenticated sessions. Login time is excluded. Each size used a different set of students.\n\nThe earlier 40,000-student trial used 145 KiB documents and up to 64 simultaneous file operations. The different file sizes and concurrency make the two runs unsuitable for a direct speed comparison."
+      }
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { newPasswordMinimum } from '@/lib/passwordPolicy';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -24,7 +25,7 @@ const UpdatePassword = () => {
 
   const isPasswordStrong = (password: string) => {
     return (
-      password.length >= 8 &&
+      password.length >= newPasswordMinimum(8) &&
       /[A-Z]/.test(password) &&
       /[a-z]/.test(password) &&
       /[0-9]/.test(password) &&
@@ -99,6 +100,7 @@ const UpdatePassword = () => {
       // Update password
       const { error: updateError } = await supabase.auth.updateUser({
         password: newPassword,
+        ...(import.meta.env.VITE_ACADEX_BACKEND === "v1" ? { current_password: currentPassword } : {}),
       });
 
       if (updateError) throw updateError;

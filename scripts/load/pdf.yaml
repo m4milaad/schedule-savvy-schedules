@@ -1,0 +1,8 @@
+# Added only to the isolated login integration runner, never the web server.
+services:
+  backend:
+    environment:
+      BENCH_PROJECT: ${COMPOSE_PROJECT_NAME}
+    volumes:
+      - ./scripts/load:/bench:ro
+      - clients:/clients

@@ -8,7 +8,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { CalendarIcon, Save, Download, CalendarDays, AlertTriangle } from "lucide-react";
+import { CalendarIcon, CalendarDays, AlertTriangle } from "lucide-react";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { Holiday } from "@/types/examSchedule";
@@ -49,16 +49,12 @@ interface ScheduleSettingsProps {
 export const ScheduleSettings = ({
   startDate,
   endDate,
-  holidays,
   dateRangeInfo,
   minimumDaysInfo,
-  isScheduleGenerated,
   loading,
   onStartDateChange,
   onEndDateChange,
   onGenerateSchedule,
-  onSaveSchedule,
-  onDownloadExcel,
 }: ScheduleSettingsProps) => {
   const isInsufficientDays = dateRangeInfo && minimumDaysInfo &&
     dateRangeInfo.workingDays < minimumDaysInfo.minimumDays;

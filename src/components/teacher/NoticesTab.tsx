@@ -1,3 +1,4 @@
+import { HoldActivation } from '@/components/HoldActivation';
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -9,7 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { DatePicker } from '@/components/ui/date-picker';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
-import { Bell, Plus, Trash2, Edit, Eye, Send } from 'lucide-react';
+import { Plus, Trash2, Edit, Eye } from 'lucide-react';
 import { format } from 'date-fns';
 import { TabLoader } from '@/components/ui/loading-screen';
 import logger from '@/lib/logger';
@@ -390,7 +391,7 @@ export const NoticesTab: React.FC<NoticesTabProps> = ({ teacherId, courses, dept
                     <th className="linear-th hidden md:table-cell">Priority</th>
                     <th className="linear-th hidden lg:table-cell">Target</th>
                     <th className="linear-th hidden lg:table-cell">Views</th>
-                    <th className="linear-th hidden lg:table-cell">Status</th>
+
                     <th className="linear-th text-right">Actions</th>
                   </tr>
                 </thead>
@@ -416,22 +417,9 @@ export const NoticesTab: React.FC<NoticesTabProps> = ({ teacherId, courses, dept
                           <Eye className="h-3 w-3" /> {notice.views_count}
                         </div>
                       </td>
-                      <td className="linear-td hidden lg:table-cell">
-                        {notice.is_active ? (
-                          <Badge variant="default" className="bg-green-600">Active</Badge>
-                        ) : (
-                          <Badge variant="outline">Inactive</Badge>
-                        )}
-                      </td>
                       <td className="linear-td">
                         <div className="flex justify-end gap-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => toggleActive(notice)}
-                          >
-                            {notice.is_active ? 'Deactivate' : 'Activate'}
-                          </Button>
+                          <HoldActivation active={!!notice.is_active} toggle={()=>toggleActive(notice)}/>
                           <Button
                             variant="outline"
                             size="sm"

@@ -1,4 +1,3 @@
-import React from 'react';
 import { LegalLinks } from '@/components/LegalLinks';
 
 export const Footer = () => {

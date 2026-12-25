@@ -1,0 +1,25 @@
+global:
+  smtp_smarthost: mailpit:1025
+  smtp_from: monitoring@acadex.invalid
+  smtp_require_tls: false
+route:
+  receiver: local-operations
+  group_by: [alertname, service]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 4h
+receivers:
+  - name: local-operations
+    email_configs:
+      - to: operations@acadex.invalid
+        send_resolved: true
+        headers:
+          Subject: '[Acadex {{ .Status | toUpper }}] {{ .CommonLabels.alertname }}{{ with .CommonLabels.service }} / {{ . }}{{ end }}'
+        html: |
+          <h2>Acadex &middot; {{ .Status | toUpper }}</h2>
+          {{ range .Alerts }}
+          <p><b>{{ .Labels.alertname }}</b>{{ with .Labels.service }} &mdash; {{ . }}{{ end }}</p>
+          <p>{{ .Annotations.summary }}</p>
+          <p>Started {{ .StartsAt.UTC }}{{ if eq .Status "resolved" }}<br>Resolved {{ .EndsAt.UTC }}{{ end }}</p>
+          {{ end }}
+          <a href="http://127.0.0.1:3000/d/acadex-health">Open Acadex operations in Grafana</a>

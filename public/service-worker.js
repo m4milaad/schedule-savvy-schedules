@@ -62,6 +62,8 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
+  // Django sessions and permission-checked downloads must always reach the API.
+  if (url.origin === self.location.origin && url.pathname.startsWith('/api/')) return;
 
   // Skip non-GET requests
   if (request.method !== 'GET') return;

@@ -14,6 +14,8 @@ import { SessionsTab } from "@/components/admin/SessionsTab";
 import { HolidaysTab } from "@/components/admin/HolidaysTab";
 import { StudentsTab } from "@/components/admin/StudentsTab";
 import { SeatingArrangement } from "@/components/admin/SeatingArrangement";
+import { LibraryRequests } from "@/components/admin/LibraryRequests";
+import { LeaveManagementTab } from "@/components/teacher/LeaveManagementTab";
 import { AuditLogsTab } from "@/components/admin/AuditLogsTab";
 import { ManageAdminsTab } from "@/components/admin/ManageAdminsTab";
 import { AdminProfileTab } from "@/components/admin/AdminProfileTab";
@@ -55,6 +57,12 @@ const AdminDashboard: React.FC = () => {
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
     // The open tab lives in the URL, so reload and Back return to it. Replace, so tabs don't fill history.
+    useEffect(() => {
+        if (userRole !== "department_admin") return;
+        const open = (event: Event) => setSearchParams({ tab: (event as CustomEvent).detail === "library_request" ? "library" : "requests" });
+        window.addEventListener("acadex:open-request", open);
+        return () => window.removeEventListener("acadex:open-request", open);
+    }, [userRole, setSearchParams]);
     const activeTab = searchParams.get("tab") || "overview";
     const setActiveTab = (tab: string) => setSearchParams({ tab }, { replace: true });
     const { toast } = useToast();
@@ -319,7 +327,10 @@ const AdminDashboard: React.FC = () => {
             case "seating": return <SeatingArrangement examDates={examDates} userDeptId={profileData?.dept_id} />;
             case "generator": return <Index embedded />;
             case "assistant": return <ChatbotAssistant embedded />;
-            case "logs": return <AuditLogsTab />;
+            case "requests": return userRole === "department_admin" && profileData?.id && import.meta.env.VITE_ACADEX_BACKEND === "v1"
+                ? <LeaveManagementTab teacherId={profileData.id} department /> : null;
+            case "library": return userRole === "department_admin" && import.meta.env.VITE_ACADEX_BACKEND === "v1" ? <LibraryRequests /> : null;
+            case "logs": return userRole === "admin" ? <AuditLogsTab /> : null;
             case "admins": return <ManageAdminsTab />;
             case "profile": return <AdminProfileTab onBackgroundChange={(theme_color) => setProfileData((p) => ({ ...(p ?? {}), theme_color }))} />;
             default: return null;
@@ -340,6 +351,8 @@ const AdminDashboard: React.FC = () => {
             seating: "Seating",
             generator: "Datesheet generator",
             assistant: "Assistant",
+            requests: "Leave requests",
+            library: "Library requests",
             logs: "Audit log",
             admins: "Administrators",
             profile: "Profile",
@@ -369,6 +382,8 @@ const AdminDashboard: React.FC = () => {
             assistant: "Answers from CUK and UGC documents, with citations",
             generator: `${n(courses.length, "course", "courses")} available to schedule`,
             admins: "Who can sign in to this dashboard, and their approval",
+            requests: "Review leave applications from your department",
+            library: "Manage book issues, renewals and returns",
             logs: "Every change made from this dashboard",
             profile: "Your account details and password",
         };

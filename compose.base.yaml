@@ -1,0 +1,171 @@
+name: acadex
+x-api: &api
+  build:
+    context: ./api
+    dockerfile: Dockerfile.v1
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  environment: &settings
+    ACADEX_ENV: development
+    SECRET_KEY: ${M2_SECRET_KEY:?Run python scripts/migration/setup_acadex.py}
+    DB_NAME: acadex_m2
+    DB_HOST: postgres19
+    DB_USER: acadex_m2
+    DB_PASSWORD: ${M2_DB_PASSWORD:?Run python scripts/migration/setup_acadex.py}
+    CACHE_URL: redis://:${M2_CACHE_PASSWORD:?Run setup_acadex.py}@cache:6379/0
+    BROKER_URL: redis://:${M2_BROKER_PASSWORD:?Run setup_acadex.py}@broker:6379/0
+  depends_on:
+    postgres19: {condition: service_healthy}
+    cache: {condition: service_healthy}
+    broker: {condition: service_healthy}
+  networks: [data]
+services:
+  postgres19:
+    image: pgvector/pgvector:pg19@sha256:982950097fbc56a7e66f3e2a064d767c7421bd58cf879d9ea1e4be403e2bb837
+    environment:
+      POSTGRES_USER: acadex_m2
+      POSTGRES_DB: acadex_m2
+      POSTGRES_PASSWORD: ${M2_DB_PASSWORD}
+    volumes: [pg19:/var/lib/postgresql]
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "localhost", "-U", "acadex_m2"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  cache:
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    environment:
+      REDISCLI_AUTH: ${M2_CACHE_PASSWORD}
+    command: ["redis-server","--requirepass","${M2_CACHE_PASSWORD}","--maxmemory","256mb","--maxmemory-policy","allkeys-lfu","--save","","--appendonly","no"]
+    mem_limit: 384m
+    networks: [data]
+    healthcheck: &redis-check
+      test: ["CMD","redis-cli","ping"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+  broker:
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    environment:
+      REDISCLI_AUTH: ${M2_BROKER_PASSWORD}
+    command: ["redis-server","--requirepass","${M2_BROKER_PASSWORD}","--maxmemory","512mb","--maxmemory-policy","noeviction","--appendonly","yes","--appendfsync","everysec"]
+    mem_limit: 1g
+    networks: [data]
+    volumes: [queue:/data]
+    healthcheck: *redis-check
+  migrate:
+    <<: *api
+    environment:
+      <<: *settings
+      METRICS_PASSWORD: ${M2_METRICS_PASSWORD:?Run setup_acadex.py}
+      UPLOAD_KEY: ${M2_UPLOAD_KEY:?Run setup_acadex.py}
+      API_PASSWORD: ${M2_API_PASSWORD:?Run setup_acadex.py}
+      WORKER_PASSWORD: ${M2_WORKER_PASSWORD:?Run setup_acadex.py}
+      BACKUP_PASSWORD: ${M2_BACKUP_PASSWORD:?Run setup_acadex.py}
+    command: ["sh", "-ec", "python manage.py migrate --noinput && python manage.py runtime_roles"]
+  backup:
+    image: pgvector/pgvector:pg19@sha256:982950097fbc56a7e66f3e2a064d767c7421bd58cf879d9ea1e4be403e2bb837
+    networks: [data]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    environment:
+      PGHOST: postgres19
+      PGUSER: acadex_backup
+      PGDATABASE: acadex_m2
+      PGPASSWORD: ${M2_BACKUP_PASSWORD}
+      BACKUP_KEY: ${M2_BACKUP_KEY:?Run setup_acadex.py}
+    volumes:
+      - snapshots:/snapshots
+      - ./deploy/daily-backup.sh:/daily-backup.sh:ro
+    entrypoint: ["bash", "/daily-backup.sh"]
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD-SHELL", "find /snapshots -name '*.dump.gpg' -mmin -1560 | grep -q ."]
+      interval: 1m
+      start_period: 1m
+      timeout: 5s
+  backend:
+    <<: *api
+    environment:
+      <<: *settings
+      UPLOAD_KEY: ${M2_UPLOAD_KEY}
+      DB_USER: acadex_api
+      DB_PASSWORD: ${M2_API_PASSWORD}
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    command: ["sh","-c","exec gunicorn foundation.wsgi:application --bind 0.0.0.0:8000 --workers 2 --threads 2"]
+    ports: ["127.0.0.1:8092:8000"]
+    networks: [default, data]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health/')"]
+      interval: 4s
+      timeout: 3s
+      retries: 20
+  signin:
+    <<: *api
+    environment:
+      <<: *settings
+      DB_USER: acadex_api
+      DB_PASSWORD: ${M2_API_PASSWORD}
+      DB_POOL_SIZE: "2"
+      MALLOC_ARENA_MAX: "2"
+      ACADEX_COMPOSE_EDGE: "1"
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    command: ["gunicorn", "foundation.signin:application", "--bind", "0.0.0.0:8000",
+              "--workers", "8", "--threads", "2", "--max-requests", "1200", "--max-requests-jitter", "350",
+              "--graceful-timeout", "30", "--forwarded-allow-ips", ""]
+    networks: [default, data]
+    cpus: 8
+    mem_limit: 3g
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health/')"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+  worker: &worker
+    <<: *api
+    environment:
+      <<: *settings
+      DB_USER: acadex_worker
+      DB_PASSWORD: ${M2_WORKER_PASSWORD}
+    depends_on:
+      backend: {condition: service_healthy}
+      broker: {condition: service_healthy}
+    command: ["sh","-ec","umask 077 && exec celery -A foundation.worker:app worker -B -Q identity --concurrency=1 --loglevel=WARNING"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import time, pathlib, sys; sys.exit(time.time()-pathlib.Path('/tmp/mail-cycle').stat().st_mtime > 100)"]
+      interval: 10s
+      timeout: 4s
+      start_period: 60s
+      retries: 3
+    tmpfs:
+      - /tmp:mode=1777
+  security-mail:
+    <<: *worker
+    command: ["sh","-ec","umask 077 && exec celery -A foundation.worker:app worker -Q security --concurrency=2 --loglevel=WARNING"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import time, pathlib, sys; sys.exit(time.time()-pathlib.Path('/tmp/security-cycle').stat().st_mtime > 60)"]
+      interval: 10s
+      timeout: 4s
+      start_period: 60s
+      retries: 3
+  tests:
+    <<: *api
+    profiles: [test]
+    environment:
+      <<: *settings
+      ACADEX_ENV: test
+      UPLOAD_KEY: ${M2_UPLOAD_KEY}
+    volumes:
+      - ./docs/migration/baseline.json:/baseline.json:ro
+    command: ["sh","-ec","python manage.py makemigrations --check --dry-run && python manage.py spectacular --file /tmp/openapi.yaml --validate --fail-on-warn && python manage.py test accounts examinations foundation identity campus -v 2"]
+volumes:
+  pg19:
+  snapshots:
+  queue:
+networks:
+  data: {internal: true}

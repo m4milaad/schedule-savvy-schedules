@@ -33,20 +33,39 @@ function serviceWorkerInject(mode: string): Plugin {
 }
 
 // https://vitejs.dev/config/
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ mode, command, isPreview }) => {
+  const local = command === "serve" && !isPreview && mode === "development";
+  const django = local || process.env.VITE_ACADEX_BACKEND === "v1";
+  return {
+  ...(django && {
+    envDir: false,
+    define: {
+      "import.meta.env.VITE_ACADEX_BACKEND": JSON.stringify("v1"),
+      "import.meta.env.VITE_SUPABASE_URL": "undefined",
+      "import.meta.env.VITE_SUPABASE_ANON_KEY": "undefined",
+    },
+  }),
   base: './', 
   server: {
-    host: "::",
+    host: "127.0.0.1",
+    strictPort: true,
+    cors: false,
+    headers: {
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Referrer-Policy": "no-referrer",
+    },
+    proxy: local ? { "/api/": { target: "http://127.0.0.1:8092", changeOrigin: false } } : undefined,
     port: 8080,
     fs: {
       // Exclude android folder from Vite's file system access
-      deny: ['**/android/**']
+      deny: ['**/android/**', '**/.env*', '**/*.local', '**/*.{crt,pem,key}', '**/.git/**', '**/.taste-skill/**']
     }
   },
   plugins: [
     react(),
     mode === 'development' && componentTagger(),
-    serviceWorkerInject(mode),
+    !local && serviceWorkerInject(mode),
   ].filter(Boolean),
   resolve: {
     alias: {
@@ -74,7 +93,9 @@ export default defineConfig(({ mode }) => ({
     sourcemap: mode === 'development',
   },
   optimizeDeps: {
+    entries: ['index.html'],
     // Exclude android folder from dependency optimization
     exclude: ['android']
   },
-}));
+  };
+});

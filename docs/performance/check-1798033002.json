@@ -1,0 +1,36 @@
+{
+  "revised": 0,
+  "times": {
+    "scheduled": null,
+    "first": null,
+    "last": null
+  },
+  "published": 0,
+  "approved": 40,
+  "marks": 40000,
+  "attendance": 40000,
+  "uploads": 40000,
+  "submissions": 40000,
+  "alerts": [
+    {
+      "title": "Assignment submitted",
+      "n": 40000
+    },
+    {
+      "title": "Attendance updated",
+      "n": 40000
+    },
+    {
+      "title": "Marks approved",
+      "n": 80
+    },
+    {
+      "title": "Marks awaiting review",
+      "n": 80
+    },
+    {
+      "title": "Marks published",
+      "n": 80080
+    }
+  ]
+}

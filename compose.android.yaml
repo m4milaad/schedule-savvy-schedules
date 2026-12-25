@@ -1,0 +1,21 @@
+services:
+  portal:
+    profiles: !reset []
+    networks: [default, mobile]
+  emulator:
+    cgroup_parent: "${COMPOSE_PROJECT_NAME}_emulator.slice"
+    image: acadex-campus-avd
+    devices: ["/dev/kvm:/dev/kvm"]
+    build:
+      context: android/local-emulator
+      dockerfile: emulator.Dockerfile
+    networks: [mobile]
+    depends_on: [portal]
+    sysctls:
+      net.ipv6.conf.all.disable_ipv6: 0
+      net.ipv6.conf.lo.disable_ipv6: 0
+    mem_limit: 5g
+    shm_size: 512m
+networks:
+  mobile: {internal: true}
+

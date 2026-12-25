@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import FaultyTerminal from '@/components/Faultyterminal'
+import FaultyTerminal from '@/components/Faultyterminal';
 import FuzzyText from '@/components/ui/FuzzyText';
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AppResetDialog } from '@/components/AppResetDialog';

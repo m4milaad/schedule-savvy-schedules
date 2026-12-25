@@ -1,15 +1,15 @@
+import { djangoRequest } from "@/integrations/django/client";
 import React, { useState, useEffect, useRef } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { DatePicker } from '@/components/ui/date-picker';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
-import { ClipboardCheck, Save, Calendar, Download, Upload, FileSpreadsheet, AlertCircle } from 'lucide-react';
+import { Save, Download, Upload, FileSpreadsheet, AlertCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import { createWorkbook, downloadWorkbook, readExcelFile } from '@/utils/excelUtils';
 import {
@@ -44,7 +44,14 @@ interface BulkUploadResult {
   errors: string[];
 }
 
-export const AttendanceTab: React.FC<AttendanceTabProps> = ({ teacherId, courses }) => {
+async function saveRegister(values: Record<string, unknown>[]) {
+  if (!values.length) return;
+  await djangoRequest("portal/query/", {
+    table: "attendance", columns: "*", op: "register", filters: [], values,
+  });
+}
+
+export const AttendanceTab: React.FC<AttendanceTabProps> = ({ courses }) => {
   const [selectedCourse, setSelectedCourse] = useState('');
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [attendance, setAttendance] = useState<StudentAttendance[]>([]);
@@ -146,28 +153,12 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ teacherId, courses
     try {
       const dateString = format(selectedDate, 'yyyy-MM-dd');
       
-      for (const att of attendance) {
-        const attendanceData = {
-          student_id: att.student_id,
-          course_id: selectedCourse,
-          teacher_id: teacherId,
-          attendance_date: dateString,
-          status: att.status as string, // non-null: unmarked students block the save above
-        };
-
-        if (att.existing_id) {
-          const { error } = await supabase
-            .from('attendance')
-            .update(attendanceData)
-            .eq('id', att.existing_id);
-          if (error) throw error;
-        } else {
-          const { error } = await supabase
-            .from('attendance')
-            .insert(attendanceData);
-          if (error) throw error;
-        }
-      }
+      await saveRegister(attendance.map(att => ({
+        student_id: att.student_id,
+        course_id: selectedCourse,
+        attendance_date: dateString,
+        status: att.status,
+      })));
 
       toast({ title: 'Success', description: 'Attendance saved successfully' });
       loadAttendance();
@@ -369,6 +360,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ teacherId, courses
       if (enrollError) throw enrollError;
       const enrolledIds = new Set((enrollments ?? []).map(e => e.student_id));
 
+      const changes: Record<string, unknown>[] = [];
       for (const row of data) {
         const studentId = row['Student ID']?.toString().trim();
         const status = row['Status']?.toString().trim().toLowerCase();
@@ -392,43 +384,12 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ teacherId, courses
           continue;
         }
 
-        try {
-          // Check if attendance record exists
-          const { data: existing } = await supabase
-            .from('attendance')
-            .select('id')
-            .eq('student_id', studentId)
-            .eq('course_id', selectedCourse)
-            .eq('attendance_date', format(selectedDate, 'yyyy-MM-dd'))
-            .maybeSingle();
-
-          const attendanceData = {
-            student_id: studentId,
-            course_id: selectedCourse,
-            teacher_id: teacherId,
-            attendance_date: format(selectedDate, 'yyyy-MM-dd'),
-            status,
-            remarks,
-          };
-
-          if (existing?.id) {
-            const { error } = await supabase
-              .from('attendance')
-              .update(attendanceData)
-              .eq('id', existing.id);
-            if (error) throw error;
-          } else {
-            const { error } = await supabase
-              .from('attendance')
-              .insert(attendanceData);
-            if (error) throw error;
-          }
-
-          result.success++;
-        } catch (err: unknown) {
-          result.failed++;
-          result.errors.push(`Student ${studentId}: ${getErrorMessage(err)}`);
-        }
+        changes.push({ student_id: studentId, course_id: selectedCourse,
+          attendance_date: format(selectedDate, 'yyyy-MM-dd'), status, remarks });
+      }
+      if (changes.length) {
+        await saveRegister(changes);
+        result.success = changes.length;
       }
 
       setUploadResult(result);

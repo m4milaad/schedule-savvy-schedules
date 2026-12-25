@@ -1,0 +1,4 @@
+services:
+  prometheus:
+    volumes:
+      - ./scripts/load/history-prometheus.yml:/etc/prometheus/prometheus.yml:ro

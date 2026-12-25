@@ -1,0 +1,13 @@
+FROM python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534
+WORKDIR /app
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 HOME=/tmp DJANGO_SETTINGS_MODULE=foundation.settings
+COPY requirements-v1.txt ./
+RUN pip install --no-cache-dir -r requirements-v1.txt
+COPY manage.py .
+COPY accounts accounts
+COPY identity identity
+COPY campus campus
+COPY examinations examinations
+COPY foundation foundation
+USER 10001
+CMD ["gunicorn","foundation.wsgi:application","--bind","0.0.0.0:8000","--workers","2","--threads","2"]

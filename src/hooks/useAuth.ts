@@ -58,10 +58,12 @@ export const useAuth = () => {
 
         if (session?.user) {
           // Persist auth session for offline access
-          void persistAuthSession({
-            access_token: session.access_token,
-            refresh_token: session.refresh_token,
-          }).catch(() => {});
+          if (session.access_token && session.refresh_token) {
+            void persistAuthSession({
+              access_token: session.access_token,
+              refresh_token: session.refresh_token,
+            }).catch(() => {});
+          }
           setTimeout(() => {
             void loadUserProfile(session.user.id);
           }, 0);
@@ -219,7 +221,9 @@ export const useAuth = () => {
           const r = route.startsWith('/') ? route : `/${route}`;
           navigate(r, { replace: true });
         };
-        if (profileData?.user_type === 'student') {
+        if (String(profileData?.user_type) === 'hod') {
+          go('/hod-dashboard');
+        } else if (profileData?.user_type === 'student') {
           go('/student-dashboard');
         } else if (['admin', 'department_admin'].includes(profileData?.user_type ?? '')) {
           go('/admin-dashboard');
@@ -257,8 +261,10 @@ export const useAuth = () => {
       cleanupAuthState();
 
       try {
-        await supabase.auth.signOut({ scope: 'global' });
-      } catch {
+        const result = await supabase.auth.signOut({ scope: 'global' });
+        if (import.meta.env.VITE_ACADEX_BACKEND === 'v1' && result?.error) throw result.error;
+      } catch (error) {
+        if (import.meta.env.VITE_ACADEX_BACKEND === 'v1') throw error;
         // Continue even if this fails
       }
       

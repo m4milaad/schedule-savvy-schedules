@@ -213,7 +213,6 @@ const ChatbotAssistant = ({ embedded = false }: ChatbotAssistantProps) => {
     () => getDisplayName(profile?.full_name, user?.email),
     [profile?.full_name, user?.email]
   );
-  const userInitial = useMemo(() => userDisplayName.charAt(0).toUpperCase() || "U", [userDisplayName]);
 
   const dashboardHome = useMemo(() => {
     const t = profile?.user_type;

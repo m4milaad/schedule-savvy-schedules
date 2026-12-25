@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
-import { Bell, Search, Eye, Download, AlertCircle, AlertTriangle, Info, CheckCircle } from 'lucide-react';
+import { Search, Eye, AlertCircle, AlertTriangle, Info, CheckCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import { TabLoader } from '@/components/ui/loading-screen';
 import logger from '@/lib/logger';
@@ -53,6 +53,9 @@ export const StudentNoticesTab: React.FC<StudentNoticesTabProps> = ({ studentId,
 
   useEffect(() => {
     loadNotices();
+    const sync=()=>void loadNotices();
+    window.addEventListener("acadex:Notice", sync);
+    return ()=>window.removeEventListener("acadex:Notice",sync);
   }, [studentId, studentDeptId]);
 
   const loadNotices = async () => {

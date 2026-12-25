@@ -37,7 +37,10 @@ export const TeacherApplyLeaveTab: React.FC<TeacherApplyLeaveTabProps> = ({ teac
   const [contactInfo, setContactInfo] = useState('');
 
   useEffect(() => {
-    loadMyApplications();
+    const reload = () => void loadMyApplications();
+    reload();
+    window.addEventListener("acadex:leave", reload);
+    return () => window.removeEventListener("acadex:leave", reload);
   }, [teacherId]);
 
   const loadMyApplications = async () => {

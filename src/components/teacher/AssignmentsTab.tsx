@@ -1,5 +1,10 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { UploadMotion } from '@/components/UploadMotion';
+import { uploadCourseFile } from '@/integrations/django/client';
+import { HoldActivation } from '@/components/HoldActivation';
+import { FilePreview } from '@/components/FilePreview';
+import React,{ useState, useEffect } from 'react';
 import { TabLoader } from '@/components/ui/loading-screen';
+import { SubmissionList } from './SubmissionList';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,7 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Badge } from '@/components/ui/badge';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
-import { FileText, Plus, Trash2, Edit, Clock, CheckCircle, Upload, Paperclip, X } from 'lucide-react';
+import { Plus, Trash2, Edit } from 'lucide-react';
 import { format } from 'date-fns';
 import { DatePicker } from '@/components/ui/date-picker';
 import logger from '@/lib/logger';
@@ -19,6 +24,8 @@ import type { Tables, TablesInsert } from '@/integrations/supabase/types';
 
 
 interface AssignmentsTabProps {
+  reviewId?: string;
+  onReview: (id?:string) => void;
   teacherId: string;
   courses: TeacherCourse[];
 }
@@ -31,7 +38,7 @@ interface Assignment extends Tables<'assignments'> {
   submissions_count?: number;
 }
 
-export const AssignmentsTab: React.FC<AssignmentsTabProps> = ({ teacherId, courses }) => {
+export const AssignmentsTab: React.FC<AssignmentsTabProps> = ({ teacherId, courses, reviewId, onReview }) => {
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -46,10 +53,19 @@ export const AssignmentsTab: React.FC<AssignmentsTabProps> = ({ teacherId, cours
   const [maxMarks, setMaxMarks] = useState('5');
   const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
   const [uploadingFile, setUploadingFile] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [progress, setProgress] = useState(0);
 
   useEffect(() => {
     loadAssignments();
+    const refresh = async (event: Event) => {
+      const id = (event as CustomEvent<string>).detail;
+      const { count, error } = await supabase.from("assignment_submissions")
+        .select("*", {count:"exact", head:true}).eq("assignment_id", id);
+      if (!error) setAssignments(items => items.map(item => item.id === id
+        ? {...item, submissions_count: count ?? 0} : item));
+    };
+    window.addEventListener("acadex:submitted", refresh);
+    return () => window.removeEventListener("acadex:submitted", refresh);
   }, [teacherId]);
 
   const loadAssignments = async () => {
@@ -58,7 +74,7 @@ export const AssignmentsTab: React.FC<AssignmentsTabProps> = ({ teacherId, cours
         .from('assignments')
         .select(`
           *,
-          courses:course_id (course_code, course_name)
+          course:course_id (course_code, course_name)
         `)
         .eq('teacher_id', teacherId)
         .order('created_at', { ascending: false });
@@ -106,7 +122,8 @@ export const AssignmentsTab: React.FC<AssignmentsTabProps> = ({ teacherId, cours
   };
 
   const uploadFile = async (file: File): Promise<string | null> => {
-        const filePath = `${teacherId}/${Date.now()}-${file.name}`;
+    if(import.meta.env.VITE_ACADEX_BACKEND==="v1")return uploadCourseFile(file,setProgress,'assignment');
+    const filePath = `${teacherId}/${Date.now()}-${file.name}`;
     
     const { error } = await supabase.storage
       .from('assignment-files')
@@ -186,6 +203,7 @@ export const AssignmentsTab: React.FC<AssignmentsTabProps> = ({ teacherId, cours
   };
 
   const handleEdit = (assignment: Assignment) => {
+    setAttachmentFile(null);
     setEditingAssignment(assignment);
     setTitle(assignment.title);
     setDescription(assignment.description || '');
@@ -225,7 +243,7 @@ export const AssignmentsTab: React.FC<AssignmentsTabProps> = ({ teacherId, cours
         .eq('id', assignment.id);
 
       if (error) throw error;
-      loadAssignments();
+      await loadAssignments();
     } catch (error: unknown) {
       logger.error(error);
       toast({
@@ -236,7 +254,7 @@ export const AssignmentsTab: React.FC<AssignmentsTabProps> = ({ teacherId, cours
     }
   };
 
-  const isOverdue = (dueDate: string) => new Date(dueDate) < new Date();
+
 
   if (loading) {
     return <TabLoader message="Loading…" />;
@@ -318,44 +336,7 @@ export const AssignmentsTab: React.FC<AssignmentsTabProps> = ({ teacherId, cours
 
               <div className="space-y-2">
                 <Label>Attachment (PDF, Image, Document)</Label>
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  className="hidden"
-                  accept=".pdf,.doc,.docx,.ppt,.pptx,.jpg,.jpeg,.png,.webp"
-                  onChange={(e) => setAttachmentFile(e.target.files?.[0] || null)}
-                />
-                {attachmentFile ? (
-                  <div className="flex items-center gap-2 p-3 border rounded-lg bg-muted/50">
-                    <Paperclip className="h-4 w-4 text-muted-foreground" />
-                    <span className="text-sm flex-1 truncate">{attachmentFile.name}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {(attachmentFile.size / 1024 / 1024).toFixed(2)} MB
-                    </span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="h-6 w-6"
-                      onClick={() => {
-                        setAttachmentFile(null);
-                        if (fileInputRef.current) fileInputRef.current.value = '';
-                      }}
-                    >
-                      <X className="h-3 w-3" />
-                    </Button>
-                  </div>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="w-full"
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    <Upload className="h-4 w-4 mr-2" />
-                    Upload Reference Material
-                  </Button>
-                )}
+                <UploadMotion compact file={attachmentFile} change={setAttachmentFile} busy={uploadingFile} progress={progress} limit={20} accept={import.meta.env.VITE_ACADEX_BACKEND === "v1" ? ".pdf,.docx,.pptx,.jpg,.jpeg,.png,.webp" : ".pdf,.doc,.docx,.ppt,.pptx,.jpg,.jpeg,.png,.webp"}/>
               </div>
 
               <div className="flex gap-2">
@@ -385,7 +366,7 @@ export const AssignmentsTab: React.FC<AssignmentsTabProps> = ({ teacherId, cours
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => setShowForm(!showForm)} size="sm">
+            <Button onClick={() => showForm ? resetForm() : setShowForm(true)} size="sm">
               <Plus className="w-4 h-4 mr-2" />
               {showForm ? 'Cancel' : 'Create Assignment'}
             </Button>
@@ -408,8 +389,7 @@ export const AssignmentsTab: React.FC<AssignmentsTabProps> = ({ teacherId, cours
                     <th className="linear-th hidden md:table-cell">Course</th>
                     <th className="linear-th hidden lg:table-cell">Due Date</th>
                     <th className="linear-th hidden lg:table-cell">Marks</th>
-                    <th className="linear-th hidden lg:table-cell">Submissions</th>
-                    <th className="linear-th hidden lg:table-cell">Status</th>
+                    <th className="linear-th">Submissions</th>
                     <th className="linear-th text-right">Actions</th>
                   </tr>
                 </thead>
@@ -418,6 +398,7 @@ export const AssignmentsTab: React.FC<AssignmentsTabProps> = ({ teacherId, cours
                     <tr key={assignment.id} className={`linear-tr ${!assignment.is_active ? 'opacity-60' : ''}`}>
                       <td className="linear-td">
                         <div className="font-medium">{assignment.title}</div>
+                        {assignment.file_url && <FilePreview url={assignment.file_url} label="View assignment"/>}
                         {assignment.description && (
                           <div className="text-sm text-muted-foreground line-clamp-1 mt-1">
                             {assignment.description}
@@ -435,27 +416,14 @@ export const AssignmentsTab: React.FC<AssignmentsTabProps> = ({ teacherId, cours
                       <td className="linear-td hidden lg:table-cell text-sm text-muted-foreground">
                         {assignment.max_marks}
                       </td>
-                      <td className="linear-td hidden lg:table-cell text-sm text-muted-foreground">
-                        {assignment.submissions_count || 0}
-                      </td>
-                      <td className="linear-td hidden lg:table-cell">
-                        {isOverdue(assignment.due_date) ? (
-                          <Badge variant="destructive">Overdue</Badge>
-                        ) : assignment.is_active ? (
-                          <Badge variant="default" className="bg-green-600">Active</Badge>
-                        ) : (
-                          <Badge variant="outline">Inactive</Badge>
-                        )}
+                      <td className="linear-td">
+                        {import.meta.env.VITE_ACADEX_BACKEND === "v1" ?
+                          <Button variant="outline" size="sm" onClick={()=>onReview(assignment.id)}>View submissions ({assignment.submissions_count ?? 0})</Button>
+                          : assignment.submissions_count || 0}
                       </td>
                       <td className="linear-td">
                         <div className="flex justify-end gap-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => toggleActive(assignment)}
-                          >
-                            {assignment.is_active ? 'Deactivate' : 'Activate'}
-                          </Button>
+                          <HoldActivation active={!!assignment.is_active} toggle={()=>toggleActive(assignment)}/>
                           <Button
                             variant="outline"
                             size="sm"
@@ -481,6 +449,8 @@ export const AssignmentsTab: React.FC<AssignmentsTabProps> = ({ teacherId, cours
           )}
         </CardContent>
       </Card>
+      {reviewId && <SubmissionList key={reviewId} id={reviewId}
+        title={assignments.find(a => a.id === reviewId)?.title} close={() => onReview(undefined)} />}
     </div>
   );
 };

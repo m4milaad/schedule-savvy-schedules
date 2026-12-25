@@ -1,0 +1,7 @@
+# Mixed-architecture diagnostics only. Keep Redis's kernel safety check enabled.
+# Apply AFTER compose.arm64.yaml and use a new project name.
+services:
+  cache:
+    platform: linux/amd64
+  broker:
+    platform: linux/amd64

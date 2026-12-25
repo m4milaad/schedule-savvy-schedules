@@ -1,5 +1,6 @@
+import { streamConnected } from '@/integrations/django/client';
 import React, { useState, useEffect } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { supabase } from '@/integrations/supabase/client';
@@ -32,7 +33,17 @@ export const StudentMarksTab: React.FC<StudentMarksTabProps> = ({ studentId }) =
   const { toast } = useToast();
 
   useEffect(() => {
-    loadMarks();
+    void loadMarks();
+    if (import.meta.env.VITE_ACADEX_BACKEND !== 'v1') return;
+    const refresh = () => { if (!document.hidden) void loadMarks(); };
+    window.addEventListener("acadex:marks", refresh);
+    const timer = window.setInterval(() => { if (!streamConnected()) refresh(); }, 30000 + Math.random() * 30000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.removeEventListener("acadex:marks", refresh);
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
   }, [studentId]);
 
   const loadMarks = async () => {
@@ -107,7 +118,7 @@ export const StudentMarksTab: React.FC<StudentMarksTabProps> = ({ studentId }) =
             <div className="text-center py-8 text-muted-foreground">
               <BookOpen className="h-12 w-12 mx-auto mb-4 opacity-50" />
               <p>No marks available yet</p>
-              <p className="text-sm">Your marks will appear here once teachers submit them</p>
+              <p className="text-sm">Your marks will appear here after approval and release.</p>
             </div>
           ) : (
             <div className="overflow-x-auto">

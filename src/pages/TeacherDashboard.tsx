@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { useNavigate } from 'react-router-dom';
@@ -89,6 +89,26 @@ const TeacherDashboard = () => {
   const { user, profile, signOut, updateProfile } = useAuth();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<TabValue>('notices');
+  useEffect(() => {
+    const openLeave = () => setActiveTab("leave-management");
+    const openUpdate = (event: Event) =>
+      setActiveTab((event as CustomEvent<string>).detail === "marks" ? "marks" : "apply-leave");
+    window.addEventListener("acadex:open-update", openUpdate);
+    window.addEventListener("acadex:open-request", openLeave);
+    return () => {
+      window.removeEventListener("acadex:open-update", openUpdate);
+      window.removeEventListener("acadex:open-request", openLeave);
+    };
+  }, []);
+  const [reviewId, setReviewId] = useState<string>();
+  useEffect(() => {
+    const review = (event: Event) => {
+      setActiveTab("assignments");
+      setReviewId((event as CustomEvent<string>).detail);
+    };
+    window.addEventListener("acadex:review", review);
+    return () => window.removeEventListener("acadex:review", review);
+  }, []);
   const [teacherCourses, setTeacherCourses] = useState<TeacherCourse[]>([]);
   const [loading, setLoading] = useState(true);
   const [showShortcutsHelp, setShowShortcutsHelp] = useState(false);
@@ -141,7 +161,13 @@ const TeacherDashboard = () => {
 
   useEffect(() => {
     if (profile?.id) {
-      loadTeacherData();
+      const reload = () => {
+        setReviewId(undefined);
+        void loadTeacherData();
+      };
+      void loadTeacherData();
+      window.addEventListener("acadex:teaching", reload);
+      return () => window.removeEventListener("acadex:teaching", reload);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.id]);
@@ -162,7 +188,9 @@ const TeacherDashboard = () => {
 
       // First, find the teacher record by matching email
       const teacherEmail = profile.email || user?.email;
-      const { data: teacherRecord } = teacherEmail
+      const { data: teacherRecord } = import.meta.env.VITE_ACADEX_BACKEND === "v1"
+        ? await supabase.from("teachers").select("teacher_id").eq("teacher_id",profile.id).maybeSingle()
+        : teacherEmail
         ? await supabase
             .from('teachers')
             .select('teacher_id')
@@ -257,7 +285,8 @@ const TeacherDashboard = () => {
       case "attendance":
         return <AttendanceTab teacherId={profile?.id || ''} courses={teacherCourses} />;
       case "assignments":
-        return <AssignmentsTab teacherId={profile?.id || ''} courses={teacherCourses} />;
+        return <AssignmentsTab teacherId={profile?.id || ''} courses={teacherCourses}
+          reviewId={reviewId} onReview={setReviewId} />;
       case "resources":
         return <ResourcesTab teacherId={profile?.id || ''} courses={teacherCourses} />;
       case "ese-results":
@@ -346,7 +375,8 @@ const TeacherDashboard = () => {
         <main className="min-w-0 flex-1 overflow-y-auto">
           <div className="mx-auto w-full max-w-[1440px] px-4 py-4 md:px-8 md:pb-8 md:pt-0">
             <AnimatePresence mode="wait">
-              <PageTransition key={activeTab}>
+              <PageTransition key={["attendance","marks","assignments","resources","notices"].includes(activeTab)
+                ? activeTab + teacherCourses.map(course => course.course_id).sort().join() : activeTab}>
                 <div className="overflow-hidden rounded-lg border bg-card">
                   {renderContent()}
                 </div>

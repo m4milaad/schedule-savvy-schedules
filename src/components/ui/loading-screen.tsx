@@ -95,7 +95,6 @@ const CascadeLoader: React.FC<{ size: 'sm' | 'md' | 'lg' }> = ({ size }) => {
   };
   
   const { boxSize, gap, count } = config[size];
-  const totalWidth = count * boxSize + (count - 1) * gap;
 
   return (
     <div 

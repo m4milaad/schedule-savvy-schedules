@@ -1,3 +1,4 @@
+import { newPasswordMinimum } from '@/lib/passwordPolicy';
 import React, { useState, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -35,7 +36,7 @@ const ManageAdmins = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
-  const [role, setRole] = useState<'admin' | 'department_admin' | 'teacher'>('department_admin');
+  const [role, setRole] = useState<'admin' | 'department_admin' | 'teacher' | 'hod'>('department_admin');
   const [deptId, setDeptId] = useState('');
   const [departments, setDepartments] = useState<{ dept_id: string; dept_name: string }[]>([]);
   const [creating, setCreating] = useState(false);
@@ -92,7 +93,7 @@ const ManageAdmins = () => {
       const { data: roleData, error: roleError } = await supabase
         .from('user_roles')
         .select('user_id, role')
-        .in('role', ['admin', 'department_admin']);
+        .in('role', import.meta.env.VITE_ACADEX_BACKEND === 'v1' ? ['admin', 'department_admin', 'hod'] : ['admin', 'department_admin']);
 
       if (roleError) throw roleError;
 
@@ -205,7 +206,7 @@ const ManageAdmins = () => {
       return;
     }
 
-    if ((role === 'department_admin' || role === 'teacher') && !deptId) {
+    if ((role !== 'admin') && !deptId) {
       toast({
         title: "Error",
         description: `Please select a department for ${role === 'teacher' ? 'teacher' : 'department admin'}`,
@@ -214,10 +215,10 @@ const ManageAdmins = () => {
       return;
     }
 
-    if (password.length < 12) {
+    if (password.length < newPasswordMinimum(12)) {
       toast({
         title: "Error",
-        description: "Password must be at least 12 characters",
+        description: `Password must be at least ${newPasswordMinimum(12)} characters`,
         variant: "destructive",
       });
       return;
@@ -247,7 +248,7 @@ const ManageAdmins = () => {
 
       toast({
         title: "Success",
-        description: `${role === 'teacher' ? 'Teacher' : 'Admin'} user created successfully. They will receive a confirmation email.`,
+        description: `${role === 'hod' ? 'HOD' : role === 'teacher' ? 'Teacher' : 'Admin'} user created successfully. They will receive a confirmation email.`,
       });
 
       // Reset form
@@ -390,7 +391,7 @@ const ManageAdmins = () => {
               <div className="text-sm text-muted-foreground">{user.email}</div>
               <div className="flex gap-2 mt-2 flex-wrap">
                 <Badge variant="secondary">
-                  {user.role === 'admin' ? 'Super Admin' : user.role === 'department_admin' ? 'Department Admin' : 'Teacher'}
+                  {user.role === 'hod' ? 'Head of Department' : user.role === 'admin' ? 'Super Admin' : user.role === 'department_admin' ? 'Department Admin' : 'Teacher'}
                 </Badge>
                 {user.role !== 'admin' && (
                   <>
@@ -498,7 +499,7 @@ const ManageAdmins = () => {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="password">Password * (min 12 chars)</Label>
+                  <Label htmlFor="password">Password * (min {newPasswordMinimum(12)} chars)</Label>
                   <Input
                     id="password"
                     type="password"
@@ -517,13 +518,14 @@ const ManageAdmins = () => {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="department_admin">Department Admin</SelectItem>
+                      {import.meta.env.VITE_ACADEX_BACKEND === 'v1' && <SelectItem value="hod">Head of Department</SelectItem>}
                       <SelectItem value="admin">Super Admin</SelectItem>
                       <SelectItem value="teacher">Teacher</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
 
-                {(role === 'department_admin' || role === 'teacher') && (
+                {(role !== 'admin') && (
                   <div className="space-y-2">
                     <Label htmlFor="department">Department *</Label>
                     <Select value={deptId} onValueChange={setDeptId}>
@@ -542,7 +544,7 @@ const ManageAdmins = () => {
                 )}
 
                 <Button type="submit" className="w-full" disabled={creating}>
-                  {creating ? "Creating..." : `Create ${role === 'teacher' ? 'Teacher' : 'Admin'} User`}
+                  {creating ? "Creating..." : `Create ${role === 'hod' ? 'HOD' : role === 'teacher' ? 'Teacher' : 'Admin'} User`}
                 </Button>
               </form>
             </CardContent>

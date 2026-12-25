@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acadex | 40,000 student visits</title>
+<style>
+:root{color-scheme:light;--ink:#162d44;--gray:#4b6575;--blue:#2c5ab2;--green:#007960;--rule:#dae4eb}
+*{box-sizing:border-box}body{margin:0;background:#f3f6f8;color:var(--ink);font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1120px;margin:auto;padding:32px 22px 60px}
+header{border-radius:18px;background:#102b42;color:#fff;padding:32px 36px}
+.top{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font:600 12px/1.5 system-ui;letter-spacing:1.5px;text-transform:uppercase;color:#a7dfdf}
+h1{font-size:clamp(28px,4vw,44px);letter-spacing:-1px;margin:22px 0 6px;line-height:1.15}
+h2{font-size:21px;line-height:1.25;margin:0 0 12px}h3{font-size:16px;margin:0}
+p{margin:6px 0 12px;color:var(--gray)}header p{color:#d2e4ef;max-width:810px}
+.stats,.pair{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:28px}
+.stat{border-top:1px solid #426177;padding-top:12px}
+.stat strong{display:block;font-size:27px}
+.stat span{color:#c6deee;font-size:13px}
+section{background:white;border:1px solid var(--rule);border-radius:15px;padding:26px;margin-top:18px;break-inside:avoid}
+.pair{grid-template-columns:1fr 1fr;margin-top:0}
+.pair section{min-width:0}
+table{width:100%;border-collapse:collapse;font-size:14px;white-space:nowrap}
+td,th{text-align:right;border-bottom:1px solid var(--rule);padding:10px 8px}
+td:first-child,th:first-child{text-align:left;padding-left:0}
+th{color:var(--gray);font-size:12px;letter-spacing:.25px}
+td:last-child{font-weight:600}tr:last-child td{border:0}
+.hold{overflow-x:auto}
+legend,.small,summary{color:var(--gray);font-size:13px}summary,button{cursor:pointer}
+.highlight{color:var(--green)}.blue{color:var(--blue)}
+.chart{width:100%;display:block;min-width:620px}svg text{font:13px system-ui;fill:var(--gray)}
+.controls{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 2px}
+button{font:600 13px system-ui;border-radius:8px;background:#edf3f8;border:none;color:var(--ink);padding:9px 14px}
+button[aria-pressed=true]{color:white;background:var(--ink)}
+input{width:100%;accent-color:var(--green)}output{font-weight:700}li+li{margin-top:9px}
+a{color:var(--blue)}code{font-size:13px;overflow-wrap:anywhere}
+@media(max-width:760px){main{padding:12px}.pair{display:block}.stats{grid-template-columns:1fr 1fr}section,header{padding:19px}}
+@media print{main{padding:0}body{background:white}header{print-color-adjust:exact}.controls{display:none}section{padding:16px}.stat strong{font-size:22px}}
+</style></head><body>
+<main>
+<header><div class="top"><span>Acadex &nbsp; / &nbsp; Performance</span><span id="date"></span></div>
+<h1>40,000 student visits</h1>
+<p>Each student used a separate session to request marks, enrolments, notifications or session details. Requests arrived in stages. The test did not open 40,000 dashboards at once.</p>
+<div id="stats" class="stats"></div></header>
+<section><h2>What changed during the run</h2>
+<p id="finding"></p>
+<div class="controls" aria-label="Chart metric">
+<button data-m="p95_ms" aria-pressed="true">95th percentile</button>
+<button data-m="p50_ms" aria-pressed="false">Median</button>
+<button data-m="p99_ms" aria-pressed="false">99th percentile</button>
+<button data-m="mean_ms" aria-pressed="false">Mean</button>
+</div>
+<div class="hold"><svg class="chart" id="chart" viewBox="0 0 980 266" role="img"></svg></div>
+<div class="small">Client response time in milliseconds at the 55 requests/s target. Each point summarizes the most recent 500 completed requests. The transition interval is omitted.</div>
+</section>
+<div class="pair">
+<section><h2>Early and late windows</h2>
+<div class="hold" id="ab"></div>
+<p class="small">Two sequential observation periods on the same machine. CPU percentages use one core as 100%. The SQL measurement covers the main marks SELECT only.</p></section>
+<section><h2>Where time went</h2>
+<div class="hold" id="routes"></div>
+<p class="small">End-to-end timings include NGINX, session checks, Django, PostgreSQL and response transfer to the load client. Endpoint percentiles combine both periods.</p></section>
+</div>
+<section><h2>Traffic stages</h2><div class="hold" id="stages"></div>
+<p class="small" id="limits"></p></section>
+<div class="pair"><section>
+<h2>What if every dashboard stayed open?</h2>
+<p>The React notification channel checks every 10 seconds, even when the event stream is connected.</p>
+<label for="tabs">Active channels &nbsp;<output id="number"></output></label>
+<input id="tabs" type="range" min="0" max="40000" step="100" value="40000">
+<p><output class="highlight" id="polls"></output> polling requests/s</p>
+<p class="small">Illustrative demand for one active notification channel per tab. Actual traffic varies with background throttling, duplicate channels and network conditions. This is arithmetic, not a capacity measurement.</p>
+</section><section>
+<h2>Recommended next tests</h2>
+<ol>
+<li>Keep the same row-level checks. Confirm the faster profile lookup with the normal teacher and HOD permission tests before promoting a database change.</li>
+<li>Measure one shared notification feed per signed-in tab. Reserve polling for disconnected streams and add jitter.</li>
+<li>Test connection pooling with session isolation checks. Then benchmark complete dashboards and live subscriptions on a dedicated staging host.</li>
+</ol>
+</section></div>
+<section><h2>Scope and method</h2>
+<p>40 departments, 40,000 synthetic student accounts, 40 teachers, 160 courses, 160,000 enrolments, 160,000 published mark rows, and one notification per student. No real records. Sessions were pre-created. Each response was checked against the requesting identity and expected row count.</p>
+<p>One local driver, 24 in-flight slots, NGINX, two Uvicorn workers, PostgreSQL, Redis and Celery. The backend and database each had a four-core ceiling. A ten-request preflight is excluded. The run excludes browser rendering, password checks, MFA, uploads, persistent streams and write-heavy release jobs.</p>
+<p id="measurement" class="small"></p>
+<p class="small">Both windows use the partial index on <code>profiles ((user_id::text)) WHERE is_approved</code>. The original profile lookup scanned the profiles table for each of four returned mark rows. Warm caches, other local work and run order can affect comparisons.</p>
+</section></main>
+<script>
+const d=/*DATA*/null;
+const get=id=>document.getElementById(id);
+const fmt=n=>n.toLocaleString('en-US',{maximumFractionDigits:2});
+const ms=n=>fmt(n)+' ms',pct=(x,y)=>fmt(100*(x-y)/x)+'%';
+const total=d.total,a=d.before,b=d.after,m=d.maxObserved;
+get('date').textContent=d.start.replace('T',' ').replace('+00:00',' UTC');
+get('stats').innerHTML=[[fmt(total.statuses['200'])+' / '+fmt(total.requests),'Verified reads'],[ms(total.p95_ms),'95th percentile'],[ms(total.p99_ms),'99th percentile'],[Math.floor(total.duration/60)+'m '+Math.round(total.duration%60)+'s','Elapsed time']].map(([n,label])=>'<div class="stat"><strong>'+n+'</strong><span>'+label+'</span></div>').join('');
+get('finding').textContent='The index was present throughout. Mean PostgreSQL time for the marks query went from '+a.marksMs+' ms to '+b.marksMs+' ms. Median window p95 across all endpoints went from '+ms(a.windowP95)+' to '+ms(b.windowP95)+'.';
+const table=(id,heads,rows)=>get(id).innerHTML='<table><thead><tr>'+heads.map(s=>'<th>'+s+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(s=>'<td>'+s+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+table('ab',['Metric','Early','Late'],[['Observed requests/s',a.rps,b.rps],['Median window p95',ms(a.windowP95),ms(b.windowP95)],['Marks SQL mean',a.marksMs+' ms',b.marksMs+' ms'],['PostgreSQL CPU',a.dbCpu+'%',b.dbCpu+'%'],['Django CPU',a.backendCpu+'%',b.backendCpu+'%'],['New DB sessions/s',a.pgSessionsPerSecond,b.pgSessionsPerSecond]]);
+table('routes',['Read','Visits','p50','p95','p99'],d.endpoints.map(r=>[({courses:'Enrolments',marks:'Marks',notifications:'Notifications',session:'Session'})[r.kind],fmt(r.requests),fmt(r.p50_ms),fmt(r.p95_ms),fmt(r.p99_ms)]));
+table('stages',['Target/s','Actual/s','Visits','Errors','p50','p95','p99','Max'],d.stages.map(r=>[r.target,r.rps,fmt(r.requests),r.requests-r.statuses['200'],ms(r.p50_ms),ms(r.p95_ms),ms(r.p99_ms),ms(r.max_ms)]));
+get('limits').textContent='Peak sampled memory including cache: Django '+fmt(m.backendRam)+' MiB, PostgreSQL '+fmt(m.dbRam)+' MiB. Peak sampled DB connections: '+m.connections+'. Peak sampled waiting locks: '+m.waiting+'.';
+get('measurement').textContent='Window p95 comparison uses '+a.windows+' early and '+b.windows+' late windows. SQL intervals include '+fmt(a.marksCalls)+' and '+fmt(b.marksCalls)+' executions. CPU and throughput are one-minute rates sampled every 15 seconds after a minute of stabilization. Index size: '+fmt(d.indexBytes/1048576)+' MiB.';
+get('tabs').oninput=()=>{get('number').textContent=fmt(+get('tabs').value);get('polls').textContent=fmt(get('tabs').value/10)};get('tabs').oninput();
+function draw(key){
+ const rows=d.windows.filter(r=>r.submitted!==20500);
+ const scale=Math.ceil(Math.max(...rows.map(r=>r[key]))/4)*4;
+ const x=v=>58+(v-2000)/38000*894,y=v=>219-v/scale*166;
+ let s='<text x="58" y="24">Early</text><text x="520" y="24">Late</text>';
+ for(let n=0;n<=4;n++){let v=n*scale/4;s+='<path d="M58 '+y(v)+'H952" stroke="#dfe6ed"/><text x="46" y="'+(y(v)+4)+'" text-anchor="end">'+v+'</text>'}
+ for(let n of [2500,10000,20000,30000,40000])s+='<text x="'+x(n)+'" y="244" text-anchor="middle">'+fmt(n)+'</text>';
+ s+='<path d="M'+x(20000)+' 39V221" stroke="#738895" stroke-dasharray="4 4"/>';
+ for(let i of [0,1]){
+   const rr=rows.filter(r=>Number(r.submitted>20000)===i),c=i?'#007960':'#2c5ab2';
+   s+='<polyline fill="none" stroke="'+c+'" stroke-width="2.5" stroke-linejoin="round" points="'+rr.map(r=>x(r.submitted)+','+y(r[key])).join(' ')+'"/>';
+   for(let r of rr)s+='<circle cx="'+x(r.submitted)+'" cy="'+y(r[key])+'" r="3" fill="'+c+'"><title>'+fmt(r.submitted)+' visits / '+ms(r[key])+'</title></circle>';
+ }
+ get('chart').innerHTML=s;get('chart').setAttribute('aria-label','Response time by visit count, '+key);
+ document.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m===key)));
+}
+document.querySelectorAll('button').forEach(b=>b.onclick=()=>draw(b.dataset.m));draw('p95_ms');
+</script></body></html>

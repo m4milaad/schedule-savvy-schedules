@@ -1,0 +1,102 @@
+.folder-motion {
+  display: block;
+  position: relative;
+  width: 36px;
+  height: 28px;
+  margin: 0 auto 10px;
+  perspective: 100px;
+}
+.folder-motion[data-compact="true"] {
+  width: 22px;
+  height: 17px;
+  margin: 0;
+}
+.folder-motion span,
+.folder-motion b,
+.folder-motion i {
+  position: absolute;
+  inset: 12% 0 0;
+  border-radius: 4px;
+  background: #1761dd;
+}
+.folder-motion span::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: -12%;
+  width: 50%;
+  height: 30%;
+  background: inherit;
+  border-radius: 4px;
+}
+.folder-motion b {
+  inset: 28% 0 0;
+  background: linear-gradient(#65abff, #3b82f6);
+  transform-origin: bottom;
+  transition: transform 0.25s ease;
+}
+.folder-motion i {
+  inset: 17% 12% 8%;
+  background: white;
+  transform: translateY(10%);
+  transition: transform 0.3s;
+}
+.acadex-drop:hover .folder-motion b,
+.acadex-drop[data-dragging="true"] .folder-motion b {
+  transform: rotateX(-38deg);
+}
+.acadex-drop[data-dragging="true"] .folder-motion i {
+  animation: acadex-fall 0.85s ease-in-out infinite;
+}
+.file-arrival {
+  animation: acadex-arrival 0.32s ease-out both;
+}
+.file-kind {
+  font-size: 10px;
+  color: white;
+  font-weight: 700;
+  background: #3984ee;
+  border-radius: 4px;
+  clip-path: polygon(0 0, 70% 0, 100% 23%, 100% 100%, 0 100%);
+  padding: 14px 4px 4px;
+  min-width: 32px;
+  text-align: center;
+}
+.file-kind[data-type^="PPT"] {
+  background: #d97706;
+}
+.file-kind[data-type="PDF"] {
+  background: #db4856;
+}
+.file-kind[data-type^="DOC"] {
+  background: #694bd8;
+}
+@keyframes acadex-fall {
+  0% {
+    transform: translate(60%, -90%) rotate(15deg);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  80%,
+  100% {
+    transform: translateY(15%);
+  }
+}
+@keyframes acadex-arrival {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .acadex-drop * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

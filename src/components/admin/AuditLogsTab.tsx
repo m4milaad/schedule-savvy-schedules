@@ -4,7 +4,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { RefreshCw, Download, Trash2, Search, History } from 'lucide-react';
+import { ExternalLink, RefreshCw, Download, Trash2, Search, History } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { format } from 'date-fns';
@@ -424,6 +424,13 @@ export const AuditLogsTab = () => {
                 <RefreshCw className={cn("w-4 h-4 mr-2", loading && "animate-spin")} />
                 Refresh
               </Button>
+              {import.meta.env.DEV && import.meta.env.VITE_ACADEX_BACKEND === "v1" && (
+                <Button asChild variant="outline" size="sm">
+                  <a href="http://127.0.0.1:3000/d/acadex-health" target="_blank" rel="noopener noreferrer">
+                    <ExternalLink className="w-4 h-4 mr-2" />Open Grafana
+                  </a>
+                </Button>
+              )}
               <Button
                 onClick={exportToCSV}
                 variant="outline"
@@ -433,7 +440,7 @@ export const AuditLogsTab = () => {
                 <Download className={cn("w-4 h-4 mr-2", exporting && "animate-spin")} />
                 {exporting ? 'Exporting...' : `Export All (${totalCount})`}
               </Button>
-              <AlertDialog>
+              {import.meta.env.VITE_ACADEX_BACKEND !== "v1" && <AlertDialog>
                 <AlertDialogTrigger asChild>
                   <Button
                     variant="outline"
@@ -459,7 +466,7 @@ export const AuditLogsTab = () => {
                     </AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
-              </AlertDialog>
+              </AlertDialog>}
             </div>
           </div>
         </div>

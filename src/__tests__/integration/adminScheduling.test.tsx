@@ -147,11 +147,13 @@ describe("Admin Dashboard — scheduling integration", () => {
     });
   });
 
-  it("renders the admin dashboard without crashing", async () => {
-    const { default: AdminDashboard } = await import(
-      "@/pages/AdminDashboard"
-    );
+  // Resolve the dashboard after mock setup, outside the render assertion's timeout.
+  let AdminDashboard: typeof import("@/pages/AdminDashboard").default;
+  beforeEach(async () => {
+    AdminDashboard = (await import("@/pages/AdminDashboard")).default;
+  });
 
+  it("renders the admin dashboard without crashing", async () => {
     render(
       <TestWrapper>
         <AdminDashboard />

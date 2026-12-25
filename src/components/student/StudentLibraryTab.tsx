@@ -7,11 +7,10 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
-import { Library, Search, BookOpen, Calendar, AlertCircle, RefreshCw, RotateCcw, Clock } from 'lucide-react';
-import { format, differenceInDays, addDays } from 'date-fns';
+import { Library, Search, BookOpen, AlertCircle, RefreshCw, RotateCcw, Clock } from 'lucide-react';
+import { format, differenceInDays } from 'date-fns';
 import logger from '@/lib/logger';
 import type { Tables } from '@/integrations/supabase/types';
-import { LibraryBookSchema } from '@/schemas/database';
 
 
 interface StudentLibraryTabProps {
@@ -37,7 +36,10 @@ export const StudentLibraryTab: React.FC<StudentLibraryTabProps> = ({ studentId 
   const { toast } = useToast();
 
   useEffect(() => {
-    loadData();
+    const refresh = () => void loadData();
+    refresh();
+    window.addEventListener("acadex:library", refresh);
+    return () => window.removeEventListener("acadex:library", refresh);
   }, [studentId]);
 
   const loadData = async () => {
@@ -47,6 +49,17 @@ export const StudentLibraryTab: React.FC<StudentLibraryTabProps> = ({ studentId 
       setLoading(false);
     }
   };
+
+  const requestService = async (operation: 'Request' | 'Renew' | 'Return', id: string) => {
+    try {
+      const { djangoRequest } = await import('@/integrations/django/client');
+      await djangoRequest('portal/library/', { operation, id });
+      toast({ title: 'Request sent', description: 'Your department will confirm the library transaction.' });
+    } catch {
+      toast({ title: 'Request unavailable', description: 'Check your loans or contact your department.', variant: 'destructive' });
+    }
+  };
+  const local = import.meta.env.VITE_ACADEX_BACKEND === 'v1';
 
   const loadBookIssues = async () => {
     const { data, error } = await supabase
@@ -234,6 +247,7 @@ export const StudentLibraryTab: React.FC<StudentLibraryTabProps> = ({ studentId 
                         <TableCell className="text-right">
                           <Button
                             size="sm"
+                            onClick={local ? () => void requestService('Request', book.id) : undefined}
                             disabled={book.available_copies === 0}
                           >
                             Request
@@ -353,12 +367,13 @@ export const StudentLibraryTab: React.FC<StudentLibraryTabProps> = ({ studentId 
                                 <Button
                                   size="sm"
                                   variant="outline"
+                                  onClick={local ? () => void requestService('Renew', issue.id) : undefined}
                                   disabled={(issue.renewed_count ?? 0) >= 2}
                                 >
                                   <RefreshCw className="mr-1 h-4 w-4" />
                                   Renew
                                 </Button>
-                                <Button size="sm">
+                                <Button size="sm" onClick={local ? () => void requestService('Return', issue.id) : undefined}>
                                   <RotateCcw className="mr-1 h-4 w-4" />
                                   Return
                                 </Button>

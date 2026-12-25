@@ -1,0 +1,33 @@
+# Supabase seating access • proposed remediation only
+
+**Production release blocker. No SQL has been applied.** No live record reads, grant changes, policy changes or new Supabase migrations form part of Milestone 2. Obtain an explicit approval for the reviewed migration and rollback before execution.
+
+## Scope and evidence
+
+Milestone 1 recorded a SELECT grant for anon on public.seat_assignments and a permissive PUBLIC SELECT policy with an unconditional predicate. The policy name suggests an authenticated audience, while the recorded role is PUBLIC. An own-seat rule alongside a broad permissive rule does not narrow it. The broad staff ALL rule also requires review because it covers reads and writes. See [PostgreSQL row security](https://www.postgresql.org/docs/17/ddl-rowsecurity.html) and [Supabase RLS guidance](https://supabase.com/docs/guides/database/postgres/row-level-security).
+
+This is a catalog finding. Exposure through the deployed gateway has not been tested against student records. Consider an authorized access-log review for incident assessment. Keep identifiers and payloads out of reports.
+
+## Recommended change set for review
+
+1. In a restricted change window, capture a fresh schema-only ACL, ownership, role membership, policy and publication snapshot. Include table and column grants, functions, security-definer views, service credentials, RPC execution rights and the notification trigger chain. Compare to the reviewed baseline. Stop on drift.
+2. Rehearse in a disposable clone using only synthetic data. Inventory all readers first, including the Android seat view, exports, push, Realtime and staff tools. Keep any approved public timetable projection independent of student seats.
+3. In one reviewed transaction, retain RLS, remove anonymous and PUBLIC table and column access including inherited paths, remove the unconditional public read policy, and replace overlapping broad policies with narrowly scoped operation-specific policies. Scope policies explicitly to authenticated identities. Retain only necessary grants. Verify no similarly broad SELECT or ALL policy remains.
+4. Resolve identity via verified auth subject → approved, non-revoked profile → reviewed student identity. Permit that student to see only their own published seat. The actual schema lacks a publication revision, so define the published state before adding that filter. Teachers receive no general seat access. Require a separately approved duty/venue assignment for any future invigilation view.
+5. Scope department operations through the canonical ownership relation for the examination and its venue. Fail closed on unknown, shared or conflicting departments until a cross-department rule is approved. Require explicit authoritative institution-wide grants for central staff. Apply both existing-row and proposed-row checks. Do not rely on UI filters or client metadata.
+6. Keep save_seating invoker semantics under review. It deletes omitted visible rows by date, so restricting RLS alone can silently change full-plan replacement semantics. Restrict publish privileges to the authorized owning scope, coordinate the revision design below and deny unsafe bulk writes until the replacement is tested. Review Realtime, direct table access and privileged functions separately.
+7. Test anonymous, pending, revoked, own student, same-department peer, other department, teacher, department admin and institution admin using actual low-privilege sessions against synthetic fixtures. Check list, count, detail, exports, event delivery, inserts, updates, deletes and stale sessions. Ensure the two administrative scopes cannot alter each other's plans. Verify legacy mobile access, notification counts and the public timetable before approval.
+
+## Deployment and fallback
+
+Success requires no anonymous seat visibility, no unrelated records in any response or subscription, correct own-seat reads, authorized staff operations and zero unintended deletions. Hold publication if any assertion fails. Roll back an uncommitted transaction. After commit, disable affected publication paths and deploy a reviewed restrictive fallback retaining the anonymous denial. Restore approved staff functionality selectively from the ACL snapshot. Never automatically restore the permissive public read. Recheck grants, policies and synthetic journeys after rollback. A production owner must authorize the release and any rollback separately.
+
+## Future publication design • proposed, no implementation
+
+The source enforces uniqueness by date/student and by date/venue/row/column. Milestone 1 reproduced two disjoint replacements merging on an empty date. Uniqueness alone cannot choose a winning revision.
+
+- Introduce a stable plan owner key based on exam date and the approved publication scope. Use a permanent date guard row created with a unique date constraint and conflict-safe insertion. Lock that row even for empty dates. Lock the plan head next. A date-wide guard serializes all scopes while global date-based uniqueness is in force. For multi-date operations, lock dates then scopes in consistent sorted order. Avoid locking only existing seats. See [PostgreSQL row locking](https://www.postgresql.org/docs/17/explicit-locking.html).
+- Generate candidates from a versioned snapshot outside the transaction. Require expected revision, snapshot version, actor, scoped idempotency key and payload digest. A retry with the same key and same digest returns the original result after authorization. Reject key reuse for a different payload.
+- Within one atomic transaction, recheck grants and ownership, lock the guard and head, compare the expected revision and snapshot, and reject stale writes with HTTP 409 and the latest permitted revision. Revalidate students, conflicts, venues, capacity and approved rules against all affected scopes. Restrict the deletion diff to the owning scope. Use a separate explicit action for clearing a plan.
+- Stage swaps without intermediate collisions. Retain both existing unique constraints. Persist the new immutable revision, prior revision link, actor, reason, approved overrides and access-controlled change history, update the head and enqueue a deduplicated notification outbox in that same transaction. No network calls under locks. Rollback restores an earlier snapshot as a new audited revision.
+- Prove one winner and one stale response for concurrent writers, including disjoint initial plans, swaps, overlapping venues and empty dates. Cover conflicting student allocations across departments, authorization changes, stale snapshots, duplicate requests, failure before commit, retry after commit, failed delivery and rollback. No partial writes or duplicate notifications are acceptable.

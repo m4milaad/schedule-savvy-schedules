@@ -1,0 +1,64 @@
+rule_files: [alerts.yml]
+evaluation_interval: 15s
+tests:
+  - interval: 15s
+    input_series:
+      - series: 'acadex_login_denied_10m'
+        values: '9 10+0x24'
+      - series: 'acadex_running{service="worker"}'
+        values: '0+0x24'
+      - series: 'acadex_oldest_security_alert_seconds'
+        values: '0+15x24'
+      - series: 'acadex_pg_numbackends'
+        values: '85+0x24'
+      - series: 'acadex_pg_connection_limit'
+        values: '100+0x24'
+      - series: 'acadex_pg_recent_duration_seconds'
+        values: '0.499 0.5 0+0x20'
+      - series: 'acadex_pg_active_slow'
+        values: '0+0x10 1'
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: RepeatedLoginFailures
+        exp_alerts: []
+      - eval_time: 15s
+        alertname: RepeatedLoginFailures
+        exp_alerts:
+          - exp_annotations:
+              summary: At least 10 login attempts were denied in the last 10 minutes.
+      - eval_time: 45s
+        alertname: AcadexServiceStopped
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: AcadexServiceStopped
+        exp_alerts:
+          - exp_labels: {service: worker}
+            exp_annotations:
+              summary: A monitored Acadex service has been stopped for one minute.
+      - eval_time: 5m
+        alertname: SecurityMailDelayed
+        exp_alerts:
+          - exp_annotations:
+              summary: Security email has been pending for five minutes.
+      - eval_time: 5m
+        alertname: DatabaseConnectionPressure
+        exp_alerts:
+          - exp_annotations:
+              summary: Database connections have exceeded 80 percent of capacity for five minutes.
+      - eval_time: 0m
+        alertname: SlowPostgresQuery
+        exp_alerts: []
+      - eval_time: 15s
+        alertname: SlowPostgresQuery
+        exp_alerts:
+          - exp_annotations:
+              summary: An application query reached 500 ms in an active sample, new peak or interval average. Check PostgreSQL timings in Grafana.
+      - eval_time: 150s
+        alertname: SlowPostgresQuery
+        exp_alerts: []
+      - eval_time: 165s
+        alertname: SlowPostgresQuery
+        exp_alerts:
+          - exp_annotations:
+              summary: An application query reached 500 ms in an active sample, new peak or interval average. Check PostgreSQL timings in Grafana.
+

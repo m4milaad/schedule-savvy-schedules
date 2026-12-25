@@ -21,7 +21,18 @@ export function useRealtimeNotifications({ userId, enabled = true }: UseRealtime
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'user_notifications', filter: `user_id=eq.${userId}` },
         (payload) => {
-          const n = payload.new as { title: string; message: string; type: string };
+          const n = payload.new as { title: string; message: string; type: string; metadata?: {kind?: string; assignment_id?: string} };
+          if (["Assignment","Notice","Resource"].includes(n.title)) window.dispatchEvent(new Event("acadex:"+n.title));
+          const graded = n.metadata?.kind === "grade";
+          const id = (graded || n.metadata?.kind === "submission") && n.metadata?.assignment_id;
+          if (id) {
+            window.dispatchEvent(new CustomEvent(graded?"acadex:graded":"acadex:submitted", {detail:id}));
+            toast.info(n.title, {description:n.message, duration:10000, action: {
+              label:graded?"View feedback":"View submissions",
+              onClick: () => window.dispatchEvent(new CustomEvent(graded?"acadex:feedback":"acadex:review", {detail:id})),
+            }});
+            return;
+          }
           const show = n.type === 'success' ? toast.success : n.type === 'warning' ? toast.warning : n.type === 'error' ? toast.error : toast.info;
           show(n.title, { description: n.message, duration: n.type === 'warning' ? 10000 : 8000 });
         }

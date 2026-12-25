@@ -117,6 +117,14 @@ export async function readExcelFile(file: File): Promise<Record<string, unknown>
  * Read the first sheet: its header row, and one object per data row (blank cells are left out).
  */
 export async function readExcelSheet(file: File): Promise<{ headers: string[]; rows: Record<string, unknown>[] }> {
+  if (import.meta.env.VITE_ACADEX_BACKEND === 'v1' && /\.(csv|xls)$/i.test(file.name)) {
+    const { djangoRequest } = await import('@/integrations/django/client');
+    const body = new FormData();
+    body.append('file', file);
+    const result = await djangoRequest('portal/sheet/', body);
+    if (!result.headers || !result.data) throw new Error('Missing worksheet');
+    return { headers: result.headers, rows: result.data };
+  }
   const buffer = await file.arrayBuffer();
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(buffer);

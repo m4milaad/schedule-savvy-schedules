@@ -97,6 +97,25 @@ describe("seatingAlgorithm.ts", () => {
   });
 
   describe("generateSeatingArrangement", () => {
+    it("uses the rectangular grid even with joined rows and reports overflow", async () => {
+      mockSupabaseQuery.mockImplementation(({ table }) => {
+        if (table === "datesheets") return { error: null, data: [
+          { course_id: "c", courses: { course_id: "c", course_code: "CS", dept_id: "a" } }
+        ] };
+        if (table === "student_enrollments") return { error: null, data: ["1", "2", "3"].map(id => ({
+          course_id: "c", students: { student_id: id, student_name: id, student_enrollment_no: id, dept_id: "a" }
+        })) };
+        return { error: null, data: [{ venue_id: "v", dept_id: "a", rows_count: 1,
+          columns_count: 2, joined_rows: [1], total_capacity: 9 }] };
+      });
+      const result = await generateSeatingArrangement("2026-06-01");
+      const hall = result.venues[0];
+      expect(hall?.total_capacity).toBe(2);
+      expect(result.unassigned).toHaveLength(1);
+      const seated = hall?.seats.flat().map(seat => seat?.student_id) ?? [];
+      expect([...seated, result.unassigned[0]?.student_id].sort()).toEqual(["1", "2", "3"]);
+    });
+
     it("should return early if no datesheets are found", async () => {
       mockSupabaseQuery.mockReturnValue({ data: [], error: null });
       const res = await generateSeatingArrangement("2024-01-01");

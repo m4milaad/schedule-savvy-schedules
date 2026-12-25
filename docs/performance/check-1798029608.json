@@ -1,0 +1,23 @@
+{
+  "times": {
+    "scheduled": null,
+    "first": null,
+    "last": null
+  },
+  "published": 0,
+  "approved": 0,
+  "marks": 0,
+  "attendance": 0,
+  "uploads": 8,
+  "submissions": 8,
+  "alerts": [
+    {
+      "title": "Assignment submitted",
+      "n": 8
+    },
+    {
+      "title": "Marks published",
+      "n": 40000
+    }
+  ]
+}

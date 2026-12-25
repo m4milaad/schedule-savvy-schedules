@@ -1,0 +1,34 @@
+[
+  {
+    "page_title": "Exam schedule",
+    "text": "Open Exams on your student dashboard to check the exam schedule and published seating assignments. Contact your department if an exam is missing."
+  },
+  {
+    "page_title": "Department access",
+    "text": "Ask an administrator to update your department or account details if your profile is incorrect."
+  },
+  {
+    "page_title": "Attendance",
+    "text": "Teachers select Attendance, choose a course and date, mark the class and save attendance. Students can check attendance under My courses."
+  },
+  {
+    "page_title": "Assignments",
+    "text": "Open Assignments and select your course. Check the deadline and instructions before submitting your work. Your teacher can review and grade submissions."
+  },
+  {
+    "page_title": "Library",
+    "text": "Open Library on your student dashboard to search the catalogue and check available copies."
+  },
+  {
+    "page_title": "Marks",
+    "text": "Open Marks to review internal assessment. For end semester examination results, open ESE result."
+  },
+  {
+    "page_title": "Leave requests",
+    "text": "Use Leave on the student dashboard to apply for leave. Teachers can review leave requests or use Apply for leave for their own applications."
+  },
+  {
+    "page_title": "Password recovery",
+    "text": "Use the forgot password link on the sign-in screen. Open the latest recovery email and set a new password of at least 15 characters. Never share your reset link."
+  }
+]

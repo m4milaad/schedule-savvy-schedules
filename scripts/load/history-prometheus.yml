@@ -1,0 +1,4 @@
+# Serve the isolated time series with no new scrapes or alerts.
+global:
+  scrape_interval: 15s
+scrape_configs: []
