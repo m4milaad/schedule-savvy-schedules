@@ -8,29 +8,31 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import Auth from "./pages/Auth";
-import AccountSecurity from "./pages/AccountSecurity";
-import StudentDashboard from "./pages/StudentDashboard";
-import AdminDashboard from "./pages/AdminDashboard";
-import HodDashboard from "./pages/HodDashboard";
-import TeacherDashboard from "./pages/TeacherDashboard";
-import MobileSchedule from "./pages/MobileSchedule";
-import NotFound from "./pages/NotFound";
-import ManageAdmins from "./pages/ManageAdmins";
-import EmailVerified from "./pages/EmailVerified";
-import ResetPassword from "./pages/ResetPassword";
-import DepartmentAdminProfile from "./pages/DepartmentAdminProfile";
-import UpdatePassword from "./pages/UpdatePassword";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { AdminProtectedRoute } from "./components/AdminProtectedRoute";
-import { AuditLogsPage } from "@/pages/AuditLogsPage";
 import { OfflineIndicator } from "@/components/OfflineIndicator";
 import { SplashScreen } from "@/components/mobile/SplashScreen";
-import ChatbotAssistant from "@/pages/ChatbotAssistant";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { CookieConsentBanner, CONSENT_STORAGE_KEY } from "@/components/CookieConsentBanner";
 import { LegalFooter } from "@/components/LegalLinks";
-import PrivacyPolicy from "./pages/PrivacyPolicy";
-import TermsAndConditions from "./pages/TermsAndConditions";
+
+// Sign-in loads at once; every other page loads when it is opened.
+const AccountSecurity = lazy(() => import("./pages/AccountSecurity"));
+const StudentDashboard = lazy(() => import("./pages/StudentDashboard"));
+const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
+const HodDashboard = lazy(() => import("./pages/HodDashboard"));
+const TeacherDashboard = lazy(() => import("./pages/TeacherDashboard"));
+const MobileSchedule = lazy(() => import("./pages/MobileSchedule"));
+const NotFound = lazy(() => import("./pages/NotFound"));
+const ManageAdmins = lazy(() => import("./pages/ManageAdmins"));
+const EmailVerified = lazy(() => import("./pages/EmailVerified"));
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
+const DepartmentAdminProfile = lazy(() => import("./pages/DepartmentAdminProfile"));
+const UpdatePassword = lazy(() => import("./pages/UpdatePassword"));
+const AuditLogsPage = lazy(() => import("./pages/AuditLogsPage"));
+const ChatbotAssistant = lazy(() => import("./pages/ChatbotAssistant"));
+const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
+const TermsAndConditions = lazy(() => import("./pages/TermsAndConditions"));
 
 // Check if running in Android WebView
 const isNativeApp = /Android.*wv/.test(navigator.userAgent);
@@ -81,6 +83,7 @@ const App = () => {
             <Toaster />
             <Sonner />
             <BrowserRouter basename={routerBasename()}>
+            <Suspense fallback={<div role="status" className="flex min-h-screen items-center justify-center">Loading…</div>}>
             <Routes>
               <Route path="/" element={<Auth />} />
               {import.meta.env.VITE_ACADEX_BACKEND === "v1" &&
@@ -170,6 +173,7 @@ const App = () => {
               />
               <Route path="*" element={<NotFound />} />
               </Routes>
+            </Suspense>
               <LegalFooter />
               <OfflineIndicator />
               <CookieConsentBanner onChoice={(c) => setAnalyticsAllowed(c === "accepted")} />
