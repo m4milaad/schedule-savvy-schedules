@@ -147,7 +147,7 @@ services:
     networks: [tools]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    restart: on-failure
+    restart: unless-stopped
     mem_limit: 256m
   ai:
     cgroup_parent: "${COMPOSE_PROJECT_NAME}_ai.slice"
