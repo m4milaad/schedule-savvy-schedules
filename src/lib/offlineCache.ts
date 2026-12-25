@@ -105,36 +105,3 @@ export async function hasAnyCachedData(): Promise<boolean> {
 export async function isOnline(): Promise<boolean> {
   return navigator.onLine;
 }
-
-/**
- * Persist auth session to localStorage
- */
-export async function persistAuthSession(session: {
-  access_token: string;
-  refresh_token: string;
-}): Promise<void> {
-  localStorage.setItem('cuk_auth_session', JSON.stringify(session));
-}
-
-/**
- * Retrieve persisted auth session
- */
-export async function getPersistedAuthSession(): Promise<{
-  access_token: string;
-  refresh_token: string;
-} | null> {
-  const value = localStorage.getItem('cuk_auth_session');
-  if (!value) return null;
-  try {
-    return JSON.parse(value);
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Clear persisted auth session
- */
-export async function clearPersistedAuthSession(): Promise<void> {
-  localStorage.removeItem('cuk_auth_session');
-}

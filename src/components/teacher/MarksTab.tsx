@@ -7,9 +7,9 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/integrations/django/client';
 import { awardRolls, releaseText, statusText, type Roll } from '@/lib/awardRolls';
-import type { Json } from '@/integrations/supabase/types';
+import type { Json } from '@/integrations/django/types';
 import { useToast } from '@/hooks/use-toast';
 import { Download, Upload, Save, FileSpreadsheet, Edit, Lock, SlidersHorizontal, Plus } from 'lucide-react';
 import { createWorkbook, addWorksheetFromJson, downloadWorkbook, readExcelSheet } from '@/utils/excelUtils';
@@ -38,7 +38,6 @@ interface StudentMark {
 }
 
 export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
-  const reviewEnabled = import.meta.env.VITE_ACADEX_BACKEND === 'v1';
   const [roll, setRoll] = useState<Roll | null>(null);
   const [scheduled, setScheduled] = useState(false);
   const [when, setWhen] = useState('');
@@ -78,7 +77,7 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
 
     try {
       // Get enrolled students for this course
-      const { data: enrollments, error: enrollError } = await supabase
+      const { data: enrollments, error: enrollError } = await api
         .from('student_enrollments')
         .select(`
           student_id,
@@ -94,14 +93,14 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
       if (enrollError) throw enrollError;
 
       // Get existing marks
-      const { data: published, error: marksError } = await supabase
+      const { data: published, error: marksError } = await api
         .from('student_marks')
         .select('*')
         .eq('course_id', selectedCourse)
         .eq('teacher_id', teacherId);
 
       if (marksError) throw marksError;
-      const current = reviewEnabled ? (await awardRolls('?course=' + selectedCourse)).roll : null;
+      const current = (await awardRolls('?course=' + selectedCourse)).roll;
       if (selectedCourse !== currentCourse.current) return;
       setRoll(current);
       const existingMarks = current?.rows ?? published;
@@ -114,7 +113,7 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
         const existing = existingMarks?.find(m => m.student_id === e.student_id);
 
         return {
-          id: existing && 'id' in existing ? existing.id : undefined,
+          id: existing && 'id' in existing ? (existing.id as string) : undefined,
           student_id: e.student_id || '',
           student_name: student?.student_name || 'Unknown',
           enrollment_no: student?.student_enrollment_no || 'N/A',
@@ -217,37 +216,17 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
     setSaving(true);
 
     try {
-      if (reviewEnabled) {
-        if (operation === 'submit' && scheduled && (!when || !(new Date(when).getTime() > Date.now())))
-          throw new Error('Choose a future release time.');
-        const { roll: updated } = await awardRolls('', {
-          operation, course: selectedCourse, revision: roll?.revision ?? 0,
-          release_at: operation === 'submit' && scheduled ? new Date(when).toISOString() : null,
-          rows: marks.map(m => ({ student_id: m.student_id, component_marks: toStored(scheme, m.scores) })),
-        });
-        if (selectedCourse === currentCourse.current) {
-          setRoll(updated);
-          toast({ title: operation === 'save' ? 'Draft saved' : operation === 'submit' ? 'Submitted to HOD' : 'Submission withdrawn' });
-        }
-        return;
+      if (operation === 'submit' && scheduled && (!when || !(new Date(when).getTime() > Date.now())))
+        throw new Error('Choose a future release time.');
+      const { roll: updated } = await awardRolls('', {
+        operation, course: selectedCourse, revision: roll?.revision ?? 0,
+        release_at: operation === 'submit' && scheduled ? new Date(when).toISOString() : null,
+        rows: marks.map(m => ({ student_id: m.student_id, component_marks: toStored(scheme, m.scores) })),
+      });
+      if (selectedCourse === currentCourse.current) {
+        setRoll(updated);
+        toast({ title: operation === 'save' ? 'Draft saved' : operation === 'submit' ? 'Submitted to HOD' : 'Submission withdrawn' });
       }
-      const semester = (course?.semester as number) || 1;
-
-      // One statement, so a failure can't leave some students on the old components and some on the new.
-      const { error } = await supabase.from('student_marks').upsert(marks.map(mark => ({
-        id: mark.id ?? crypto.randomUUID(),
-        student_id: mark.student_id,
-        course_id: selectedCourse,
-        teacher_id: teacherId,
-        semester,
-        component_marks: toStored(scheme, mark.scores) as unknown as Json,
-        total_marks: mark.total_marks,
-        grade: mark.grade,
-      })));
-      if (error) throw error;
-
-      toast({ title: 'Success', description: 'Award roll saved successfully' });
-      loadMarks();
     } catch (error: unknown) {
       logger.error('Error saving marks:', error);
       toast({
@@ -267,7 +246,7 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
       ...Object.fromEntries(scheme.map(c => [columnHeader(c), m.scores[c.name] ?? ''])),
     }));
 
-    const workbook = createWorkbook();
+    const workbook = await createWorkbook();
     addWorksheetFromJson(workbook, 'Award Roll', templateData);
     await downloadWorkbook(workbook, `award_roll_template_${course?.course_code ?? selectedCourse}.xlsx`);
   };
@@ -318,7 +297,7 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
       'Grade': m.grade,
     }));
 
-    const workbook = createWorkbook();
+    const workbook = await createWorkbook();
     addWorksheetFromJson(workbook, 'Award Roll', exportData);
     await downloadWorkbook(workbook, `award_roll_${course?.course_code ?? selectedCourse}_${new Date().toISOString().split('T')[0]}.xlsx`);
   };
@@ -569,7 +548,7 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
             )}
           </div>
         </CardHeader>
-        {reviewEnabled && selectedCourse && !loading && marks.length > 0 && scheme.length > 0 && (
+        {selectedCourse && !loading && marks.length > 0 && scheme.length > 0 && (
           <section className="space-y-3 border-y bg-muted/30 p-4" aria-label="Release marks">
             <div className="flex flex-wrap items-center gap-3">
               <Badge variant="secondary">{statusText[roll?.status ?? 'draft']}</Badge>
@@ -685,7 +664,7 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
                           <Button
                             variant="outline"
                             size="sm"
-                            aria-label={reviewEnabled ? 'Save entire roll as draft' : 'Save marks'}
+                            aria-label="Save entire roll as draft"
                             onClick={() => saveMarks()}
                             disabled={saving || frozen}
                           >

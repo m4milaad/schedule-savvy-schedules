@@ -17,8 +17,8 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
-import { supabase } from '@/integrations/supabase/client';
-import type { Tables } from '@/integrations/supabase/types';
+import { api } from '@/integrations/django/client';
+import type { Tables } from '@/integrations/django/types';
 import { useToast } from '@/hooks/use-toast';
 import { ExtendedCourse } from '@/types/database';
 import { ProfileCompletionBanner } from '@/components/ProfileCompletionBanner';
@@ -260,7 +260,7 @@ const StudentDashboard = () => {
     
     setLoading(true);
     try {
-      const { data: student, error: studentError } = await supabase
+      const { data: student, error: studentError } = await api
         .from('students')
         .select('student_enrollment_no, abc_id, student_address, contact_no')
         .eq('student_id', profile.id)
@@ -291,7 +291,7 @@ const StudentDashboard = () => {
   };
 
   const loadDepartments = async () => {
-    const { data, error } = await supabase
+    const { data, error } = await api
       .from('departments')
       .select('dept_id, dept_name')
       .order('dept_name');
@@ -307,7 +307,7 @@ const StudentDashboard = () => {
   const loadEnrollments = async () => {
     if (!profile) return;
 
-    const { data, error } = await supabase
+    const { data, error } = await api
       .from('student_enrollments')
       .select(`
         *,
@@ -348,7 +348,7 @@ const StudentDashboard = () => {
   };
 
   const loadAvailableCourses = async () => {
-    const { data, error } = await supabase
+    const { data, error } = await api
       .from('courses')
       .select(`
         course_id,
@@ -384,7 +384,7 @@ const StudentDashboard = () => {
   const loadExamSchedule = async () => {
     if (!profile) return;
 
-    const { data: studentCourses, error: enrollmentError } = await supabase
+    const { data: studentCourses, error: enrollmentError } = await api
       .from('student_enrollments')
       .select('course_id')
       .eq('student_id', profile.id)
@@ -402,7 +402,7 @@ const StudentDashboard = () => {
 
     const courseIds = studentCourses.map(sc => sc.course_id).filter((id): id is string => !!id);
 
-    const { data, error } = await supabase
+    const { data, error } = await api
       .from('datesheets')
       .select(`
         exam_date,
@@ -427,7 +427,7 @@ const StudentDashboard = () => {
       return;
     }
 
-    const { data: seatData } = await supabase
+    const { data: seatData } = await api
       .from('seat_assignments')
       .select('exam_date, course_id, seat_label, row_number, column_number')
       .eq('student_id', profile.id);

@@ -71,7 +71,6 @@ async function main() {
       await page.route("**/*", (route) => {
         const url = new URL(route.request().url());
         if (url.origin === origin) return route.continue();
-        if (url.hostname.endsWith(".supabase.co")) failures.push([stage, "unexpected Supabase request"]);
         return route.abort();
       });
       const account = accounts[role];

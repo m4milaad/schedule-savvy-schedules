@@ -6,7 +6,7 @@ import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { UserProfile } from "@/hooks/useAuth";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/django/client";
 import { customBackground } from '@/lib/adminBackground';
 import { BackgroundPicker, Field, PasswordSection, Section, optional } from '@/components/admin/AdminProfileTab';
 import type { ProfileUpdateInput } from '@/lib/validation';
@@ -50,7 +50,7 @@ export const TeacherProfileTab: React.FC<TeacherProfileTabProps> = ({ profile, d
 
   const loadTeacherData = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await api
         .from('teachers')
         .select('contact_no, teacher_address, designation, teacher_email')
         .eq('teacher_id', profile.id)
@@ -97,7 +97,7 @@ export const TeacherProfileTab: React.FC<TeacherProfileTabProps> = ({ profile, d
       if (error) return;
 
       // Also update teachers table
-      const { error: teacherError } = await supabase
+      const { error: teacherError } = await api
         .from('teachers')
         .update({
           teacher_name: formData.full_name,

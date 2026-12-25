@@ -34,7 +34,6 @@ import {
   AlertDialogTrigger
 } from '@/components/ui/alert-dialog';
 
-import { exportAllVenuesToPdf, exportSingleVenueToPdf } from '@/utils/seatingPdfExport';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
@@ -129,9 +128,10 @@ export const SeatingArrangement = ({ examDates, userDeptId }: SeatingArrangement
     }
   };
 
-  const handleExportAll = () => {
+  const handleExportAll = async () => {
     if (selectedDate && displayVenues.length > 0) {
       try {
+        const { exportAllVenuesToPdf } = await import('@/utils/seatingPdfExport');
         const filename = exportAllVenuesToPdf(displayVenues, selectedDate);
         toast.success(`Exported seating chart: ${filename}`);
       } catch {
@@ -140,9 +140,10 @@ export const SeatingArrangement = ({ examDates, userDeptId }: SeatingArrangement
     }
   };
 
-  const handleExportVenue = () => {
+  const handleExportVenue = async () => {
     if (selectedDate && currentVenue) {
       try {
+        const { exportSingleVenueToPdf } = await import('@/utils/seatingPdfExport');
         const filename = exportSingleVenueToPdf(currentVenue, selectedDate);
         toast.success(`Exported: ${filename}`);
       } catch {

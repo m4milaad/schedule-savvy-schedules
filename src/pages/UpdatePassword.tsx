@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { newPasswordMinimum } from '@/lib/passwordPolicy';
+import { PASSWORD_MINIMUM } from '@/lib/passwordPolicy';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/django/client";
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Lock, Eye, EyeOff } from 'lucide-react';
 import { PasswordStrengthChecker } from '@/components/PasswordStrengthChecker';
@@ -25,7 +25,7 @@ const UpdatePassword = () => {
 
   const isPasswordStrong = (password: string) => {
     return (
-      password.length >= newPasswordMinimum(8) &&
+      password.length >= PASSWORD_MINIMUM &&
       /[A-Z]/.test(password) &&
       /[a-z]/.test(password) &&
       /[0-9]/.test(password) &&
@@ -76,13 +76,13 @@ const UpdatePassword = () => {
 
     try {
       // First verify current password by attempting to sign in
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await api.auth.getUser();
       if (!user?.email) {
         throw new Error('User not found');
       }
 
       // Verify current password
-      const { error: signInError } = await supabase.auth.signInWithPassword({
+      const { error: signInError } = await api.auth.signInWithPassword({
         email: user.email,
         password: currentPassword,
       });
@@ -98,9 +98,9 @@ const UpdatePassword = () => {
       }
 
       // Update password
-      const { error: updateError } = await supabase.auth.updateUser({
+      const { error: updateError } = await api.auth.updateUser({
         password: newPassword,
-        ...(import.meta.env.VITE_ACADEX_BACKEND === "v1" ? { current_password: currentPassword } : {}),
+        current_password: currentPassword,
       });
 
       if (updateError) throw updateError;
@@ -111,7 +111,7 @@ const UpdatePassword = () => {
       });
 
       // Navigate back based on user type
-      const { data: profile } = await supabase
+      const { data: profile } = await api
         .from('profiles')
         .select('user_type')
         .eq('user_id', user.id)
@@ -135,13 +135,13 @@ const UpdatePassword = () => {
   };
 
   const handleBack = async () => {
-    const { data: { user } } = await supabase.auth.getUser();
+    const { data: { user } } = await api.auth.getUser();
     if (!user) {
       navigate('/');
       return;
     }
 
-    const { data: profile } = await supabase
+    const { data: profile } = await api
       .from('profiles')
       .select('user_type')
       .eq('user_id', user.id)

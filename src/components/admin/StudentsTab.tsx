@@ -12,13 +12,13 @@ import { Checkbox } from "@/components/ui/checkbox";
 
 import { Plus, Search, Upload } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/django/client";
 import BulkUploadModal from "./BulkUploadModal";
 import { useSearchShortcut } from "@/hooks/useSearchShortcut";
 import { useBulkSelection } from "@/hooks/useBulkSelection";
 import { BulkActionsBar } from "@/components/ui/bulk-actions-bar";
 import logger from '@/lib/logger';
-import type { TablesInsert } from '@/integrations/supabase/types';
+import type { TablesInsert } from '@/integrations/django/types';
 
 
 interface Student {
@@ -93,7 +93,7 @@ export const StudentsTab: React.FC<StudentsTabProps> = ({ students, departments,
     const loadStudentEnrollments = async () => {
         try {
             // Get all student enrollments with course details
-            const { data: enrollmentsData, error: enrollmentsError } = await supabase
+            const { data: enrollmentsData, error: enrollmentsError } = await api
                 .from('student_enrollments')
                 .select(`
                     student_id,
@@ -176,7 +176,7 @@ export const StudentsTab: React.FC<StudentsTabProps> = ({ students, departments,
             };
 
             if (editingStudent) {
-                const { error } = await supabase
+                const { error } = await api
                     .from('students')
                     .update(submitData)
                     .eq('student_id', editingStudent.student_id);
@@ -188,7 +188,7 @@ export const StudentsTab: React.FC<StudentsTabProps> = ({ students, departments,
                     description: "Student updated successfully",
                 });
             } else {
-                const { error } = await supabase
+                const { error } = await api
                     .from('students')
                     .insert(submitData);
 
@@ -229,7 +229,7 @@ export const StudentsTab: React.FC<StudentsTabProps> = ({ students, departments,
 
     const handleDelete = async (studentId: string) => {
         try {
-            const { error } = await supabase
+            const { error } = await api
                 .from('students')
                 .delete()
                 .eq('student_id', studentId);
@@ -256,7 +256,7 @@ export const StudentsTab: React.FC<StudentsTabProps> = ({ students, departments,
 
         try {
             const selectedIds = Array.from(selectedItems);
-            const { error } = await supabase
+            const { error } = await api
                 .from('students')
                 .delete()
                 .in('student_id', selectedIds);
@@ -295,9 +295,9 @@ export const StudentsTab: React.FC<StudentsTabProps> = ({ students, departments,
                 throw new Error('ABC ID must contain only numbers');
             }
 
-            const { error } = await supabase
+            const { error } = await api
                 .from('students')
-                .insert(data as TablesInsert<'students'>[]); // template columns; the database rejects bad rows
+                .insert(data); // template columns; the database rejects bad rows
 
             if (error) throw error;
             onRefresh();

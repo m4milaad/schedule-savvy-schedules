@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { lazy, Suspense, useEffect, useState } from "react";
 import { motion, MotionConfig } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
-import type { Tables } from "@/integrations/supabase/types";
+import { api } from "@/integrations/django/client";
+import type { Tables } from "@/integrations/django/types";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { School, Department, Course, Teacher, Venue, Session, Holiday, Student } from "@/types/examSchedule";
 import { SchoolsTab } from "@/components/admin/SchoolsTab";
@@ -13,7 +13,6 @@ import { VenuesTab } from "@/components/admin/VenuesTab";
 import { SessionsTab } from "@/components/admin/SessionsTab";
 import { HolidaysTab } from "@/components/admin/HolidaysTab";
 import { StudentsTab } from "@/components/admin/StudentsTab";
-import { SeatingArrangement } from "@/components/admin/SeatingArrangement";
 import { LibraryRequests } from "@/components/admin/LibraryRequests";
 import { LeaveManagementTab } from "@/components/teacher/LeaveManagementTab";
 import { AuditLogsTab } from "@/components/admin/AuditLogsTab";
@@ -27,10 +26,13 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { AdminTopbar } from "@/components/admin/layout/AdminTopbar";
 import { formatDay, relativeDays, summariseExamDates } from "@/lib/examDates";
 import { OverviewTab } from "@/components/admin/OverviewTab";
-import Index from "@/pages/Index";
-import ChatbotAssistant from "@/pages/ChatbotAssistant";
 import { cn } from "@/lib/utils";
 import logger from '@/lib/logger';
+
+// Large tabs load when they are opened.
+const Index = lazy(() => import("@/pages/Index"));
+const ChatbotAssistant = lazy(() => import("@/pages/ChatbotAssistant"));
+const SeatingArrangement = lazy(() => import("@/components/admin/SeatingArrangement").then((m) => ({ default: m.SeatingArrangement })));
 
 
 // Partial: the profile tab may set theme_color before the profile has loaded
@@ -79,7 +81,7 @@ const AdminDashboard: React.FC = () => {
     const checkUserRole = async () => {
         try {
             // Local session read (the route guard already checked it); RLS guards the data.
-            const { data } = await supabase.auth.getSession();
+            const { data } = await api.auth.getSession();
             const user = data?.session?.user;
             if (!user) {
                 navigate("/");
@@ -87,8 +89,8 @@ const AdminDashboard: React.FC = () => {
             }
 
             const [{ data: roles }, { data: profile }] = await Promise.all([
-                supabase.from("user_roles").select("role").eq("user_id", user.id),
-                supabase.from("profiles").select("*").eq("user_id", user.id).single(),
+                api.from("user_roles").select("role").eq("user_id", user.id),
+                api.from("profiles").select("*").eq("user_id", user.id).single(),
             ]);
 
             setProfileData(profile || null);
@@ -106,14 +108,14 @@ const AdminDashboard: React.FC = () => {
                         description: "Your account is pending approval by a super administrator.",
                         variant: "destructive",
                     });
-                    await supabase.auth.signOut();
+                    await api.auth.signOut();
                     navigate("/");
                     return;
                 }
 
                 await loadAllData(role, profile);
             } else {
-                await supabase.auth.signOut();
+                await api.auth.signOut();
                 navigate("/");
                 return;
             }
@@ -130,7 +132,7 @@ const AdminDashboard: React.FC = () => {
 
     // Department admins and teachers wait for a super admin; surfaced in the bell.
     const loadPendingApprovals = async () => {
-        const { count, error } = await supabase
+        const { count, error } = await api
             .from("profiles")
             .select("user_id", { count: "exact", head: true })
             .eq("is_approved", false)
@@ -170,25 +172,25 @@ const AdminDashboard: React.FC = () => {
     };
 
     const handleLogout = async () => {
-        await supabase.auth.signOut();
+        await api.auth.signOut();
         toast({ title: "Success", description: "Logged out successfully" });
         navigate("/");
     };
 
     const loadSchools = async () => {
-        const { data, error } = await supabase.from("schools").select("*").order("school_name");
+        const { data, error } = await api.from("schools").select("*").order("school_name");
         if (error) throw error;
         setSchools((data as School[]) || []);
     };
     const loadDepartments = async () => {
-        const { data, error } = await supabase.from("departments").select("*").order("dept_name");
+        const { data, error } = await api.from("departments").select("*").order("dept_name");
         if (error) throw error;
         setDepartments(data || []);
     };
     const loadCourses = async (role?: "admin" | "department_admin" | null, profile?: AdminProfile | null) => {
         const currentRole = role ?? userRole;
         const currentProfile = profile ?? profileData;
-        let q = supabase.from("courses").select("*");
+        let q = api.from("courses").select("*");
         if (currentRole === "department_admin" && currentProfile?.dept_id) {
             q = q.eq("dept_id", currentProfile.dept_id);
         }
@@ -199,7 +201,7 @@ const AdminDashboard: React.FC = () => {
     const loadTeachers = async (role?: "admin" | "department_admin" | null, profile?: AdminProfile | null) => {
         const currentRole = role ?? userRole;
         const currentProfile = profile ?? profileData;
-        let q = supabase.from("teachers").select("*");
+        let q = api.from("teachers").select("*");
         if (currentRole === "department_admin" && currentProfile?.dept_id) {
             q = q.eq("dept_id", currentProfile.dept_id);
         }
@@ -208,17 +210,17 @@ const AdminDashboard: React.FC = () => {
         setTeachers((data as Teacher[]) || []);
     };
     const loadVenues = async () => {
-        const { data, error } = await supabase.from("venues").select("*").order("venue_name");
+        const { data, error } = await api.from("venues").select("*").order("venue_name");
         if (error) throw error;
         setVenues((data as Venue[]) || []);
     };
     const loadSessions = async () => {
-        const { data, error } = await supabase.from("sessions").select("*").order("session_year", { ascending: false });
+        const { data, error } = await api.from("sessions").select("*").order("session_year", { ascending: false });
         if (error) throw error;
         setSessions((data as Session[]) || []);
     };
     const loadHolidays = async () => {
-        const { data, error } = await supabase.from("holidays").select("*").order("holiday_date");
+        const { data, error } = await api.from("holidays").select("*").order("holiday_date");
         if (error) throw error;
         const transformed = (data || []).map((h) => ({
             id: h.holiday_id,
@@ -233,8 +235,8 @@ const AdminDashboard: React.FC = () => {
         const currentRole = role ?? userRole;
         const currentProfile = profile ?? profileData;
         try {
-            let studentsQuery = supabase.from('students').select('*');
-            let profilesQuery = supabase.from('profiles').select('*').eq('user_type', 'student');
+            let studentsQuery = api.from('students').select('*');
+            let profilesQuery = api.from('profiles').select('*').eq('user_type', 'student');
 
             if (currentRole === 'department_admin' && currentProfile?.dept_id) {
                 studentsQuery = studentsQuery.eq('dept_id', currentProfile.dept_id);
@@ -280,7 +282,7 @@ const AdminDashboard: React.FC = () => {
     };
 
     const loadExamDates = async () => {
-        const { data } = await supabase
+        const { data } = await api
             .from('datesheets')
             .select('exam_date')
             .order('exam_date');
@@ -327,9 +329,9 @@ const AdminDashboard: React.FC = () => {
             case "seating": return <SeatingArrangement examDates={examDates} userDeptId={profileData?.dept_id} />;
             case "generator": return <Index embedded />;
             case "assistant": return <ChatbotAssistant embedded />;
-            case "requests": return userRole === "department_admin" && profileData?.id && import.meta.env.VITE_ACADEX_BACKEND === "v1"
+            case "requests": return userRole === "department_admin" && profileData?.id
                 ? <LeaveManagementTab teacherId={profileData.id} department /> : null;
-            case "library": return userRole === "department_admin" && import.meta.env.VITE_ACADEX_BACKEND === "v1" ? <LibraryRequests /> : null;
+            case "library": return userRole === "department_admin" ? <LibraryRequests /> : null;
             case "logs": return userRole === "admin" ? <AuditLogsTab /> : null;
             case "admins": return <ManageAdminsTab />;
             case "profile": return <AdminProfileTab onBackgroundChange={(theme_color) => setProfileData((p) => ({ ...(p ?? {}), theme_color }))} />;
@@ -469,7 +471,7 @@ const AdminDashboard: React.FC = () => {
                                 animate={{ opacity: 1, y: 0 }}
                                 transition={{ duration: 0.18, ease: "easeOut" }}
                             >
-                                {renderContent()}
+                                <Suspense fallback={<p role="status">Loading…</p>}>{renderContent()}</Suspense>
                             </motion.div>
                         </MotionConfig>
                     </div>

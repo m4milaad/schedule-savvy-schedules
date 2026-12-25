@@ -20,7 +20,6 @@ export default tseslint.config(
       ".pytest_cache",
       "__pycache__",
       "android",
-      "supabase/functions", // Deno, not part of the web tsconfig
       "data",
     ],
   },
@@ -60,7 +59,7 @@ export default tseslint.config(
       "@typescript-eslint/no-explicit-any": "warn",
 
       // Type-checked rules: keep enforcement visible but do not block CI/pre-commit until
-      // remaining Supabase call sites and handlers are tightened (migration in progress).
+      // remaining API call sites and handlers are tightened.
       "@typescript-eslint/no-floating-promises": "warn",
       "@typescript-eslint/no-misused-promises": "warn",
       "@typescript-eslint/no-unsafe-assignment": "warn",

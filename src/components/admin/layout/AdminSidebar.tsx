@@ -57,10 +57,8 @@ const adminGroups: NavGroup[] = [
             { id: "courses", label: "Courses", icon: BookOpen, role: "all" },
             { id: "teachers", label: "Teachers", icon: Users, role: "all" },
             { id: "students", label: "Students", icon: GraduationCap, role: "all" },
-            ...(import.meta.env.VITE_ACADEX_BACKEND === "v1" ? [
-                { id: "requests", label: "Leave requests", icon: Inbox, role: "department_admin" as const },
-                { id: "library", label: "Library requests", icon: Library, role: "department_admin" as const },
-            ] : []),
+            { id: "requests", label: "Leave requests", icon: Inbox, role: "department_admin" },
+            { id: "library", label: "Library requests", icon: Library, role: "department_admin" },
         ],
     },
     {

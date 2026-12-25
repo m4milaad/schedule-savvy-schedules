@@ -8,11 +8,11 @@ import {
 } from "@/components/ui/dialog";
 import { Plus, Upload } from 'lucide-react';
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/django/client";
 import { School } from "@/types/examSchedule";
 import BulkUploadModal from "./BulkUploadModal";
 import logger from '@/lib/logger';
-import type { TablesInsert } from '@/integrations/supabase/types';
+import type { TablesInsert } from '@/integrations/django/types';
 
 
 interface SchoolsTabProps {
@@ -35,7 +35,7 @@ export const SchoolsTab = ({ schools, onRefresh }: SchoolsTabProps) => {
         }
 
         try {
-            const { error } = await supabase
+            const { error } = await api
                 .from('schools')
                 .insert({ school_name: newSchoolName.trim() });
 
@@ -58,7 +58,7 @@ export const SchoolsTab = ({ schools, onRefresh }: SchoolsTabProps) => {
         }
 
         try {
-            const { error } = await supabase
+            const { error } = await api
                 .from('schools')
                 .update({ school_name: editSchoolName.trim() })
                 .eq('school_id', editingSchool.school_id);
@@ -78,7 +78,7 @@ export const SchoolsTab = ({ schools, onRefresh }: SchoolsTabProps) => {
 
     const handleDeleteSchool = async (schoolId: string) => {
         try {
-            const { error } = await supabase
+            const { error } = await api
                 .from('schools')
                 .delete()
                 .eq('school_id', schoolId);
@@ -95,7 +95,7 @@ export const SchoolsTab = ({ schools, onRefresh }: SchoolsTabProps) => {
 
     const handleBulkUpload = async (data: Record<string, unknown>[]) => {
         try {
-            const { error } = await supabase.from('schools').insert(data as TablesInsert<'schools'>[]); // template columns; the database rejects bad rows
+            const { error } = await api.from('schools').insert(data); // template columns; the database rejects bad rows
             if (error) throw error;
             onRefresh();
         } catch (error) {

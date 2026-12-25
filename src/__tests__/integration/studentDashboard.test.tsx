@@ -8,9 +8,9 @@ import React from "react";
 // Mocks — must be set up before importing the component
 // ---------------------------------------------------------------------------
 
-// Mock Supabase client
-const mockSupabaseFrom = vi.fn();
-const mockSupabaseAuth = {
+// Mock the API client
+const mockApiFrom = vi.fn();
+const mockApiAuth = {
   getSession: vi.fn().mockResolvedValue({
     data: {
       session: {
@@ -26,10 +26,10 @@ const mockSupabaseAuth = {
   signOut: vi.fn(),
 };
 
-vi.mock("@/integrations/supabase/client", () => ({
-  supabase: {
-    from: (...args: unknown[]): unknown => mockSupabaseFrom(...args),
-    auth: mockSupabaseAuth,
+vi.mock("@/integrations/django/client", () => ({
+  api: {
+    from: (...args: unknown[]): unknown => mockApiFrom(...args),
+    auth: mockApiAuth,
     channel: vi.fn().mockReturnValue({
       on: vi.fn().mockReturnThis(),
       subscribe: vi.fn().mockReturnThis(),
@@ -67,7 +67,7 @@ function mockChain(resolvedData: unknown = [], error: unknown = null) {
   chain.maybeSingle = vi.fn().mockResolvedValue({ data: resolvedData, error });
   chain.range = vi.fn().mockReturnValue(chain);
 
-  // When the chain is awaited directly (e.g. const { data } = await supabase.from(...).select())
+  // When the chain is awaited directly (e.g. const { data } = await api.from(...).select())
   chain.then = (resolve: (v: unknown) => void) =>
     Promise.resolve({ data: resolvedData, error }).then(resolve);
 
@@ -120,7 +120,7 @@ describe("Student Dashboard — integration", () => {
       updated_at: "2026-01-01",
     };
 
-    mockSupabaseFrom.mockImplementation((table: string) => {
+    mockApiFrom.mockImplementation((table: string) => {
       if (table === "profiles") {
         return mockChain(profileData);
       }

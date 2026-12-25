@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { DatePicker } from '@/components/ui/date-picker';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/integrations/django/client';
 import { useToast } from '@/hooks/use-toast';
 import { Save, Download, Upload, FileSpreadsheet, AlertCircle } from 'lucide-react';
 import { format } from 'date-fns';
@@ -77,7 +77,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ courses }) => {
       const dateString = format(selectedDate, 'yyyy-MM-dd');
       
       // Get enrolled students
-      const { data: enrollments, error: enrollError } = await supabase
+      const { data: enrollments, error: enrollError } = await api
         .from('student_enrollments')
         .select(`
           student_id,
@@ -93,7 +93,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ courses }) => {
       if (enrollError) throw enrollError;
 
       // Get existing attendance for this date
-      const { data: existingAttendance, error: attError } = await supabase
+      const { data: existingAttendance, error: attError } = await api
         .from('attendance')
         .select('*')
         .eq('course_id', selectedCourse)
@@ -206,7 +206,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ courses }) => {
 
     try {
       // Get enrolled students for this course
-      const { data: enrollments, error } = await supabase
+      const { data: enrollments, error } = await api
         .from('student_enrollments')
         .select(`
           student_id,
@@ -224,7 +224,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ courses }) => {
       const courseName = courses.find(c => c.course_id === selectedCourse)?.course_code || 'Course';
 
       // Create workbook
-      const workbook = createWorkbook();
+      const workbook = await createWorkbook();
       const worksheet = workbook.addWorksheet('Attendance');
 
       // Add header row with styling
@@ -352,7 +352,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ courses }) => {
 
       // Only students enrolled in this course; any other ID would record (and notify) attendance for the wrong class.
       // Read fresh: the on-screen list can still be the previous course's while it reloads.
-      const { data: enrollments, error: enrollError } = await supabase
+      const { data: enrollments, error: enrollError } = await api
         .from('student_enrollments')
         .select('student_id')
         .eq('course_id', selectedCourse)

@@ -1,4 +1,4 @@
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/integrations/django/client';
 import logger from '@/lib/logger';
 
 /** Bridge the Android app injects (android/app/src/main/java/com/cukacadex/app/MainActivity.kt). */
@@ -57,7 +57,7 @@ export function registerPush(): void {
   stopUnregisterRetry(); // signed in again: this device should keep its pushes
   window.onAndroidPushToken = (token) => {
     localStorage.setItem(TOKEN_KEY, token);
-    void supabase.rpc('register_device_token', { p_token: token }).then(({ error }) => {
+    void api.rpc('register_device_token', { p_token: token }).then(({ error }) => {
       if (error) logger.error('Push registration failed:', error);
     });
   };
@@ -72,7 +72,7 @@ export async function unregisterPush(): Promise<void> {
     stopUnregisterRetry();
     return;
   }
-  const { error } = await supabase.rpc('unregister_device_token', { p_token: token });
+  const { error } = await api.rpc('unregister_device_token', { p_token: token });
   if (registered) return; // signed in while the call was in flight: keep the token and stop retrying
   if (error) {
     logger.error('Push unregistration failed:', error);

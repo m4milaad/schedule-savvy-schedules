@@ -7,12 +7,12 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/integrations/django/client';
 import { useToast } from '@/hooks/use-toast';
 import { Search, Download, Eye, Bookmark, BookmarkCheck, FileText, Video, Presentation, File } from 'lucide-react';
 import { format } from 'date-fns';
 import logger from '@/lib/logger';
-import type { Tables } from '@/integrations/supabase/types';
+import type { Tables } from '@/integrations/django/types';
 
 
 interface StudentResourcesTabProps {
@@ -49,7 +49,7 @@ export const StudentResourcesTab: React.FC<StudentResourcesTabProps> = ({ studen
   const loadData = async () => {
     try {
       // Get enrolled courses
-      const { data: enrollments } = await supabase
+      const { data: enrollments } = await api
         .from('student_enrollments')
         .select('course_id, courses:course_id (course_code)')
         .eq('student_id', studentId)
@@ -70,7 +70,7 @@ export const StudentResourcesTab: React.FC<StudentResourcesTabProps> = ({ studen
       }
 
       // Get resources for enrolled courses
-      const { data: resourcesData, error } = await supabase
+      const { data: resourcesData, error } = await api
         .from('resources')
         .select(`
           *,
@@ -83,7 +83,7 @@ export const StudentResourcesTab: React.FC<StudentResourcesTabProps> = ({ studen
       if (error) throw error;
 
       // Get bookmarks
-      const { data: bookmarks } = await supabase
+      const { data: bookmarks } = await api
         .from('resource_bookmarks')
         .select('resource_id')
         .eq('student_id', studentId);
@@ -115,7 +115,7 @@ export const StudentResourcesTab: React.FC<StudentResourcesTabProps> = ({ studen
 
     try {
       if (isCurrentlyBookmarked) {
-        await supabase
+        await api
           .from('resource_bookmarks')
           .delete()
           .eq('student_id', studentId)
@@ -127,7 +127,7 @@ export const StudentResourcesTab: React.FC<StudentResourcesTabProps> = ({ studen
           return newSet;
         });
       } else {
-        await supabase
+        await api
           .from('resource_bookmarks')
           .insert({ student_id: studentId, resource_id: resourceId });
 

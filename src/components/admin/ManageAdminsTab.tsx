@@ -1,4 +1,4 @@
-import { newPasswordMinimum } from '@/lib/passwordPolicy';
+import { PASSWORD_MINIMUM } from '@/lib/passwordPolicy';
 import React, { useState, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
 import { AdminPanel, TableSkeleton } from "./AdminPanel";
@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 
 
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/django/client";
 import { Trash2, UserPlus, Search } from 'lucide-react';
 import {
     AlertDialog,
@@ -71,7 +71,7 @@ export const ManageAdminsTab = () => {
     };
 
     const loadCurrentUser = async () => {
-        const { data: { user } } = await supabase.auth.getUser();
+        const { data: { user } } = await api.auth.getUser();
         if (user) {
             setCurrentUserId(user.id);
         }
@@ -79,7 +79,7 @@ export const ManageAdminsTab = () => {
 
     const loadDepartments = async () => {
         try {
-            const { data, error } = await supabase
+            const { data, error } = await api
                 .from('departments')
                 .select('dept_id, dept_name')
                 .order('dept_name');
@@ -93,10 +93,10 @@ export const ManageAdminsTab = () => {
 
     const loadAdmins = async () => {
         try {
-            const { data: roleData, error: roleError } = await supabase
+            const { data: roleData, error: roleError } = await api
                 .from('user_roles')
                 .select('user_id, role')
-                .in('role', import.meta.env.VITE_ACADEX_BACKEND === 'v1' ? ['admin', 'department_admin', 'hod'] : ['admin', 'department_admin']);
+                .in('role', ['admin', 'department_admin', 'hod']);
 
             if (roleError) throw roleError;
 
@@ -105,7 +105,7 @@ export const ManageAdminsTab = () => {
                 return;
             }
 
-            const { data: profileData, error: profileError } = await supabase
+            const { data: profileData, error: profileError } = await api
                 .from('profiles')
                 .select(`
           user_id, 
@@ -146,7 +146,7 @@ export const ManageAdminsTab = () => {
 
     const loadTeachers = async () => {
         try {
-            const { data: roleData, error: roleError } = await supabase
+            const { data: roleData, error: roleError } = await api
                 .from('user_roles')
                 .select('user_id, role')
                 .eq('role', 'teacher');
@@ -158,7 +158,7 @@ export const ManageAdminsTab = () => {
                 return;
             }
 
-            const { data: profileData, error: profileError } = await supabase
+            const { data: profileData, error: profileError } = await api
                 .from('profiles')
                 .select(`
           user_id, 
@@ -204,10 +204,10 @@ export const ManageAdminsTab = () => {
             return;
         }
 
-        if (password.length < newPasswordMinimum(12)) {
+        if (password.length < PASSWORD_MINIMUM) {
             toast({
                 title: "Error",
-                description: `Password must be at least ${newPasswordMinimum(12)} characters long`,
+                description: `Password must be at least ${PASSWORD_MINIMUM} characters long`,
                 variant: "destructive",
             });
             return;
@@ -225,13 +225,14 @@ export const ManageAdminsTab = () => {
         try {
             setCreating(true);
 
-            const { data: authData, error: authError } = await supabase.auth.signUp({
+            const { data: authData, error: authError } = await api.auth.signUp({
                 email: email.trim(),
                 password: password,
                 options: {
                     data: {
                         full_name: fullName.trim(),
-                        ...(import.meta.env.VITE_ACADEX_BACKEND === "v1" ? { user_type: role, dept_id: deptId || null } : {}),
+                        user_type: role,
+                        dept_id: deptId || null,
                     },
                 },
             });
@@ -243,32 +244,6 @@ export const ManageAdminsTab = () => {
             }
 
             const roleToAssign = role;
-
-            if (import.meta.env.VITE_ACADEX_BACKEND !== "v1" && roleToAssign !== 'hod') {
-                const { error: roleError } = await supabase
-                    .from('user_roles')
-                    .insert({
-                        user_id: authData.user.id,
-                        role: roleToAssign,
-                    });
-
-                if (roleError) throw roleError;
-
-                const { error: profileError } = await supabase
-                    .from('profiles')
-                    .upsert({
-                        user_id: authData.user.id,
-                        email: email.trim(),
-                        full_name: fullName.trim(),
-                        user_type: roleToAssign,
-                        is_approved: roleToAssign === 'admin',
-                        dept_id: roleToAssign === 'admin' ? null : deptId,
-                    });
-
-                if (profileError) {
-                    logger.error('Profile error:', profileError);
-                }
-            }
 
             toast({
                 title: "Success",
@@ -296,7 +271,7 @@ export const ManageAdminsTab = () => {
 
     const approveUser = async (userId: string, full_name: string, userType: string) => {
         try {
-            const { error } = await supabase
+            const { error } = await api
                 .from('profiles')
                 .update({ is_approved: true })
                 .eq('user_id', userId);
@@ -321,7 +296,7 @@ export const ManageAdminsTab = () => {
 
     const revokeUser = async (userId: string, full_name: string) => {
         try {
-            const { error } = await supabase
+            const { error } = await api
                 .from('profiles')
                 .update({ is_approved: false })
                 .eq('user_id', userId);
@@ -346,11 +321,11 @@ export const ManageAdminsTab = () => {
 
     const removeUser = async (userId: string, email: string, roleToRemove: string) => {
         try {
-            const { error: roleError } = await supabase
+            const { error: roleError } = await api
                 .from('user_roles')
                 .delete()
                 .eq('user_id', userId)
-                .eq('role', roleToRemove as 'admin' | 'department_admin' | 'teacher');
+                .eq('role', roleToRemove);
 
             if (roleError) throw roleError;
 
@@ -428,7 +403,7 @@ export const ManageAdminsTab = () => {
                                     />
                                 </div>
                                 <div>
-                                    <Label htmlFor="password">Password * (min {newPasswordMinimum(12)} chars)</Label>
+                                    <Label htmlFor="password">Password * (min {PASSWORD_MINIMUM} chars)</Label>
                                     <Input
                                         id="password"
                                         type="password"
@@ -446,7 +421,7 @@ export const ManageAdminsTab = () => {
                                         </SelectTrigger>
                                         <SelectContent>
                                             <SelectItem value="department_admin">Department Admin</SelectItem>
-                      {import.meta.env.VITE_ACADEX_BACKEND === 'v1' && <SelectItem value="hod">Head of Department</SelectItem>}
+                      <SelectItem value="hod">Head of Department</SelectItem>
                                             <SelectItem value="admin">Super Admin</SelectItem>
                                             <SelectItem value="teacher">Teacher</SelectItem>
                                         </SelectContent>

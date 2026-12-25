@@ -6,7 +6,7 @@ import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { UserProfile } from "@/hooks/useAuth";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/django/client";
 import { customBackground } from '@/lib/adminBackground';
 import { BackgroundPicker, Field, PasswordSection, Section, optional } from '@/components/admin/AdminProfileTab';
 import type { ProfileUpdateInput } from '@/lib/validation';
@@ -54,7 +54,7 @@ export const StudentProfileTab: React.FC<StudentProfileTabProps> = ({ profile, d
 
   const loadStudentData = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await api
         .from('students')
         .select('student_enrollment_no, abc_id, student_address, student_email, contact_no')
         .eq('student_id', profile.id)
@@ -116,7 +116,7 @@ export const StudentProfileTab: React.FC<StudentProfileTabProps> = ({ profile, d
 
       // If student, also update students table
       if (profile.user_type === 'student' && profile.id) {
-        const { error: studentError } = await supabase
+        const { error: studentError } = await api
           .from('students')
           .update({
             student_enrollment_no: formData.student_enrollment_no,
@@ -274,7 +274,7 @@ export const StudentProfileTab: React.FC<StudentProfileTabProps> = ({ profile, d
 
       <Separator />
 
-      <PasswordSection />
+      <PasswordSection canClose={isStudent} />
     </>
   );
 };

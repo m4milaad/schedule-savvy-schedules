@@ -3,27 +3,16 @@ import { AdminPanel, TableSkeleton } from "./AdminPanel";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
-import { ExternalLink, RefreshCw, Download, Trash2, Search, History } from 'lucide-react';
+import { api } from "@/integrations/django/client";
+import { ExternalLink, RefreshCw, Download, Search, History } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { format } from 'date-fns';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger
-} from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { motion } from "framer-motion";
 import logger from '@/lib/logger';
 import { downloadBlob } from '@/lib/download';
-import type { Json, Tables } from '@/integrations/supabase/types';
+import type { Json, Tables } from '@/integrations/django/types';
 
 
 type AuditLogRow = Tables<'audit_logs'>;
@@ -36,7 +25,7 @@ interface AuditLog extends AuditLogRow {
   } | null;
 }
 
-// Audit triggers store whole rows, so old_data/new_data are JSON objects when present
+// The server stores the changed columns, so old_data/new_data are JSON objects when present
 const asJsonObject = (data: Json | null): JsonObject | null =>
   data && typeof data === 'object' && !Array.isArray(data) ? data : null;
 
@@ -46,7 +35,6 @@ export const AuditLogsTab = () => {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const [clearing, setClearing] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [hasMore, setHasMore] = useState(true);
   const { toast } = useToast();
@@ -63,16 +51,16 @@ export const AuditLogsTab = () => {
       setLoading(true);
 
       // Get total count first
-      const { count, error: countError } = await supabase
+      const { count, error: countError } = await api
         .from('audit_logs')
         .select('*', { count: 'exact', head: true });
 
-      if (!countError && count !== null) {
+      if (!countError && count !== undefined) {
         setTotalCount(count);
       }
 
       // Fetch audit logs (first page)
-      const { data: logsData, error: logsError } = await supabase
+      const { data: logsData, error: logsError } = await api
         .from('audit_logs')
         .select('*')
         .order('created_at', { ascending: false })
@@ -110,7 +98,7 @@ export const AuditLogsTab = () => {
       const from = logs.length;
       const to = from + PAGE_SIZE - 1;
 
-      const { data: logsData, error } = await supabase
+      const { data: logsData, error } = await api
         .from('audit_logs')
         .select('*')
         .order('created_at', { ascending: false })
@@ -141,7 +129,7 @@ export const AuditLogsTab = () => {
   const attachProfiles = async (logsData: AuditLogRow[]): Promise<AuditLog[]> => {
     const userIds = [...new Set(logsData.map(log => log.user_id || "" || ''))];
 
-    const { data: profilesData } = await supabase
+    const { data: profilesData } = await api
       .from('profiles')
       .select('user_id, full_name, email')
       .in('user_id', userIds);
@@ -187,7 +175,7 @@ export const AuditLogsTab = () => {
       const batchSize = 1000;
 
       while (true) {
-        const { data, error } = await supabase
+        const { data, error } = await api
           .from('audit_logs')
           .select('*')
           .order('created_at', { ascending: true })
@@ -208,7 +196,7 @@ export const AuditLogsTab = () => {
       // Fetch profiles in batches (in() has limits)
       for (let i = 0; i < userIds.length; i += 50) {
         const batch = userIds.slice(i, i + 50);
-        const { data: profilesData } = await supabase
+        const { data: profilesData } = await api
           .from('profiles')
           .select('user_id, full_name, email')
           .in('user_id', batch);
@@ -251,34 +239,6 @@ export const AuditLogsTab = () => {
       });
     } finally {
       setExporting(false);
-    }
-  };
-
-  const clearAllLogs = async () => {
-    setClearing(true);
-    try {
-      const { error } = await supabase
-        .from('audit_logs')
-        .delete()
-        .gte('created_at', '1970-01-01'); // Delete all records
-
-      if (error) throw error;
-
-      setLogs([]);
-      setTotalCount(0);
-      toast({
-        title: "Logs Cleared",
-        description: "All audit logs have been deleted",
-      });
-    } catch (error: unknown) {
-      logger.error('Error clearing logs:', error);
-      toast({
-        title: "Error",
-        description: (error as Error).message || "Failed to clear logs",
-        variant: "destructive",
-      });
-    } finally {
-      setClearing(false);
     }
   };
 
@@ -424,7 +384,7 @@ export const AuditLogsTab = () => {
                 <RefreshCw className={cn("w-4 h-4 mr-2", loading && "animate-spin")} />
                 Refresh
               </Button>
-              {import.meta.env.DEV && import.meta.env.VITE_ACADEX_BACKEND === "v1" && (
+              {import.meta.env.DEV && (
                 <Button asChild variant="outline" size="sm">
                   <a href="http://127.0.0.1:3000/d/acadex-health" target="_blank" rel="noopener noreferrer">
                     <ExternalLink className="w-4 h-4 mr-2" />Open Grafana
@@ -440,33 +400,6 @@ export const AuditLogsTab = () => {
                 <Download className={cn("w-4 h-4 mr-2", exporting && "animate-spin")} />
                 {exporting ? 'Exporting...' : `Export All (${totalCount})`}
               </Button>
-              {import.meta.env.VITE_ACADEX_BACKEND !== "v1" && <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                    disabled={logs.length === 0 || clearing}
-                  >
-                    <Trash2 className="w-4 h-4 mr-2" />
-                    Clear
-                  </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>Clear History?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      This will permanently delete all {totalCount} audit log entries. This cannot be undone.
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction onClick={clearAllLogs} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-                      Delete All
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>}
             </div>
           </div>
         </div>

@@ -1,4 +1,4 @@
-import { newPasswordMinimum } from '@/lib/passwordPolicy';
+import { PASSWORD_MINIMUM } from '@/lib/passwordPolicy';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from "@/components/ui/button";
@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Eye, EyeOff, KeyRound } from 'lucide-react';
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useToast } from '@/hooks/use-toast';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/integrations/django/client';
 import { PasswordStrengthChecker } from '@/components/PasswordStrengthChecker';
 import Squares from "@/components/Squares";
 import logger from '@/lib/logger';
@@ -52,7 +52,7 @@ const ResetPassword = () => {
           // Session already set from hash parameters, just clean up URL
           window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
         } else {
-          const { error } = await supabase.auth.exchangeCodeForSession(url);
+          const { error } = await api.auth.exchangeCodeForSession(url);
           if (error) {
             logger.error('Password reset session exchange failed:', error);
             toast({
@@ -100,10 +100,10 @@ const ResetPassword = () => {
       return;
     }
 
-    if (password.length < newPasswordMinimum(8)) {
+    if (password.length < PASSWORD_MINIMUM) {
       toast({
         title: "Error",
-        description: `Password must be at least ${newPasswordMinimum(8)} characters long`,
+        description: `Password must be at least ${PASSWORD_MINIMUM} characters long`,
         variant: "destructive",
       });
       return;
@@ -126,7 +126,7 @@ const ResetPassword = () => {
 
     setLoading(true);
     try {
-      const { error } = await supabase.auth.updateUser({
+      const { error } = await api.auth.updateUser({
         password: password
       });
 

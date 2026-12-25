@@ -9,13 +9,13 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Checkbox } from "@/components/ui/checkbox";
 import { Plus, Upload } from 'lucide-react';
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/django/client";
 import { Venue, Department } from "@/types/examSchedule";
 import BulkUploadModal from "./BulkUploadModal";
 import { useBulkSelection } from "@/hooks/useBulkSelection";
 import { BulkActionsBar } from "@/components/ui/bulk-actions-bar";
 import logger from '@/lib/logger';
-import type { TablesInsert } from '@/integrations/supabase/types';
+import type { TablesInsert } from '@/integrations/django/types';
 
 
 interface VenuesTabProps {
@@ -45,7 +45,7 @@ export const VenuesTab = ({ venues, onRefresh, userDeptId }: VenuesTabProps) => 
     // Load departments on mount
     useEffect(() => {
         const loadDepartments = async () => {
-            const { data, error } = await supabase
+            const { data, error } = await api
                 .from('departments')
                 .select('*')
                 .order('dept_name');
@@ -88,7 +88,7 @@ export const VenuesTab = ({ venues, onRefresh, userDeptId }: VenuesTabProps) => 
 
         try {
             const selectedIds = Array.from(selectedItems);
-            const { error } = await supabase
+            const { error } = await api
                 .from('venues')
                 .delete()
                 .in('venue_id', selectedIds);
@@ -115,7 +115,7 @@ export const VenuesTab = ({ venues, onRefresh, userDeptId }: VenuesTabProps) => 
         const capacity = rows * columns;
 
         try {
-            const { error } = await supabase
+            const { error } = await api
                 .from('venues')
                 .insert({
                     venue_name: newVenueName.trim(),
@@ -153,7 +153,7 @@ export const VenuesTab = ({ venues, onRefresh, userDeptId }: VenuesTabProps) => 
         const capacity = rows * columns;
 
         try {
-            const { error } = await supabase
+            const { error } = await api
                 .from('venues')
                 .update({
                     venue_name: editVenueName.trim(),
@@ -179,7 +179,7 @@ export const VenuesTab = ({ venues, onRefresh, userDeptId }: VenuesTabProps) => 
 
     const handleDeleteVenue = async (venueId: string) => {
         try {
-            const { error } = await supabase
+            const { error } = await api
                 .from('venues')
                 .delete()
                 .eq('venue_id', venueId);
@@ -196,7 +196,7 @@ export const VenuesTab = ({ venues, onRefresh, userDeptId }: VenuesTabProps) => 
 
     const handleBulkUpload = async (data: Record<string, unknown>[]) => {
         try {
-            const { error } = await supabase.from('venues').insert(data as TablesInsert<'venues'>[]); // template columns; the database rejects bad rows
+            const { error } = await api.from('venues').insert(data); // template columns; the database rejects bad rows
             if (error) throw error;
             onRefresh();
         } catch (error) {

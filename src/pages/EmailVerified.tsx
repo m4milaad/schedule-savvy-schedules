@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CheckCircle2 } from 'lucide-react';
 import { ThemeToggle } from "@/components/ThemeToggle";
 import Squares from "@/components/Squares";
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/integrations/django/client';
 import logger from '@/lib/logger';
 import { getErrorMessage } from '@/lib/utils';
 
@@ -25,16 +25,11 @@ const EmailVerified = () => {
 
         const url = window.location.href;
         const hash = window.location.hash;
-        const hasAccessToken =
-          hash.includes('access_token') || hash.includes('refresh_token');
         const hasCodeParam =
           hash.includes('code=') || window.location.search.includes('code=');
 
-        if (hasAccessToken) {
-          // Session already set from hash parameters, just clean up URL
-          window.history.replaceState({}, document.title, window.location.pathname);
-        } else if (hasCodeParam) {
-          const { error } = await supabase.auth.exchangeCodeForSession(url);
+        if (hasCodeParam) {
+          const { error } = await api.auth.exchangeCodeForSession(url);
           if (error) {
             logger.error('Email verification session exchange failed:', error);
             setErrorMessage(getErrorMessage(error) || 'Verification completed, but we could not establish a session. Please sign in manually.');

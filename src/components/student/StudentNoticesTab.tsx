@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/integrations/django/client';
 import { useToast } from '@/hooks/use-toast';
 import { Search, Eye, AlertCircle, AlertTriangle, Info, CheckCircle } from 'lucide-react';
 import { format } from 'date-fns';
@@ -61,7 +61,7 @@ export const StudentNoticesTab: React.FC<StudentNoticesTabProps> = ({ studentId,
   const loadNotices = async () => {
     try {
       // First get student's enrolled courses
-      const { data: enrollments } = await supabase
+      const { data: enrollments } = await api
         .from('student_enrollments')
         .select('course_id')
         .eq('student_id', studentId)
@@ -70,7 +70,7 @@ export const StudentNoticesTab: React.FC<StudentNoticesTabProps> = ({ studentId,
       const enrolledCourseIds = (enrollments || []).map(e => e.course_id);
 
       // Load notices with filtering
-      const { data: noticesData, error } = await supabase
+      const { data: noticesData, error } = await api
         .from('notices')
         .select(`
           *,
@@ -113,7 +113,7 @@ export const StudentNoticesTab: React.FC<StudentNoticesTabProps> = ({ studentId,
       });
 
       // Load read status
-      const { data: readsData } = await supabase
+      const { data: readsData } = await api
         .from('student_notice_reads')
         .select('notice_id')
         .eq('student_id', studentId);
@@ -125,7 +125,7 @@ export const StudentNoticesTab: React.FC<StudentNoticesTabProps> = ({ studentId,
       const teacherIds = [...new Set(filteredNotices.map(n => n.teacher_id).filter((id): id is string => !!id))];
       const teacherCourseMap = new Map<string, string>();
       if (teacherIds.length > 0) {
-        const { data: tcData } = await supabase
+        const { data: tcData } = await api
           .from('teacher_courses')
           .select('teacher_id, courses:course_id (course_code)')
           .in('teacher_id', teacherIds);
@@ -164,12 +164,12 @@ export const StudentNoticesTab: React.FC<StudentNoticesTabProps> = ({ studentId,
     if (readNotices.has(noticeId)) return;
 
     try {
-      await supabase
+      await api
         .from('student_notice_reads')
         .insert({ student_id: studentId, notice_id: noticeId });
 
       // Update views count
-      await supabase
+      await api
         .from('notices')
         .update({ views_count: notices.find(n => n.id === noticeId)?.views_count || 0 + 1 })
         .eq('id', noticeId);

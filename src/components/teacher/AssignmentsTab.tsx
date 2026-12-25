@@ -12,7 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/integrations/django/client';
 import { useToast } from '@/hooks/use-toast';
 import { Plus, Trash2, Edit } from 'lucide-react';
 import { format } from 'date-fns';
@@ -20,7 +20,7 @@ import { DatePicker } from '@/components/ui/date-picker';
 import logger from '@/lib/logger';
 import { getErrorMessage } from '@/lib/utils';
 import type { TeacherCourse } from '@/types/database';
-import type { Tables, TablesInsert } from '@/integrations/supabase/types';
+import type { Tables, TablesInsert } from '@/integrations/django/types';
 
 
 interface AssignmentsTabProps {
@@ -59,7 +59,7 @@ export const AssignmentsTab: React.FC<AssignmentsTabProps> = ({ teacherId, cours
     loadAssignments();
     const refresh = async (event: Event) => {
       const id = (event as CustomEvent<string>).detail;
-      const { count, error } = await supabase.from("assignment_submissions")
+      const { count, error } = await api.from("assignment_submissions")
         .select("*", {count:"exact", head:true}).eq("assignment_id", id);
       if (!error) setAssignments(items => items.map(item => item.id === id
         ? {...item, submissions_count: count ?? 0} : item));
@@ -70,7 +70,7 @@ export const AssignmentsTab: React.FC<AssignmentsTabProps> = ({ teacherId, cours
 
   const loadAssignments = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await api
         .from('assignments')
         .select(`
           *,
@@ -84,7 +84,7 @@ export const AssignmentsTab: React.FC<AssignmentsTabProps> = ({ teacherId, cours
       // Get submission counts for each assignment
       const assignmentsWithCounts = await Promise.all(
         (data || []).map(async (assignment) => {
-          const { count } = await supabase
+          const { count } = await api
             .from('assignment_submissions')
             .select('*', { count: 'exact', head: true })
             .eq('assignment_id', assignment.id);
@@ -121,23 +121,6 @@ export const AssignmentsTab: React.FC<AssignmentsTabProps> = ({ teacherId, cours
     setShowForm(false);
   };
 
-  const uploadFile = async (file: File): Promise<string | null> => {
-    if(import.meta.env.VITE_ACADEX_BACKEND==="v1")return uploadCourseFile(file,setProgress,'assignment');
-    const filePath = `${teacherId}/${Date.now()}-${file.name}`;
-    
-    const { error } = await supabase.storage
-      .from('assignment-files')
-      .upload(filePath, file, { contentType: file.type });
-
-    if (error) throw error;
-
-    const { data: publicUrl } = supabase.storage
-      .from('assignment-files')
-      .getPublicUrl(filePath);
-
-    return publicUrl.publicUrl;
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -155,7 +138,7 @@ export const AssignmentsTab: React.FC<AssignmentsTabProps> = ({ teacherId, cours
       
       if (attachmentFile) {
         setUploadingFile(true);
-        fileUrl = await uploadFile(attachmentFile);
+        fileUrl = await uploadCourseFile(attachmentFile, setProgress, 'assignment');
       }
 
       const assignmentData: TablesInsert<'assignments'> = {
@@ -172,7 +155,7 @@ export const AssignmentsTab: React.FC<AssignmentsTabProps> = ({ teacherId, cours
       }
 
       if (editingAssignment) {
-        const { error } = await supabase
+        const { error } = await api
           .from('assignments')
           .update(assignmentData)
           .eq('id', editingAssignment.id);
@@ -180,7 +163,7 @@ export const AssignmentsTab: React.FC<AssignmentsTabProps> = ({ teacherId, cours
         if (error) throw error;
         toast({ title: 'Success', description: 'Assignment updated successfully' });
       } else {
-        const { error } = await supabase
+        const { error } = await api
           .from('assignments')
           .insert(assignmentData);
 
@@ -217,7 +200,7 @@ export const AssignmentsTab: React.FC<AssignmentsTabProps> = ({ teacherId, cours
     if (!confirm('Are you sure you want to delete this assignment?')) return;
 
     try {
-      const { error } = await supabase
+      const { error } = await api
         .from('assignments')
         .delete()
         .eq('id', assignmentId);
@@ -237,7 +220,7 @@ export const AssignmentsTab: React.FC<AssignmentsTabProps> = ({ teacherId, cours
 
   const toggleActive = async (assignment: Assignment) => {
     try {
-      const { error } = await supabase
+      const { error } = await api
         .from('assignments')
         .update({ is_active: !assignment.is_active })
         .eq('id', assignment.id);
@@ -336,7 +319,7 @@ export const AssignmentsTab: React.FC<AssignmentsTabProps> = ({ teacherId, cours
 
               <div className="space-y-2">
                 <Label>Attachment (PDF, Image, Document)</Label>
-                <UploadMotion compact file={attachmentFile} change={setAttachmentFile} busy={uploadingFile} progress={progress} limit={20} accept={import.meta.env.VITE_ACADEX_BACKEND === "v1" ? ".pdf,.docx,.pptx,.jpg,.jpeg,.png,.webp" : ".pdf,.doc,.docx,.ppt,.pptx,.jpg,.jpeg,.png,.webp"}/>
+                <UploadMotion compact file={attachmentFile} change={setAttachmentFile} busy={uploadingFile} progress={progress} limit={20} accept=".pdf,.docx,.pptx,.jpg,.jpeg,.png,.webp"/>
               </div>
 
               <div className="flex gap-2">
@@ -417,9 +400,7 @@ export const AssignmentsTab: React.FC<AssignmentsTabProps> = ({ teacherId, cours
                         {assignment.max_marks}
                       </td>
                       <td className="linear-td">
-                        {import.meta.env.VITE_ACADEX_BACKEND === "v1" ?
-                          <Button variant="outline" size="sm" onClick={()=>onReview(assignment.id)}>View submissions ({assignment.submissions_count ?? 0})</Button>
-                          : assignment.submissions_count || 0}
+                        <Button variant="outline" size="sm" onClick={()=>onReview(assignment.id)}>View submissions ({assignment.submissions_count ?? 0})</Button>
                       </td>
                       <td className="linear-td">
                         <div className="flex justify-end gap-2">

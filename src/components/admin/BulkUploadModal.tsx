@@ -65,7 +65,7 @@ const BulkUploadModal = ({ isOpen, onClose, type, onUpload }: BulkUploadModalPro
 
   const downloadTemplate = async () => {
     const template = getTemplate();
-    const workbook = createWorkbook();
+    const workbook = await createWorkbook();
     addWorksheetFromJson<Record<string, unknown>>(workbook, type, template);
     await downloadWorkbook(workbook, `${type}_template.xlsx`);
   };

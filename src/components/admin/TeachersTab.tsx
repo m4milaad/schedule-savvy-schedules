@@ -10,14 +10,14 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Plus, Upload, Search, BookOpen, X } from 'lucide-react';
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/django/client";
 import { Teacher, Department } from "@/types/examSchedule";
 import BulkUploadModal from "./BulkUploadModal";
 import { useSearchShortcut } from "@/hooks/useSearchShortcut";
 import { useBulkSelection } from "@/hooks/useBulkSelection";
 import { BulkActionsBar } from "@/components/ui/bulk-actions-bar";
 import logger from '@/lib/logger';
-import type { TablesInsert } from '@/integrations/supabase/types';
+import type { TablesInsert } from '@/integrations/django/types';
 
 
 interface TeachersTabProps {
@@ -94,7 +94,7 @@ export const TeachersTab = ({ teachers, departments, onRefresh }: TeachersTabPro
 
         try {
             const selectedIds = Array.from(selectedItems);
-            const { error } = await supabase
+            const { error } = await api
                 .from('teachers')
                 .delete()
                 .in('teacher_id', selectedIds);
@@ -118,7 +118,7 @@ export const TeachersTab = ({ teachers, departments, onRefresh }: TeachersTabPro
 
     const loadAvailableCourses = async () => {
         try {
-            const { data, error } = await supabase
+            const { data, error } = await api
                 .from('courses')
                 .select('course_id, course_code, course_name, dept_id')
                 .order('course_code');
@@ -133,7 +133,7 @@ export const TeachersTab = ({ teachers, departments, onRefresh }: TeachersTabPro
     const loadTeacherCourses = async () => {
         try {
             // Get all teacher-course assignments with course details
-            const { data, error } = await supabase
+            const { data, error } = await api
                 .from('teacher_courses')
                 .select(`
                     id,
@@ -205,7 +205,7 @@ export const TeachersTab = ({ teachers, departments, onRefresh }: TeachersTabPro
         }
 
         try {
-            const { error } = await supabase
+            const { error } = await api
                 .from('teachers')
                 .insert({
                     teacher_name: newTeacherName.trim(),
@@ -238,7 +238,7 @@ export const TeachersTab = ({ teachers, departments, onRefresh }: TeachersTabPro
         }
 
         try {
-            const { error } = await supabase
+            const { error } = await api
                 .from('teachers')
                 .update({
                     teacher_name: editTeacherName.trim(),
@@ -263,7 +263,7 @@ export const TeachersTab = ({ teachers, departments, onRefresh }: TeachersTabPro
 
     const handleDeleteTeacher = async (teacherId: string) => {
         try {
-            const { error } = await supabase
+            const { error } = await api
                 .from('teachers')
                 .delete()
                 .eq('teacher_id', teacherId);
@@ -280,7 +280,7 @@ export const TeachersTab = ({ teachers, departments, onRefresh }: TeachersTabPro
 
     const handleBulkUpload = async (data: Record<string, unknown>[]) => {
         try {
-            const { error } = await supabase.from('teachers').insert(data as TablesInsert<'teachers'>[]); // template columns; the database rejects bad rows
+            const { error } = await api.from('teachers').insert(data); // template columns; the database rejects bad rows
             if (error) throw error;
             onRefresh();
         } catch (error) {
@@ -312,7 +312,7 @@ export const TeachersTab = ({ teachers, departments, onRefresh }: TeachersTabPro
         }
 
         try {
-            const { error } = await supabase
+            const { error } = await api
                 .from('teacher_courses')
                 .insert({
                     teacher_id: selectedTeacher.teacher_id,
@@ -336,7 +336,7 @@ export const TeachersTab = ({ teachers, departments, onRefresh }: TeachersTabPro
 
     const handleRemoveCourse = async (assignmentId: string, courseName: string) => {
         try {
-            const { error } = await supabase
+            const { error } = await api
                 .from('teacher_courses')
                 .delete()
                 .eq('id', assignmentId);

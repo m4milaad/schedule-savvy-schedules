@@ -8,8 +8,8 @@ import React from "react";
 // Mocks
 // ---------------------------------------------------------------------------
 
-const mockSupabaseFrom = vi.fn();
-const mockSupabaseAuth = {
+const mockApiFrom = vi.fn();
+const mockApiAuth = {
   getSession: vi.fn().mockResolvedValue({
     data: {
       session: {
@@ -25,10 +25,10 @@ const mockSupabaseAuth = {
   signOut: vi.fn(),
 };
 
-vi.mock("@/integrations/supabase/client", () => ({
-  supabase: {
-    from: (...args: unknown[]): unknown => mockSupabaseFrom(...args),
-    auth: mockSupabaseAuth,
+vi.mock("@/integrations/django/client", () => ({
+  api: {
+    from: (...args: unknown[]): unknown => mockApiFrom(...args),
+    auth: mockApiAuth,
     channel: vi.fn().mockReturnValue({
       on: vi.fn().mockReturnThis(),
       subscribe: vi.fn().mockReturnThis(),
@@ -108,7 +108,7 @@ describe("Teacher Dashboard — marks entry integration", () => {
       updated_at: "2026-01-01",
     };
 
-    mockSupabaseFrom.mockImplementation((table: string) => {
+    mockApiFrom.mockImplementation((table: string) => {
       if (table === "profiles") {
         return mockChain(profileData);
       }

@@ -1,6 +1,6 @@
 
 import { useState, useEffect } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/django/client";
 import { useToast } from "@/hooks/use-toast";
 import { CourseTeacher, ExamScheduleItem, Holiday } from "@/types/examSchedule";
 import { fetchAllPages } from "@/lib/fetchAllPages";
@@ -36,7 +36,7 @@ export const useExamData = () => {
 
     try {
       // Get courses data - courses are independent, teachers are optional
-      const { data: coursesData, error: coursesError } = await supabase
+      const { data: coursesData, error: coursesError } = await api
         .from('courses')
         .select(`
           course_id,
@@ -103,7 +103,7 @@ export const useExamData = () => {
     }
 
     try {
-      const { data, error } = await supabase
+      const { data, error } = await api
         .from('holidays')
         .select('*')
         .order('holiday_date', { ascending: true });
@@ -159,7 +159,9 @@ export const useExamData = () => {
         }
       }
 
-      const { data, error } = await supabase.rpc('get_exam_schedule_data');
+      const { data, error } = await api.rpc('get_exam_schedule_data') as {
+        data: { course_code: string; exam_date: string; venue_name: string }[] | null; error: Error | null;
+      };
 
       if (error) throw error;
 
@@ -168,7 +170,7 @@ export const useExamData = () => {
         const courseCodes = data.map(item => item.course_code);
         
         // Fetch courses with their IDs
-        const { data: coursesData } = await supabase
+        const { data: coursesData } = await api
           .from('courses')
           .select('course_id, course_code')
           .in('course_code', courseCodes);
@@ -181,7 +183,7 @@ export const useExamData = () => {
         // Get all course IDs
         const courseIds = Array.from(courseCodeToId.values());
 
-        const enrollmentsData = await fetchAllPages((from, to) => supabase
+        const enrollmentsData = await fetchAllPages((from, to) => api
           .from('student_enrollments')
           .select('course_id, students(student_id, student_name, student_enrollment_no, abc_id)')
           .in('course_id', courseIds)
@@ -279,7 +281,7 @@ export const useExamData = () => {
 
   const updateCourseGap = async (courseId: string, newGap: number) => {
     try {
-      const { data, error } = await supabase.from('courses')
+      const { data, error } = await api.from('courses')
         .update({ gap_days: newGap }).eq('course_id', courseId).select('course_id');
       if (error) throw error;
       // Row rules can match nothing without reporting an error.
@@ -304,7 +306,7 @@ export const useExamData = () => {
 
   const saveScheduleToDatabase = async (schedule: ExamScheduleItem[]) => {
     try {
-      const sessionResult = await supabase
+      const sessionResult = await api
         .from('sessions')
         .select('session_id')
         .eq('session_name', 'Current Session')
@@ -315,7 +317,7 @@ export const useExamData = () => {
       if (sessionError) throw sessionError;
 
       if (!sessionData) {
-        const { data: newSession, error: newSessionError } = await supabase
+        const { data: newSession, error: newSessionError } = await api
           .from('sessions')
           .insert({
             session_name: 'Current Session',
@@ -328,7 +330,7 @@ export const useExamData = () => {
         sessionData = newSession;
       }
 
-      const venueResult = await supabase
+      const venueResult = await api
         .from('venues')
         .select('venue_id')
         .eq('venue_name', 'Main Hall')
@@ -339,7 +341,7 @@ export const useExamData = () => {
       if (venueError) throw venueError;
 
       if (!venueData) {
-        const { data: newVenue, error: newVenueError } = await supabase
+        const { data: newVenue, error: newVenueError } = await api
           .from('venues')
           .insert({
             venue_name: 'Main Hall',
@@ -353,7 +355,7 @@ export const useExamData = () => {
       }
 
       // One transaction that only touches exams that changed, so students are notified only about real changes.
-      const { data: skippedCourses, error: saveError } = await supabase.rpc('save_datesheet', {
+      const { data: skippedCourses, error: saveError } = await api.rpc('save_datesheet', {
         p_session_id: sessionData.session_id,
         p_venue_id: venueData.venue_id,
         p_exams: schedule.map(({ course_code, exam_date }) => ({ course_code, exam_date })),

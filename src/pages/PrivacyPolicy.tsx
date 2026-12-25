@@ -5,7 +5,7 @@ export default function PrivacyPolicy() {
   return (
     <LegalPage
       title="Privacy policy"
-      updated="1 November 2026"
+      updated="26 December 2026"
       intro={
         <p>
           CUK Acadex is the academic management app for Central University of Kashmir. It is used by
@@ -18,9 +18,9 @@ export default function PrivacyPolicy() {
         <h2>What we collect</h2>
         <ul>
           <li><strong className="text-foreground">Account details:</strong> your name, email address, optional contact number, role (student, teacher or administrator), department and semester.</li>
-          <li><strong className="text-foreground">Sign-in data:</strong> your password is handled by our authentication provider and stored only as a secure hash. We never see it.</li>
+          <li><strong className="text-foreground">Sign-in data:</strong> your password is stored only as a secure hash, so nobody can read it.</li>
           <li><strong className="text-foreground">Academic records:</strong> course enrolments, exam schedules and seating, attendance, marks and end-semester results, assignments and submissions, leave requests and library records, as entered by you or by university staff.</li>
-          <li><strong className="text-foreground">Activity records:</strong> changes made by administrators are logged (who changed what, and when) so they can be audited.</li>
+          <li><strong className="text-foreground">Activity records:</strong> changes made by staff are logged (who changed what, and when) so they can be checked. Contact details are left out of the log. Sign-ins and security changes on your account are logged too.</li>
           <li><strong className="text-foreground">Notifications and preferences:</strong> in-app notifications sent to you, and display choices such as your theme and dashboard background colour.</li>
           <li><strong className="text-foreground">Assistant questions:</strong> what you type into the AI assistant, as described below.</li>
         </ul>
@@ -47,18 +47,23 @@ export default function PrivacyPolicy() {
       <section>
         <h2>Services we rely on</h2>
         <ul>
-          <li><strong className="text-foreground">Supabase:</strong> stores the database and handles sign-in.</li>
-          <li><strong className="text-foreground">Vercel:</strong> hosts the website.</li>
+          <li><strong className="text-foreground">Our own server:</strong> the database, files, sign-in and assistant run on one server that the university controls, hosted on Microsoft Azure. Uploaded files and backups are encrypted.</li>
+          <li><strong className="text-foreground">Vercel:</strong> hosts the website and passes requests on to our server.</li>
           <li>
-            <strong className="text-foreground">AI assistant:</strong> your question and your last few messages
-            are sent to our assistant server, which uses OpenRouter to generate an answer and may search
-            the web (through Exa) for public university information. Don't put passwords or other
-            sensitive personal details in the assistant. On the standalone assistant page, your last 50
-            messages are kept in your browser so they survive a refresh; clearing the chat removes them.
+            <strong className="text-foreground">Google Firebase:</strong> delivers notifications to the Android app.
+            Google receives a code for your phone and the notification's title and text. Nothing is sent if you
+            do not use the app or turn its notifications off.
+          </li>
+          <li><strong className="text-foreground">An email provider:</strong> sends messages to confirm your address, reset your password and warn you about security changes.</li>
+          <li>
+            <strong className="text-foreground">Assistant:</strong> your question is answered on our own server
+            from public university information. It is not sent to an outside AI service. On the standalone
+            assistant page, your last 50 messages are kept in your browser so they survive a refresh; clearing
+            the chat or signing out removes them.
           </li>
           <li>
             <strong className="text-foreground">Vercel Analytics:</strong> anonymous page-view and performance
-            measurements. These run only if you choose “Accept all” on the cookie banner.
+            measurements on the website. These run only if you choose “Accept all” on the cookie banner.
           </li>
         </ul>
       </section>
@@ -77,14 +82,18 @@ export default function PrivacyPolicy() {
         <p>
           Account and academic records are kept while your account is active and for as long as the
           university needs them as academic records. You can delete your own notifications at any time.
+          Older records are deleted automatically: notifications and sign-in records after one year, the log
+          of changes after three years, and uploaded files that nothing uses after a week. A deleted record
+          can remain in encrypted backups for about a month.
         </p>
       </section>
 
       <section>
         <h2>Your choices and rights</h2>
         <p>
-          You can view and update your profile in the app. To ask for a copy of your data, a correction,
-          or deletion, or to raise any privacy concern, email <SupportEmail />. Some academic records may
+          You can view and update your profile in the app, and download a copy of your data from your profile
+          page. Students can also close their account there. Staff accounts are closed by an administrator. For
+          a correction, another deletion or any privacy concern, email <SupportEmail />. Some academic records may
           need to be kept by the university even after you leave. We handle requests in line with
           applicable law, including India's Digital Personal Data Protection Act, 2023.
         </p>

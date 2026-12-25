@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from "vitest";
-import { djangoClient, streamConnected } from "./client";
+import { api, streamConnected } from "./client";
 
 it("shares notification reads, stays quiet when connected and polls after a disconnect", async () => {
   vi.useFakeTimers();
@@ -13,8 +13,8 @@ it("shares notification reads, stays quiet when connected and polls after a disc
     json: async () => url.endsWith("csrf/") ? {csrf:"test"} : query(),
   }));
   const insert = vi.fn();
-  const first = djangoClient.channel().on("", {event:"INSERT"}, insert).subscribe();
-  const second = djangoClient.channel().on("", {event:"INSERT"}, insert).subscribe();
+  const first = api.channel().on("INSERT", insert).subscribe();
+  const second = api.channel().on("INSERT", insert).subscribe();
   try {
     expect(streamConnected()).toBe(true);
     await vi.advanceTimersByTimeAsync(61000);

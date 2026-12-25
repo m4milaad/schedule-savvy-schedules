@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/integrations/django/client';
 import { useToast } from '@/hooks/use-toast';
 import {
   CalendarDays, Clock, CheckCircle, XCircle, Calendar as CalendarIcon, Trash2
@@ -18,7 +18,7 @@ import {
 import { format, differenceInDays } from 'date-fns';
 import { cn, getErrorMessage } from '@/lib/utils';
 import logger from '@/lib/logger';
-import type { Tables } from '@/integrations/supabase/types';
+import type { Tables } from '@/integrations/django/types';
 
 
 interface StudentLeaveTabProps {
@@ -49,7 +49,7 @@ export const StudentLeaveTab: React.FC<StudentLeaveTabProps> = ({ profileId }) =
 
   const loadApplications = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await api
         .from('leave_applications')
         .select('*')
         .eq('applicant_id', profileId)
@@ -91,7 +91,7 @@ export const StudentLeaveTab: React.FC<StudentLeaveTabProps> = ({ profileId }) =
 
     setSubmitting(true);
     try {
-      const { error } = await supabase
+      const { error } = await api
         .from('leave_applications')
         .insert({
           applicant_id: profileId,
@@ -132,7 +132,7 @@ export const StudentLeaveTab: React.FC<StudentLeaveTabProps> = ({ profileId }) =
 
   const cancelApplication = async (id: string) => {
     try {
-      const { error } = await supabase
+      const { error } = await api
         .from('leave_applications')
         .delete()
         .eq('id', id)

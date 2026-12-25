@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { TabLoader } from '@/components/ui/loading-screen';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/integrations/django/client';
 import { useToast } from '@/hooks/use-toast';
 import { AttendanceBar, StatStrip } from '@/components/admin/StatStrip';
 import logger from '@/lib/logger';
@@ -40,7 +40,7 @@ export const StudentPerformanceTab: React.FC<StudentPerformanceTabProps> = ({ st
   const loadPerformance = async () => {
     try {
       // Load marks
-      const { data: marks } = await supabase
+      const { data: marks } = await api
         .from('student_marks')
         .select(`
           course_id,
@@ -51,17 +51,17 @@ export const StudentPerformanceTab: React.FC<StudentPerformanceTabProps> = ({ st
         .eq('student_id', studentId);
 
       // Load attendance
-      const { data: attendance } = await supabase
+      const { data: attendance } = await api
         .from('attendance')
         .select('course_id, status')
         .eq('student_id', studentId);
 
       // Load assignment submissions
-      const { data: assignments } = await supabase
+      const { data: assignments } = await api
         .from('assignments')
         .select('id, course_id');
 
-      const { data: submissions } = await supabase
+      const { data: submissions } = await api
         .from('assignment_submissions')
         .select('assignment_id')
         .eq('student_id', studentId);

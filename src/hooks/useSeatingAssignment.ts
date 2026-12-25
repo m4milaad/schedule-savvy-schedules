@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/integrations/django/client';
 import { toast } from 'sonner';
 import {
   generateSeatingArrangement,
@@ -100,7 +100,7 @@ export function useSeatingAssignment(examDate: string | null, deptId?: string) {
   const clearMutation = useMutation({
     mutationFn: async () => {
       if (!examDate) throw new Error('No exam date selected');
-      const { error } = await supabase
+      const { error } = await api
         .from('seat_assignments')
         .delete()
         .eq('exam_date', examDate);

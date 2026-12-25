@@ -1,7 +1,9 @@
-// Compatibility boundary for the original React components. Only the Django
-// session cookie authenticates a request. No access tokens are stored in JS.
+import type { TableName, Tables } from "./types";
+
+// Everything the website asks the Django server. Only the session cookie
+// authenticates a request. No access tokens are stored in JS.
 type Row = Record<string, unknown>;
-type Session = { user: { id: string; email: string; user_metadata: Row } };
+export type Session = { user: { id: string; email: string; user_metadata: Row } };
 interface Reply {
   page?: number;
   pages?: number;
@@ -25,9 +27,10 @@ interface Reply {
     fields?: Record<string, string[]>;
   };
 }
+export type ApiError = Error & { status?: number; code?: string };
+type Result<T> = { data: T; error: null; count?: number; missing?: Reply["missing"] } | { data: null; error: ApiError; count?: number; missing?: undefined };
 type Listener = (event: string, session: Session | null) => void;
 const listeners = new Set<Listener>();
-const uploads = new Map<string, string>();
 const revisions = new Map<string, Record<string, number>>();
 const generated = new Map<string, Record<string, number>>();
 let active: Session | null = null;
@@ -38,7 +41,7 @@ const base = "/api/v1/";
 
 function publish(session: Session | null) {
   for (const k of Object.keys(localStorage))
-    if (k.startsWith("cuk_cache_") || k === "cuk_auth_session")
+    if (k.startsWith("cuk_cache_") || k === "cuk-assistant-history")
       localStorage.removeItem(k);
   if (!session) {
     for (const channel of channels) channel.close();
@@ -48,7 +51,6 @@ function publish(session: Session | null) {
   csrf = undefined;
   revisions.clear();
   generated.clear();
-  uploads.clear();
   listeners.forEach((fn) => fn(session ? "SIGNED_IN" : "SIGNED_OUT", session));
 }
 
@@ -84,6 +86,7 @@ export async function uploadCourseFile(file:File, progress:(value:number)=>void,
 export async function djangoRequest(
   path: string,
   body?: Row | FormData,
+  signal?: AbortSignal,
 ): Promise<Reply> {
   const headers: Record<string, string> = {};
   if (body) {
@@ -105,6 +108,7 @@ export async function djangoRequest(
     headers,
     cache: "no-store",
     credentials: "same-origin",
+    signal,
     body:
       body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
   });
@@ -146,11 +150,11 @@ async function session(): Promise<Session | null> {
     });
   return pending;
 }
-async function wrap<T>(run: () => Promise<T>) {
+async function wrap<T>(run: () => Promise<T>): Promise<Result<T>> {
   try {
     return { data: await run(), error: null };
   } catch (error) {
-    return { data: null, error };
+    return { data: null, error: error as ApiError };
   }
 }
 const auth = {
@@ -158,14 +162,20 @@ const auth = {
     try {
       return { data: { session: await session() }, error: null };
     } catch (error) {
-      return { data: { session: null }, error };
+      return { data: { session: null }, error: error as ApiError };
     }
   },
-  getUser: () => wrap(async () => ({ user: (await session())?.user ?? null })),
+  async getUser() {
+    try {
+      return { data: { user: (await session())?.user ?? null }, error: null };
+    } catch (error) {
+      return { data: { user: null }, error: error as ApiError };
+    }
+  },
   onAuthStateChange(fn: Listener) {
     listeners.add(fn);
     return {
-      data: { subscription: { unsubscribe: () => listeners.delete(fn) } },
+      data: { subscription: { unsubscribe: () => { listeners.delete(fn); } } },
     };
   },
   signInWithPassword: (input: Row) =>
@@ -245,14 +255,21 @@ const auth = {
     }),
 };
 
-class Query {
+/** Error code when single() finds no row, or more than one. */
+export const NOT_ONE = "PGRST116";
+
+// Joined or partial columns have no generated type.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Columns<T extends TableName, S> = S extends "*" ? Tables<T> : any;
+
+class Query<T extends TableName = TableName, R = Tables<T>[]> {
   args: Row = { op: "select", columns: "*" };
   filters: unknown[][] = [];
   orderBy: unknown[][] = [];
-  constructor(public table: string) {}
-  select(columns = "*", options: Row = {}) {
-    Object.assign(this.args, { columns, head: options.head, returning: true });
-    return this;
+  constructor(public table: T) {}
+  select<S extends string = "*">(columns?: S, options: { head?: boolean; count?: string } = {}) {
+    Object.assign(this.args, { columns: columns ?? "*", head: options.head, returning: true });
+    return this as unknown as Query<T, Columns<T, S>[]>;
   }
   insert(values: unknown) {
     Object.assign(this.args, { op: "insert", values });
@@ -308,13 +325,13 @@ class Query {
   }
   single() {
     this.args.single = "one";
-    return this;
+    return this as unknown as Query<T, R extends (infer One)[] ? One : R>;
   }
   maybeSingle() {
     this.args.single = "maybe";
-    return this;
+    return this as unknown as Query<T, (R extends (infer One)[] ? One : R) | null>;
   }
-  async execute() {
+  async execute(): Promise<Result<R>> {
     try {
       if (this.table === "seat_assignments" && this.args.op === "delete") {
         const day = String(this.filters.find((f) => f[1] === "exam_date")?.[2]);
@@ -335,16 +352,19 @@ class Query {
         if (rows.length > 1 || (!rows.length && this.args.single === "one"))
           return {
             data: null,
-            error: { code: "PGRST116", message: "Expected one result." },
+            error: Object.assign(new Error("Expected one result."), { code: NOT_ONE }),
           };
-        return { ...result, data: rows[0] ?? null, error: null };
+        return { ...result, data: (rows[0] ?? null) as R, error: null };
       }
-      return { ...result, error: null };
+      return { ...result, data: result.data as R, error: null };
     } catch (error) {
-      return { data: null, error };
+      return { data: null, error: error as ApiError };
     }
   }
-  then(resolve: (v: unknown) => unknown, reject: (v: unknown) => unknown) {
+  then<A = Result<R>, B = never>(
+    resolve?: ((v: Result<R>) => A | PromiseLike<A>) | null,
+    reject?: ((v: unknown) => B | PromiseLike<B>) | null,
+  ) {
     return this.execute().then(resolve, reject);
   }
 }
@@ -387,11 +407,13 @@ function visibleRefresh() {
   if (!document.hidden) void refreshNotifications();
 }
 
+type Change = { new: Row; old?: Row };
+
 class Channel {
-  handlers = new Map<string, (v: unknown) => void>();
+  handlers = new Map<string, (v: Change) => void>();
   rows?: Map<string, Row>;
-  on(_kind: string, config: { event: string }, handler: (v: unknown) => void) {
-    this.handlers.set(config.event, handler);
+  on(event: "INSERT" | "UPDATE" | "DELETE", handler: (v: Change) => void) {
+    this.handlers.set(event, handler);
     return this;
   }
   update(next: Map<string, Row>, changed: Set<string>) {
@@ -408,7 +430,7 @@ class Channel {
           this.handlers.get(old ? "UPDATE" : "INSERT")?.({ new: row, old });
       }
       for (const [k, old] of this.rows)
-        if (!next.has(k)) this.handlers.get("DELETE")?.({ old });
+        if (!next.has(k)) this.handlers.get("DELETE")?.({ new: old, old });
     }
     this.rows = next;
   }
@@ -445,10 +467,12 @@ class Channel {
     document.removeEventListener("visibilitychange", visibleRefresh);
   }
 }
-export const djangoClient = {
+export const api = {
   auth,
-  from: (table: string) => new Query(table),
-  rpc: (method: string, args: Row = {}) =>
+  from: <T extends TableName>(table: T) => new Query(table),
+  // Each command answers in its own shape.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  rpc: (method: string, args: Row = {}): Promise<Result<any>> =>
     wrap(async () => {
       const day = String(args.p_exam_date);
       const result = await djangoRequest("portal/rpc/", {
@@ -462,20 +486,4 @@ export const djangoClient = {
     }),
   channel: () => new Channel(),
   removeChannel: (c: Channel) => c.close(),
-  storage: {
-    from: (bucket: string) => ({
-      upload: (path: string, file: File) =>
-        wrap(async () => {
-          const form = new FormData();
-          form.set("file", file);
-          const { url } = await djangoRequest("portal/upload/", form);
-          if (!url) throw Error("Upload failed.");
-          uploads.set(bucket + "/" + path, url);
-          return { path };
-        }),
-      getPublicUrl: (path: string) => ({
-        data: { publicUrl: uploads.get(bucket + "/" + path) },
-      }),
-    }),
-  },
 };
