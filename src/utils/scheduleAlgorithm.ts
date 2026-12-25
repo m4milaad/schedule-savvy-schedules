@@ -1,4 +1,3 @@
-import { format } from "date-fns";
 import { CourseTeacher, ExamScheduleItem } from "@/types/examSchedule";
 import { generateExamDates, getExamTimeSlot } from "./scheduleUtils";
 import { groupCoursesByNormalizedCode, normalizeCourseCode } from "./courseUtils";
@@ -7,6 +6,10 @@ import { groupCoursesByNormalizedCode, normalizeCourseCode } from "./courseUtils
  * Enhanced exam scheduling algorithm with priority scoring, backtracking,
  * and optimized conflict resolution
  */
+
+// Local calendar day. The planner image bundles this file without any npm library.
+const localDay = (day: Date) =>
+  [day.getFullYear(), day.getMonth() + 1, day.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
 
 /** Give up before the planner service times out (8 seconds in api/campus/planning.py). */
 const SEARCH_LIMIT_MS = 3000;
@@ -138,7 +141,7 @@ function scheduleWithBacktracking(
   for (let dateIndex = 0; dateIndex < context.examDates.length; dateIndex++) {
     const examDate = context.examDates[dateIndex];
     if (!examDate) continue;
-    const dateStr = format(examDate, "yyyy-MM-dd");
+    const dateStr = localDay(examDate);
     
     // Check constraints
     if (!fitsStudents(course, dateStr, context)) continue;

@@ -15,7 +15,7 @@ def freeze():
     d["refresh"]=""
     print(grafana("dashboards/db",{"dashboard":d,"overwrite":True})["url"])
     run(*DC,"-f","scripts/load/history.yaml","up","-d","--no-deps","--no-build","prometheus")
-    run(*DC,"stop","clients","signin","security-mail","worker","backup","backend","metrics","edge","alertmanager",
+    run(*DC,"stop","clients","signin","streams","security-mail","worker","backup","backend","metrics","edge","alertmanager",
         "ai","planner","mailpit","broker","cache","postgres19","object-gateway","seaweedfs")
 
 if __name__=="__main__":

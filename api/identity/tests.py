@@ -313,6 +313,16 @@ class Lifecycle(TestCase):
         self.assertTrue(make_password("sample").startswith("argon2$argon2id$"))
         self.assertTrue(check_password("sample", make_password("sample", hasher="pbkdf2_sha256")))
 
+    def test_older_argon2_password_is_replaced_at_sign_in(self):
+        from django.contrib.auth.hashers import Argon2PasswordHasher
+        data = self.provision(Role.TEACHER)
+        user = User.objects.get(email=data["email"])
+        User.objects.filter(pk=user.pk).update(password=Argon2PasswordHasher().encode(data["password"], "a" * 16))
+        self.assertEqual(self.post("login", data).status_code, 204)
+        user.refresh_from_db()
+        self.assertIn("m=19456,t=2,p=1", user.password)
+        self.assertTrue(user.check_password(data["password"]))
+
     def test_throttle(self):
         for _ in range(3):
             self.assertEqual(self.post("login", self.credentials).status_code, 403)

@@ -429,8 +429,13 @@ class ReactTests(TestCase):
         self.query("student_enrollments", "insert",
                    dict(student_id=self.student.profile_id, course_id=elective.pk, is_active=True), code=400)
         Datesheet.objects.all().delete()
-        roll = AwardRoll.objects.create(course=self.course, teacher=self.people["teacher"], semester=1,
-                                        rows=[], status="submitted")
+        self.login("teacher")
+        rows = [dict(student_id=str(self.student.pk), component_marks=[dict(name="Exam", max=100, marks=65)])]
+        response = self.client.post(URL+"award-rolls/", dict(operation="submit", course=str(self.course.pk),
+                                    revision=0, rows=rows), content_type="application/json")
+        self.assertEqual(response.status_code, 200)
+        roll = AwardRoll.objects.get()
+        self.login("student")
         switch(False, 400)
         self.login("admin")
         switch(False, 200)

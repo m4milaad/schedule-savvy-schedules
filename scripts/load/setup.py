@@ -20,3 +20,6 @@ with target.open("a") as out:
     for key in ("M2_OBJECT_SECRET", "M2_ARCHIVE_SECRET"):
         if key not in keys:
             print(key + "=" + token_urlsafe(48), file=out)
+    for key in ("ACADEX_WEB_WORKERS", "ACADEX_SIGNIN_WORKERS", "ACADEX_STREAM_WORKERS"):
+        if key not in keys:
+            print(key + "=8", file=out)
