@@ -2,6 +2,7 @@ package com.cukacadex.app
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.DownloadManager
 import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -13,9 +14,12 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.util.Base64
 import android.util.Log
+import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -26,33 +30,14 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import androidx.webkit.WebViewAssetLoader
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
 import java.io.File
 
-/** Hosts the bundled web app (assets/public, copied by `npm run android:copy`) in a WebView. */
+/** Shows the Acadex website (BuildConfig.SITE_URL) in a WebView. */
 class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
     private var pendingFiles: ValueCallback<Array<Uri>>? = null
-
-    /**
-     * Serves assets/public/… at https://appassets.androidplatform.net/… so scripts/CSS load (file:// is blocked by CORS
-     * in modern WebView) and the web app sees the same paths as on the website ("/", "/student-dashboard", …).
-     * Paths without a file extension are client-side routes, so they get index.html and react-router takes over.
-     */
-    private val assetLoader: WebViewAssetLoader by lazy {
-        val assets = WebViewAssetLoader.AssetsPathHandler(this)
-        WebViewAssetLoader.Builder()
-            .addPathHandler("/") { path ->
-                val file = path.ifEmpty { "index.html" }
-                val response = assets.handle("public/$file")
-                // AssetsPathHandler answers a missing file with an empty response rather than null.
-                if (response?.data != null || file.substringAfterLast('/').contains('.')) response
-                else assets.handle("public/index.html")
-            }
-            .build()
-    }
 
     /** Android 13+ asks before showing notifications; the token is fetched either way (the user can allow it later). */
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { sendPushToken() }
@@ -78,8 +63,7 @@ class MainActivity : AppCompatActivity() {
             javaScriptEnabled = true
             domStorageEnabled = true
             cacheMode = WebSettings.LOAD_DEFAULT
-            // Debug builds may call the local chatbot API over http.
-            mixedContentMode = if (debuggable) WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE else WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             allowFileAccess = false
             loadWithOverviewMode = true
             useWideViewPort = true
@@ -90,13 +74,14 @@ class MainActivity : AppCompatActivity() {
         if (FirebaseApp.getApps(this).isNotEmpty()) webView.addJavascriptInterface(Push(), "AndroidPush")
 
         webView.webViewClient = object : WebViewClient() {
-            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) =
-                assetLoader.shouldInterceptRequest(request.url)
+            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                if (request.isForMainFrame) view.loadDataWithBaseURL(null, OFFLINE_PAGE, "text/html", "utf-8", null)
+            }
 
             // Our own pages stay here; any other link (credits, files, email apps) opens outside the app.
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url
-                if (url.host == APP_HOST) return false
+                if (isOurs(url)) return false
                 openExternally(url)
                 return true
             }
@@ -116,8 +101,10 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Plain-URL downloads (not blobs) go to the browser, which handles them.
-        webView.setDownloadListener { url, _, _, _, _ -> openExternally(Uri.parse(url)) }
+        webView.setDownloadListener { url, _, disposition, mimeType, _ ->
+            val uri = Uri.parse(url)
+            if (isOurs(uri)) download(uri, URLUtil.guessFileName(url, disposition, mimeType)) else openExternally(uri)
+        }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -130,7 +117,7 @@ class MainActivity : AppCompatActivity() {
         })
 
         if (savedInstanceState == null) {
-            webView.loadUrl("https://$APP_HOST/")
+            webView.loadUrl("${BuildConfig.SITE_URL}/")
             Updater.check(this)
         } else {
             webView.restoreState(savedInstanceState)
@@ -155,6 +142,21 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         webView.destroy()
         super.onDestroy()
+    }
+
+    private fun isOurs(uri: Uri) = uri.scheme == "https" && uri.host == Uri.parse(BuildConfig.SITE_URL).host
+
+    /** Files need the user's sign-in, which only this WebView has, so its cookies go with the download. */
+    private fun download(uri: Uri, name: String) {
+        val request = DownloadManager.Request(uri)
+            .addRequestHeader("Cookie", CookieManager.getInstance().getCookie(uri.toString()).orEmpty())
+            .setTitle(name)
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+        // Before Android 10 the public Downloads folder needs a storage permission; the app's own one does not.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
+        else request.setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, name)
+        getSystemService(DownloadManager::class.java).enqueue(request)
+        Toast.makeText(this, "Downloading $name…", Toast.LENGTH_SHORT).show()
     }
 
     private fun openExternally(uri: Uri) {
@@ -228,7 +230,10 @@ class MainActivity : AppCompatActivity() {
     companion object {
         /** True while the app is on screen, so PushService leaves notifications to the web UI. */
         @Volatile var visible = false
-        private const val APP_HOST = "appassets.androidplatform.net"
+        private val OFFLINE_PAGE = """<!doctype html><meta name="viewport" content="width=device-width">
+            <body style="font-family:sans-serif;padding:20vh 24px;text-align:center">
+            <h1 style="font-size:20px">Acadex cannot be reached</h1><p>Check your internet connection.</p>
+            <a href="${BuildConfig.SITE_URL}/">Try again</a>"""
         private const val TAG = "CukAcadex"
     }
 }

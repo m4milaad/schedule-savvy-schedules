@@ -1,72 +1,43 @@
-name: Android Release Gates
+name: Android app
 
 on:
   push:
-    branches: [main]
+    branches: [acadex-next-gen]
+    paths: ["android/**", ".github/workflows/android-release-gates.yml"]
   pull_request:
-    branches: [main]
+    paths: ["android/**", ".github/workflows/android-release-gates.yml"]
   workflow_dispatch:
+    inputs:
+      site:
+        description: The address the app opens, such as https://acadex.example.org
+        required: true
+
+permissions:
+  contents: read
 
 jobs:
   android-quality:
     runs-on: ubuntu-latest
-
+    env:
+      ACADEX_URL: ${{ inputs.site || 'https://acadex.invalid' }}
+    defaults:
+      run:
+        working-directory: android
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Setup Java
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 17
           cache: gradle
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Secret policy gate
+      - name: No signing keys or passwords in the repository
         run: |
-          if rg -n "storePassword\\s+['\"]|keyPassword\\s+['\"]" android/app/build.gradle; then
-            echo "Hardcoded signing credentials detected in android/app/build.gradle"
-            exit 1
-          fi
-          if rg -n --glob "*.keystore" --glob "*.jks" "."; then
-            echo "Keystore artifacts must not be committed"
-            exit 1
-          fi
-
-      - name: Build web assets
-        run: npm run build
-
-      - name: Copy web assets for Android
-        run: |
-          rm -rf android/app/src/main/assets/public
-          mkdir -p android/app/src/main/assets/public
-          cp -r dist/. android/app/src/main/assets/public
-
-      - name: Android lint
-        working-directory: android
-        run: ./gradlew lint
-
-      - name: Android unit tests
-        working-directory: android
-        run: ./gradlew test
-
-      - name: Android release build
-        working-directory: android
-        run: ./gradlew :app:assembleRelease
-
-      - name: Upload release APK
-        if: always()
-        uses: actions/upload-artifact@v4
+          if grep -nE "(storePassword|keyPassword)\s+['\"]" app/build.gradle; then exit 1; fi
+          test -z "$(git ls-files '*.keystore' '*.jks' '*keystore.properties' '*google-services.json')"
+      - run: chmod +x gradlew
+      - run: ./gradlew lint test :app:assembleRelease
+      - uses: actions/upload-artifact@v7
         with:
           name: android-release-apk
           path: android/app/build/outputs/apk/release/*.apk
-          if-no-files-found: ignore
+          if-no-files-found: error
