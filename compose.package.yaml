@@ -1,29 +1,44 @@
 # Published images for the downloadable package. See deploy/package.Dockerfile.
 services:
+  # Come back after a server reboot.
+  postgres19: {restart: unless-stopped}
+  cache: {restart: unless-stopped}
+  broker: {restart: unless-stopped}
+  mailpit: {restart: unless-stopped}
+  edge: {restart: unless-stopped}
+  alertmanager: {restart: unless-stopped}
+  prometheus: {restart: unless-stopped}
+  grafana: {restart: unless-stopped}
   migrate:
     image: ghcr.io/m4milaad/acadex-api:${ACADEX_TAG:-latest}
     build: !reset null
   backend:
+    restart: unless-stopped
     image: ghcr.io/m4milaad/acadex-api:${ACADEX_TAG:-latest}
     build: !reset null
     environment: {CAMPUS_PORTAL: "1"}
   signin:
+    restart: unless-stopped
     image: ghcr.io/m4milaad/acadex-api:${ACADEX_TAG:-latest}
     build: !reset null
   streams:
+    restart: unless-stopped
     image: ghcr.io/m4milaad/acadex-api:${ACADEX_TAG:-latest}
     build: !reset null
   worker:
+    restart: unless-stopped
     image: ghcr.io/m4milaad/acadex-api:${ACADEX_TAG:-latest}
     build: !reset null
     environment: {CAMPUS_PORTAL: "1"}
   security-mail:
+    restart: unless-stopped
     image: ghcr.io/m4milaad/acadex-api:${ACADEX_TAG:-latest}
     build: !reset null
   object-backup:
     image: ghcr.io/m4milaad/acadex-api:${ACADEX_TAG:-latest}
     build: !reset null
   metrics:
+    restart: unless-stopped
     image: ghcr.io/m4milaad/acadex-api:${ACADEX_TAG:-latest}
     build: !reset null
   tests:
@@ -33,9 +48,11 @@ services:
     image: ghcr.io/m4milaad/acadex-planner:${ACADEX_TAG:-latest}
     build: !reset null
   ai:
+    restart: unless-stopped
     image: ghcr.io/m4milaad/acadex-ai:${ACADEX_TAG:-latest}
     build: !reset null
   portal:
+    restart: unless-stopped
     image: ghcr.io/m4milaad/acadex-web:${ACADEX_TAG:-latest}
     build: !reset null
     profiles: !reset []
