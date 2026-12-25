@@ -229,7 +229,7 @@ The live site on `main` is different: the React app talks directly to Supabase. 
 | Documents | ExcelJS, jsPDF, PDF.js |
 | Packaging | Docker Compose, GitHub Actions, GitHub Packages |
 | Tests | Vitest, Testing Library, Django tests, pytest |
-| Android app | Kotlin, WebView |
+| Android app | Kotlin, WebView, Firebase Cloud Messaging for push notifications |
 | Live site on `main` | Supabase, Vercel, and a FastAPI chatbot using OpenRouter or Ollama |
 
 ## 🏁 Development
