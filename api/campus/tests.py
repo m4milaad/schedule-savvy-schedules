@@ -1,0 +1,698 @@
+from concurrent.futures import ThreadPoolExecutor
+import json
+from pathlib import Path
+from datetime import date
+from threading import Barrier
+from uuid import uuid4
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core import mail
+from django.db import close_old_connections, connections, transaction
+from django.test import TestCase, TransactionTestCase
+from django.utils import timezone
+
+from accounts.models import Department, Grant, Profile, Role, Student, Teacher, User
+from examinations.models import Course, Datesheet, Enrollment, Session, Teaching, Venue
+from foundation.tests import MatrixClient
+from .models import Assignment, Attendance, History, Mark, Seat, Submission
+from .planning import StalePlan
+from .rpc import save_plan
+from .scope import Scope
+from identity.services import deliver_one
+from .catalog import compare
+
+
+class DatabaseContract(TestCase):
+    def test_all_baseline_columns_identifiers_and_references(self):
+        tables = json.loads(Path("/baseline.json").read_text())["tables"]
+        self.assertEqual(len(tables),34)
+        differences = compare(tables)
+        self.assertFalse(differences, "\n".join(differences))
+
+URL = "/api/v1/portal/"
+
+
+def roster(test):
+    test.a = Department.objects.create(dept_name="A")
+    test.b = Department.objects.create(dept_name="B")
+    test.course = Course.objects.create(dept=test.a, semester=1, course_code="CS1", course_name="Data")
+    test.other = Course.objects.create(dept=test.b, semester=1, course_code="XX", course_name="Forbidden")
+    test.people = {}
+    for role in Role.values:
+        user = User.objects.create_user(username=role)
+        Grant.objects.create(user=user, role=role)
+        test.people[role] = Profile.objects.create(user=user, user_type=role, full_name=role, is_approved=True,
+                                                   dept=test.a if role != Role.ADMIN else None)
+    test.student = Student.objects.create(dept=test.a, profile=test.people["student"],
+                                         student_name="Sample", student_enrollment_no="S1")
+    test.teacher = Teacher.objects.create(dept=test.a, profile=test.people["teacher"])
+    Teaching.objects.create(teacher=test.teacher, course=test.course)
+    test.link = Enrollment.objects.create(course=test.course, student=test.student, is_active=True)
+    test.day = date(2031, 2, 3)
+    test.room = Venue.objects.create(dept=test.a, venue_name="R", rows_count=2, columns_count=3)
+    test.session = Session.objects.create(session_year=2031, session_name="Unit")
+    Datesheet.objects.create(session=test.session, course=test.course, exam_date=test.day, venue_assigned=test.room)
+    test.plan = [dict(venue_id=str(test.room.pk), course_id=str(test.course.pk),
+                 student_id=str(test.student.pk), row_number=1, column_number=1, seat_label="R1C1")]
+
+
+class ReactTests(TestCase):
+    client_class = MatrixClient
+
+    def setUp(self):
+        roster(self)
+
+    def test_register_respects_scope_and_retries(self):
+        from .models import Notification
+        item = dict(course_id=self.course.pk, student_id=self.student.pk,
+                    attendance_date=self.day, status="present")
+        self.login("student")
+        self.query("attendance", "register", [item], code=403)
+        self.login("teacher")
+        self.query("attendance", "register", [item, dict(item, student_id=uuid4())], code=403)
+        self.assertFalse(Attendance.objects.exists())
+        self.query("attendance", "register", [item])
+        self.query("attendance", "register", [item])
+        self.assertEqual(Notification.objects.count(), 1)
+        self.query("attendance", "register", [dict(item, status="late")])
+        self.assertEqual(Attendance.objects.get().status, "late")
+        self.assertEqual(Notification.objects.count(), 2)
+
+    def test_course_notifications_follow_recipient_and_rollback(self):
+        from .models import Notification
+        self.login("department_admin")
+        row = Teaching.objects.get(teacher=self.teacher)
+        self.query("teacher_courses", "delete", filters=[["eq", "id", row.pk]])
+        notification = Notification.objects.get()
+        self.assertEqual(notification.user_id, self.teacher.profile.user_id)
+        self.assertEqual(notification.title, "Course removed")
+        data = dict(teacher_id=self.teacher.pk, course_id=self.course.pk)
+        self.query("teacher_courses", "insert", [data, dict(data, course_id=self.other.pk)], code=403)
+        self.assertEqual(Notification.objects.count(), 1)
+        self.query("teacher_courses", "insert", data)
+        self.login("teacher")
+        self.assertEqual({n["title"] for n in self.query("user_notifications")}, {"Course assigned", "Course removed"})
+        self.login("student")
+        self.assertEqual(self.query("user_notifications"), [])
+
+    def test_enrolment_noop_does_not_generate_an_alert(self):
+        from .models import Notification
+        self.login("student")
+        for value in (True, False, False, True):
+            self.query("student_enrollments", "update", dict(is_active=value), [["eq","id",self.link.pk]])
+        self.assertEqual(Notification.objects.filter(user_id=self.people["student"].user_id).count(), 2)
+
+    def test_audit_history_cannot_be_cleared(self):
+        self.login("admin")
+        self.query("audit_logs", "delete", filters=[["gte","created_at","1970-01-01"]], code=403)
+
+    def test_attachment_envelope_is_bound_to_the_record(self):
+        from cryptography.exceptions import InvalidTag
+        from .file_crypto import seal, unseal
+        from .models import Upload
+        item = Upload(name="private.txt", owner=self.teacher.profile)
+        item.content = seal(item, b"private content")
+        self.assertNotIn(b"private content", item.content)
+        self.assertEqual(unseal(item), b"private content")
+        item.name = "renamed.txt"
+        with self.assertRaises(InvalidTag):
+            unseal(item)
+        item.name = "private.txt"
+        item.content = item.content[:-1]+bytes([item.content[-1]^1])
+        with self.assertRaises(InvalidTag):
+            unseal(item)
+
+    def test_assignment_upload_is_atomic_and_scoped(self):
+        from .models import Upload
+        from datetime import timedelta
+        self.login("student")
+        task = Assignment.objects.create(course=self.course, teacher=self.teacher.profile,
+            title="Lab", due_date=timezone.localdate(), max_marks=5)
+
+        def submit(**kwargs):
+            return self.client.post(URL+"upload/", {
+                "file": SimpleUploadedFile("notes.txt", b"answer"),
+                "assignment_id":str(task.pk), **kwargs})
+
+        self.assertEqual(submit(assignment_id=str(uuid4())).status_code,403)
+        self.assertEqual(submit(submission_id=str(uuid4())).status_code,403)
+        self.assertFalse(Upload.objects.exists())
+        from unittest.mock import patch
+        from .object_store import StorageUnavailable
+        from .file_crypto import unseal
+        with self.settings(OBJECT_SECRET="test"), patch("campus.object_store.app_client"):
+            with patch("campus.object_store.store", side_effect=StorageUnavailable()):
+                self.assertEqual(submit().status_code, 503)
+            self.assertFalse(Upload.objects.exists())
+            self.assertFalse(Submission.objects.exists())
+            with patch("campus.object_store.store") as store:
+                result = submit()
+            item = Upload.objects.get()
+            self.assertIsNone(item.content)
+            with patch("campus.object_store.download", return_value=store.call_args.args[2]):
+                self.assertEqual(unseal(item), b"answer")
+        self.assertEqual(result.status_code,200)
+        self.assertEqual(Submission.objects.get().file_url,result.json()["url"])
+        self.assertEqual(submit().status_code,400)
+        task.due_date -= timedelta(days=1)
+        task.save()
+        self.assertEqual(submit(submission_id=result.json()["submission_id"]).status_code,403)
+        self.assertEqual(Upload.objects.count(),1)
+        self.assertEqual(Submission.objects.count(),1)
+
+    def test_structurally_invalid_or_attached_pdf_is_rejected(self):
+        from .uploads import classroom_pdf
+        from io import BytesIO
+        import pikepdf
+        self.assertFalse(classroom_pdf(b"%PDF-1.7\n%%EOF"))
+        output = BytesIO()
+        with pikepdf.Pdf.new() as doc:
+            doc.add_blank_page()
+            doc.attachments["notes.txt"] = b"other content"
+            doc.save(output)
+        self.assertFalse(classroom_pdf(output.getvalue()))
+
+    def test_invalid_uploads_are_not_saved(self):
+        from .models import Upload
+        self.login("teacher")
+        for name, data in [("notes.pdf", b"plain text"), ("x.html", b"<html>"),
+                           ("x.docx", b"broken archive"), ("x.txt", b"\x00"),
+                           ("answer.pdf", b"%PDF-1.4\n/JavaScript\n%%EOF")]:
+            result = self.client.post(URL+"upload/", {"file": SimpleUploadedFile(name, data)})
+            self.assertEqual(result.status_code, 400)
+        self.assertFalse(Upload.objects.exists())
+
+    def login(self, role):
+        self.client.force_login(self.people[role].user)
+
+    def query(self, table, op="select", values=None, filters=(), columns="*", code=200, **kwargs):
+        res = self.client.post(URL+"query/", dict(table=table, op=op, values=values, columns=columns,
+            filters=filters, returning=True, **kwargs), content_type="application/json")
+        self.assertEqual(res.status_code, code, res.content[:250])
+        return res.json().get("data")
+
+    def test_ai_requires_session_and_shares_budget_across_routes(self):
+        from unittest.mock import patch
+        from identity.services import limit
+        ask = {"query": "Where is the schedule?", "role": "admin", "user_id": "ignored"}
+        def post(path, body):
+            return self.client.post(path, body, content_type="application/json").status_code
+        with patch("campus.portal.call", return_value={"chunks": [], "mode": "test"}) as inference:
+            self.assertEqual(post(URL+"chat/", ask), 403)
+            inference.assert_not_called()
+            self.login("student")
+            for _ in range(39):
+                limit("assistant", str(self.people["student"].user_id), 40)
+            self.assertEqual(post(URL+"chat/", ask), 200)
+            inference.assert_called_once_with("help", {"query": ask["query"]})
+            self.assertEqual(post("/api/v1/campus/", {"action": "help", "values": ask}), 429)
+
+    def test_alert_delivery_is_synthetic_and_redacted(self):
+        from .commands import inform
+        from .tasks import flush_alerts
+        student = self.people["student"].user
+        student.email = "student@example.invalid"
+        student.save()
+        inform([student.pk, self.people["teacher"].user_id], "Private subject", "Private grade")
+        flush_alerts()
+        flush_alerts()
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [student.email])
+        self.assertNotIn("Private", mail.outbox[0].body + mail.outbox[0].subject)
+
+    def test_emulated_device_is_private_and_unlinkable(self):
+        from .commands import inform
+        token = "local-" + str(uuid4())
+
+        def rpc(method):
+            return self.client.post(URL+"rpc/", {"method": method, "args": {"p_token": token}},
+                                    content_type="application/json").status_code
+
+        def feed():
+            return self.client.get(URL+"push/", HTTP_X_ACADEX_DEVICE=token)
+
+        self.assertEqual(feed().status_code, 403)
+        self.login("student")
+        uid = self.people["student"].user_id
+        inform([uid], "Before registration", "Old")
+        self.assertEqual(rpc("register_device_token"), 200)
+        inform([uid], "Assignment", "Due")
+        inform([self.people["teacher"].user_id], "Private", "Staff")
+        self.assertEqual([m["title"] for m in feed().json()["messages"]], ["Assignment"])
+        self.login("teacher")
+        self.assertEqual(feed().status_code, 403)
+        self.assertEqual(rpc("register_device_token"), 403)
+        self.login("student")
+        self.assertEqual(rpc("unregister_device_token"), 200)
+        self.assertEqual(feed().status_code, 403)
+
+    def test_read_scopes_and_nested_joins(self):
+        self.query("seat_assignments", code=403)
+        for role in Role.values:
+            self.login(role)
+            if role == Role.HOD:
+                self.query("courses",code=403)
+                continue
+            rows = self.query("courses", columns="course_code,departments:dept_id(dept_name)")
+            self.assertEqual(len(rows), 2 if role == Role.ADMIN else 1)
+            rows = self.query("student_enrollments", columns="*, courses!inner(course_name,departments(dept_name))")
+            self.assertEqual(rows[0]["courses"]["departments"]["dept_name"], "A")
+            self.assertEqual(self.client.get("/api/v1/campus/").status_code, 200)
+            self.query("profiles", columns="user_id,password", code=403)
+            self.query("profiles", filters=[["eq","user__password","x"]], code=403)
+        self.login("student")
+        self.assertEqual(self.query("students", filters=[["eq","student_id",self.people["student"].pk]])[0]
+                         ["student_id"], str(self.student.pk))
+        self.query("profiles","update",{"is_approved": True},[["eq","id",self.people["student"].pk]],code=403)
+        self.query("user_roles","insert",dict(role="admin",user_id=self.people["student"].user_id),code=403)
+
+    def test_directory_and_cross_department_denial(self):
+        self.login("department_admin")
+        row = self.query("courses", "insert", dict(course_code="A2", course_name="Basic", dept_id=self.a.pk))[0]
+        self.assertEqual(row["dept_id"], str(self.a.pk))
+        self.query("courses","insert",dict(course_code="B2", course_name="Basic", dept_id=self.b.pk),code=403)
+        self.assertEqual(self.query("courses","delete",filters=[["eq","course_id",self.other.pk]]),[])
+        self.assertTrue(Course.objects.filter(pk=self.other.pk).exists())
+        self.query("student_enrollments","insert",dict(course_id=self.other.pk,student_id=self.student.pk),code=403)
+
+    def test_teacher_to_student(self):
+        from .award_rolls import release_one
+        from .models import AwardRoll, Notification
+        def change(role, code=200, **data):
+            self.login(role)
+            res = self.client.post(URL+"award-rolls/", data, content_type="application/json")
+            self.assertEqual(res.status_code, code, res.content[:200])
+            return res.json().get("roll")
+        self.login("teacher")
+        item = dict(teacher_id=self.teacher.profile_id, student_id=self.student.pk, course_id=self.course.pk)
+        self.query("attendance","insert",dict(item, attendance_date=self.day, status="present"))
+        self.query("student_marks","upsert",[dict(item, id=uuid4(), semester=1, grade="A",total_marks=82)],code=403)
+        rows = [dict(student_id=self.student.pk, component_marks=[dict(name="Test",max=100,marks=72)])]
+        args = dict(course=self.course.pk,rows=rows)
+        roll = change("teacher",operation="save",revision=0,**args)
+        self.assertFalse(Mark.objects.exists())
+        self.assertEqual(change("teacher",operation="submit",revision=1,**args)["status"], "pending")
+        self.assertFalse(release_one())
+        self.login("student")
+        self.assertEqual(self.query("student_marks"),[])
+        self.assertEqual(self.query("attendance")[0]["status"], "present")
+        self.assertEqual(self.client.get(URL+"award-rolls/").status_code,403)
+        for role in ("student","department_admin","admin","teacher"):
+            change(role,403,operation="approve",id=roll["id"],revision=2)
+        self.login("hod")
+        self.assertEqual(self.client.get(URL+"award-rolls/",{"id":roll["id"]}).json()["roll"]["rows"][0]["grade"],"B+")
+        change("hod",operation="return",id=roll["id"],revision=2,feedback="Verify the test score")
+        from django.utils import timezone
+        from datetime import timedelta
+        later = timezone.now()+timedelta(hours=1)
+        change("teacher",operation="submit",revision=3,release_at=later.isoformat(),**args)
+        change("hod",409,operation="approve",id=roll["id"],revision=2)
+        change("hod",operation="approve",id=roll["id"],revision=4)
+        self.assertFalse(release_one())
+        self.assertFalse(Mark.objects.exists())
+        AwardRoll.objects.update(release_at=timezone.now()-timedelta(seconds=1))
+        self.assertTrue(release_one())
+        self.assertFalse(release_one())
+        self.login("student")
+        self.assertEqual(self.query("student_marks")[0]["total_marks"],72)
+        self.assertEqual(Notification.objects.filter(title="Marks published",user_id=self.people["student"].user_id).count(),1)
+        self.query("student_marks","insert",item,code=403)
+        change("teacher",operation="save",revision=6,**args)
+        self.assertEqual(Mark.objects.get().total_marks,72)
+
+    def test_hod_boundary_and_revoked_enrolment(self):
+        from .award_rolls import release_one
+        from .models import AwardRoll
+        def change(role, expected=200, **data):
+            self.login(role)
+            res = self.client.post(URL+"award-rolls/", data, content_type="application/json")
+            self.assertEqual(res.status_code, expected, res.content[:200])
+            return res.json().get("roll")
+        row = dict(student_id=self.student.pk, component_marks=[dict(name="Exam",max=100,marks=None)])
+        args = dict(course=self.course.pk,rows=[row],revision=0,operation="submit")
+        change("teacher",400,**args)
+        row["component_marks"][0]["marks"] = 104
+        change("teacher",400,**args)
+        row["component_marks"][0]["marks"] = 65
+        change("teacher",403,**dict(args,course=self.other.pk))
+        roll = change("teacher",**args)
+        head = self.people["hod"]
+        head.dept = self.b
+        head.save()
+        decision = dict(id=roll["id"],revision=1,operation="approve")
+        change("hod",403,**decision)
+        self.assertEqual(self.client.get(URL+"award-rolls/").json()["rolls"],[])
+        head.dept = self.a
+        head.save()
+        change("hod",**decision)
+        self.link.is_active = False
+        self.link.save()
+        self.assertTrue(release_one())
+        self.assertFalse(Mark.objects.exists())
+        self.assertEqual(AwardRoll.objects.get().status,"returned")
+
+    def test_individual_students_only_receive_their_own_marks(self):
+        from .award_rolls import release_one
+        from .models import Notification
+        user = User.objects.create_user(username="second")
+        Grant.objects.create(user=user,role=Role.STUDENT)
+        profile = Profile.objects.create(user=user,user_type=Role.STUDENT,full_name="Second",is_approved=True,dept=self.a)
+        other = Student.objects.create(dept=self.a,profile=profile,student_name="Second",student_enrollment_no="S2")
+        Enrollment.objects.create(course=self.course,student=other,is_active=True)
+        rows = [dict(student_id=s.pk,component_marks=[dict(name="Test",max=100,marks=n)])
+                for s,n in [(self.student,65),(other,98)]]
+        self.login("teacher")
+        response = self.client.post(URL+"award-rolls/",dict(operation="submit",course=self.course.pk,
+            revision=0,rows=rows),content_type="application/json")
+        self.assertEqual(response.status_code,200)
+        self.login("hod")
+        response = self.client.post(URL+"award-rolls/",dict(operation="approve",
+            id=response.json()["roll"]["id"],revision=1),content_type="application/json")
+        self.assertEqual(response.status_code,200)
+        self.assertTrue(release_one())
+        for learner,score in [(self.student,65),(other,98)]:
+            self.client.force_login(learner.profile.user)
+            self.assertEqual([r["total_marks"] for r in self.query("student_marks")],[score])
+            self.assertEqual(Notification.objects.filter(user_id=learner.profile.user_id,title="Marks published").count(),1)
+
+    def test_catalog_registration_and_reactivation(self):
+        elective = Course.objects.create(dept=self.a, semester=1, course_code="CS2", course_name="Elective")
+        self.login("student")
+        self.assertEqual(len(self.query("courses")), 2)
+        payload = dict(student_id=self.student.profile_id, course_id=elective.pk, is_active=True)
+        self.query("student_enrollments","insert",payload)
+        self.query("student_enrollments","insert",dict(payload,course_id=self.other.pk),code=403)
+        row = Enrollment.objects.get(course=elective)
+        for active in (False, True):
+            self.query("student_enrollments","update",{"is_active":active},[["eq","id",row.pk]])
+            row.refresh_from_db()
+            self.assertEqual(row.is_active, active)
+
+    def test_datesheet_normalization_move_and_failed_replacement(self):
+        self.login("admin")
+        self.course.course_code = "BTCS-100"
+        self.course.save()
+        venue = Venue.objects.create(dept=self.a, venue_name="New")
+        args = dict(p_session_id=self.session.pk, p_venue_id=venue.pk,
+                    p_exams=[{"course_code":"BT-100","exam_date":"2031-02-04"}])
+        def save():
+            return self.client.post(URL+"rpc/",dict(method="save_datesheet",args=args),content_type="application/json")
+        self.assertEqual(save().status_code, 200)
+        self.assertEqual(Datesheet.objects.get().venue_assigned_id,self.room.pk)
+        args["p_exams"][0]["course_code"]="missing"
+        self.assertEqual(save().status_code,400)
+        self.assertEqual(Datesheet.objects.get().exam_date,date(2031,2,4))
+        args["p_exams"]=[]
+        self.assertEqual(save().status_code,200)
+        self.assertFalse(Datesheet.objects.exists())
+
+    def test_coursework_files_and_submission(self):
+        self.login("teacher")
+        file = self.client.post(URL+"upload/", {"file": SimpleUploadedFile("problem.txt", b"study")})
+        path = file.json()["url"]
+        task = self.query("assignments", "insert", dict(title="Data", course_id=self.course.pk,
+            teacher_id=self.teacher.profile_id, due_date=timezone.localdate(), max_marks=20, file_url=path))[0]
+        review_url = URL+"submissions/?assignment="+str(task["id"])
+        other = Student.objects.create(dept=self.b, student_name="Outside", student_enrollment_no="B1")
+        Enrollment.objects.create(course=self.other, student=other, is_active=True)
+        self.assertEqual(self.client.get(review_url).json()["missing"], [{"name":"Sample","enrollment":"S1"}])
+        self.link.is_active = False
+        self.link.save()
+        self.assertEqual(self.client.get(review_url).json()["missing"], [])
+        self.link.is_active = True
+        self.link.save()
+        self.login("student")
+        self.assertEqual(self.client.get(path).content, b"study")
+        work = self.client.post(URL+"upload/", {"file": SimpleUploadedFile("answer.txt", b"my answer")}).json()["url"]
+        submission = self.query("assignment_submissions","insert",dict(assignment_id=task["id"],
+            student_id=self.people["student"].pk, file_url=work,status="submitted"))[0]
+        from .models import Notification
+        alerts = Notification.objects.filter(metadata__kind="submission")
+        self.assertEqual(alerts.get().user_id, self.teacher.profile.user_id)
+        self.assertEqual(alerts.get().metadata["assignment_id"], str(task["id"]))
+        url = URL+"submissions/?assignment="+str(task["id"])
+        self.assertEqual(self.client.get(url).status_code, 403)
+        import io
+        import pikepdf
+        output = io.BytesIO()
+        with pikepdf.Pdf.new() as document:
+            document.add_blank_page()
+            document.save(output)
+        data = output.getvalue()
+        revision = self.client.post(URL+"upload/", {"file": SimpleUploadedFile("revision.pdf", data),
+            "assignment_id": str(task["id"]), "submission_id": str(submission["id"])})
+        self.assertEqual(revision.status_code, 200, revision.content[:100])
+        new = revision.json()["url"]
+        self.assertEqual(alerts.count(), 2)
+        self.assertTrue(alerts.filter(title="Assignment resubmitted").exists())
+        self.login("teacher")
+        self.assertEqual(self.client.get(work).status_code, 403)
+        self.assertEqual(self.client.get(new).content, data)
+        self.assertEqual(self.client.get(new+"?preview=1")["Content-Type"], "application/pdf")
+        self.assertEqual(self.client.get(url).json()["missing"], [])
+        self.assertEqual(self.client.get(url+"&page=-1").status_code,400)
+        self.assertEqual(self.client.get(url+"&view=other").status_code,400)
+        page = self.client.get(url+"&view=ungraded&page=9").json()
+        self.assertEqual(page["totals"], dict(submitted=1, ungraded=1, missing=0))
+        self.assertEqual(page["page"],1)
+        self.assertEqual(self.client.get(url+"&view=missing").json()["data"], [])
+        item, = page["data"]
+        self.assertEqual((item["name"],item["filename"],item["url"]), ("Sample","revision.pdf",new))
+        grade = dict(id=item["id"], version=item["version"], marks="18.5", feedback="Clear diagram")
+        def publish(**changes):
+            return self.client.post(URL+"grade/", {**grade, **changes}, content_type="application/json").status_code
+        self.assertEqual(publish(marks="21"),400)
+        self.assertEqual(publish(marks="-1"),400)
+        self.assertEqual(publish(version="stale"),409)
+        self.assertEqual(publish(),200)
+        self.assertEqual(publish(),409)
+        notice = Notification.objects.get(metadata__kind="grade")
+        self.assertEqual(notice.user_id, self.student.profile.user_id)
+        self.assertNotIn("Clear diagram",notice.message)
+        self.assertNotIn("18.5",notice.message)
+        self.login("student")
+        self.assertEqual(publish(),403)
+        saved, = self.query("assignment_submissions")
+        self.assertEqual((saved["status"],float(saved["marks_obtained"]),saved["feedback"]),
+                         ("graded",18.5,"Clear diagram"))
+        self.query("assignment_submissions","update",dict(file_url=work),[["eq","id",item["id"]]],code=403)
+        self.query("assignment_submissions","delete",filters=[["eq","id",item["id"]]],code=403)
+        self.login("teacher")
+        self.assertEqual(len(self.query("assignment_submissions")), 1)
+        other = User.objects.create_user(username="second")
+        p = Profile.objects.create(user=other, user_type=Role.TEACHER, full_name="Other", dept=self.a, is_approved=True)
+        Grant.objects.create(user=other, role=Role.TEACHER)
+        Teaching.objects.create(teacher=Teacher.objects.create(profile=p, dept=self.a), course=self.course)
+        self.client.force_login(other)
+        self.assertEqual(publish(),403)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.client.get(new).status_code, 403)
+        self.assertEqual(self.query("user_notifications"), [])
+        self.client.logout()
+        self.assertEqual(self.client.get(new).status_code, 403)
+
+    def test_only_admin_provisions_hod_and_no_teacher_access(self):
+        account = dict(email="newhead@example.invalid", password=uuid4().hex,
+                       full_name="Department head", department=self.a.pk, role="hod")
+        def create():
+            return self.client.post(URL+"register/", account, content_type="application/json")
+        self.login("department_admin")
+        self.assertEqual(create().status_code,403)
+        self.login("admin")
+        self.assertEqual(create().status_code,200)
+        profile = Profile.objects.get(user__email=account["email"])
+        self.assertEqual((profile.dept_id, profile.user_type), (self.a.pk, Role.HOD))
+        self.assertEqual(list(Grant.objects.filter(user=profile.user).values_list("role",flat=True)), ["hod"])
+        self.client.force_login(profile.user)
+        self.assertEqual(self.client.get(URL+"award-rolls/").status_code,403)  # No second factor.
+        self.login("hod")
+        self.query("student_marks",code=403)
+        self.assertEqual(self.client.get("/api/v1/campus/").status_code,403)
+
+    def test_original_signup_and_admin_review(self):
+        email = "newteacher@example.invalid"
+        account = dict(email=email, password=uuid4().hex, full_name="Test Instructor",
+                       department=self.a.pk, role="teacher")
+        def send(path, fields):
+            return self.client.post("/api/v1/"+path, fields, content_type="application/json")
+        self.assertEqual(send("portal/register/",dict(account,role="hod")).status_code, 403)
+        self.assertEqual(send("portal/register/",dict(account,role="admin")).status_code, 403)
+        self.assertEqual(send("portal/register/",account).status_code, 200)
+        user = User.objects.get(email=email)
+        self.assertFalse(Grant.objects.filter(user=user).exists())
+        self.assertTrue(deliver_one())
+        self.assertEqual(send("auth/verify/", dict(token=mail.outbox[-1].body,email=email)).status_code,204)
+        self.login("admin")
+        roles = self.query("user_roles",filters=[["eq","role","teacher"]],columns="user_id, role")
+        self.assertIn(str(user.pk), [r["user_id"] for r in roles])
+        self.query("profiles","update",{"is_approved": True},[["eq","user_id",user.pk]],code=400)
+        teacher = Teacher.objects.create(dept=self.a, teacher_name="Test Instructor", teacher_email=email)
+        self.query("profiles","update",{"is_approved": True},[["eq","user_id",user.pk]])
+        teacher.refresh_from_db()
+        self.assertEqual(teacher.profile_id,user.profile.pk)
+        self.client.logout()
+        self.assertEqual(send("auth/login/",dict(email=email,password=account["password"])).status_code,204)
+        self.assertEqual(self.query("teachers",filters=[["eq","teacher_id",user.profile.pk]])[0]
+                         ["teacher_id"],str(teacher.pk))
+
+    def test_notices_resources_and_private_links(self):
+        self.login("teacher")
+        notice = self.query("notices","insert",dict(title="New class",content="Test",priority="normal",
+            target_audience="all_students",target_dept_id=self.a.pk,target_course_id=None))[0]
+        resource = self.query("resources","insert",dict(course_id=self.course.pk,resource_type="link",
+            file_url="https://example.invalid/class", title="Class"))[0]
+        self.login("student")
+        notice_data = self.query("notices",columns="*,profiles:teacher_id(full_name,user_type)")
+        self.assertEqual(notice_data[0]["profiles"]["full_name"], "teacher")
+        self.query("student_notice_reads","insert",dict(student_id=self.student.profile_id,notice_id=notice["id"]))
+        self.query("resource_bookmarks","insert",dict(student_id=self.student.profile_id,resource_id=resource["id"]))
+        self.assertEqual(len(self.query("resource_bookmarks")),1)
+        self.query("notices","update",dict(title="Forged"),[["eq","id",notice["id"]]],code=403)
+
+    def test_exam_import_and_library_history(self):
+        self.login("teacher")
+        item = dict(enrollment_no="S1", semester=1, programme="B.Tech", subject_code="CS1",
+                    cia_marks=20, ese_marks=55, total_marks=75, batch_id=uuid4(),
+                    uploaded_by=self.teacher.profile_id)
+        self.query("ese_results","insert",[item])
+        self.query("ese_results","insert",[dict(item,enrollment_no="unrelated")], code=403)
+        self.login("admin")
+        book = self.query("library_books","insert",dict(title="Systems",author="Demo",
+                                                       total_copies=1,available_copies=1))[0]
+        res = self.client.post("/api/v1/campus/?department="+str(self.a.pk),
+            dict(action="issue",values=dict(book=book["id"],student=str(self.student.pk),
+                due="2099-01-01")),content_type="application/json")
+        self.assertEqual(res.status_code,200)
+        self.login("student")
+        self.assertEqual(self.query("ese_results",filters=[["ilike","enrollment_no","s1"]])[0]["total_marks"],75)
+        loan = self.query("book_issues",columns="*,library_books:book_id(title,author)")[0]
+        self.assertEqual(loan["library_books"]["title"],"Systems")
+        self.assertFalse(self.query("library_books",filters=[["gt","available_copies",0]]))
+
+    def test_library_requests_are_scoped_and_do_not_change_stock(self):
+        from .models import Book, Notification
+        self.login("student")
+        book = Book.objects.create(title="Test", author="Synthetic", total_copies=1, available_copies=1)
+        for _ in range(2):
+            response = self.client.post(URL+"library/", dict(operation="Request", id=book.pk),
+                                        content_type="application/json")
+            self.assertEqual(response.status_code, 200)
+        self.assertEqual(Notification.objects.get().user_id, self.people["department_admin"].user_id)
+        book.refresh_from_db()
+        self.assertEqual(book.available_copies, 1)
+        self.login("teacher")
+        self.assertEqual(self.client.post(URL+"library/", dict(operation="Request", id=book.pk),
+            content_type="application/json").status_code, 403)
+
+    def test_department_library_decision_and_student_receipt(self):
+        from .models import Book, Loan, Notification, LibraryRequest
+        book = Book.objects.create(title="Test", author="Synthetic", total_copies=1, available_copies=1)
+        self.login("student")
+        def post(action, **payload):
+            return self.client.post(URL+action+"/", payload, content_type="application/json")
+        self.assertEqual(post("library", operation="Request", id=book.pk).status_code, 200)
+        pk = LibraryRequest.objects.get().pk
+        self.assertEqual(self.client.get(URL+"library-requests/").status_code, 403)
+        self.login("teacher")
+        self.assertEqual(post("library-requests", id=pk, decision="reject").status_code, 403)
+        self.login("department_admin")
+        self.assertEqual(len(self.client.get(URL+"library-requests/").json()["data"]), 1)
+        from datetime import timedelta
+        for operation in ("Request", "Renew", "Return"):
+            if operation != "Request":
+                self.login("student")
+                self.assertEqual(post("library", operation=operation, id=Loan.objects.get().pk).status_code, 200)
+                pk = LibraryRequest.objects.get(decision="pending").pk
+                self.login("department_admin")
+            due = timezone.localdate()+timedelta(days=30 if operation=="Renew" else 14)
+            self.assertEqual(post("library-requests", id=pk, decision="approve", due=due).status_code, 200)
+            self.assertEqual(post("library-requests", id=pk, decision="approve", due=due).status_code, 403)
+            book.refresh_from_db()
+            self.assertEqual(book.available_copies, int(operation=="Return"))
+        self.assertEqual(Notification.objects.filter(user_id=self.people["student"].user_id).count(), 3)
+
+    def test_teacher_leave_review(self):
+        self.login("teacher")
+        item = self.query("leave_applications","insert",dict(start_date=self.day, end_date=self.day,
+            leave_type="personal",reason="Private reason"))[0]
+        self.login("department_admin")
+        alert, = self.query("user_notifications")
+        self.assertNotIn("Private reason",alert["message"])
+        self.query("leave_applications","update",dict(status="approved"),[["eq","id",item["id"]]])
+        self.login("teacher")
+        self.assertEqual(self.query("leave_applications")[0]["status"],"approved")
+        self.assertEqual(self.query("user_notifications")[0]["title"],"Leave decision")
+
+    def test_legacy_sheets(self):
+        def send(data, name="input.csv"):
+            return self.client.post(URL+"sheet/", {"file": SimpleUploadedFile(name,data)})
+        self.login("student")
+        self.assertEqual(send(b"title\nExample").status_code,403)
+        self.login("admin")
+        response = send(b'code,name\n001,"A, B"')
+        self.assertEqual(response.json()["data"],[{"code":"001","name":"A, B"}])
+        self.assertEqual(send(b"a,a\n1,2").status_code,400)
+        self.assertEqual(send(b"bad format","invalid.xls").status_code,400)
+
+    def test_leave_request_and_review(self):
+        self.login("student")
+        item = self.query("leave_applications","insert",dict(applicant_id=self.people["student"].pk,
+            applicant_type="student", start_date=self.day,end_date=self.day,leave_type="medical",reason="Test"))[0]
+        self.login("teacher")
+        self.query("leave_applications","update",dict(status="approved"),[["eq","id",item["id"]]])
+        self.login("student")
+        self.assertEqual(self.query("leave_applications")[0]["status"], "approved")
+        self.login("teacher")
+        self.query("leave_applications", "update", dict(status="revoked"), [["eq","id",item["id"]]])
+        self.login("student")
+        self.assertEqual(self.query("leave_applications")[0]["status"], "revoked")
+
+    def test_publish_replay_and_anonymous_access(self):
+        self.login("department_admin")
+        payload = dict(method="save_seating",args=dict(p_exam_date=self.day,p_seats=self.plan),revisions={})
+        def post():
+            return self.client.post(URL+"rpc/", payload, content_type="application/json").status_code
+        self.assertEqual(post(), 200)
+        self.assertEqual(post(), 409)
+        payload["revisions"] = {str(self.a.pk): 1}
+        payload["args"]["p_seats"] = self.plan*2
+        self.assertEqual(post(), 400)
+        self.assertEqual(History.objects.count(), 1)
+        ident = Seat.objects.get().pk
+        payload["args"]["p_seats"] = [dict(self.plan[0], column_number=2, seat_label="R1C2")]
+        self.assertEqual(post(),200)
+        self.assertEqual(Seat.objects.get().pk,ident)
+        self.login("student")
+        self.assertEqual(self.query("seat_assignments")[0]["seat_label"], "R1C2")
+        self.assertEqual(post(), 403)
+        self.client.logout()
+        self.assertEqual(post(), 403)
+        self.query("seat_assignments", code=403)
+        self.login("department_admin")
+        filters=[["eq","exam_date",self.day]]
+        self.query("seat_assignments","delete",filters=filters,revisions={str(self.a.pk):1},code=409)
+        self.query("seat_assignments","delete",filters=filters,revisions={str(self.a.pk):2})
+        self.assertFalse(Seat.objects.exists())
+        self.assertEqual(History.objects.count(),3)
+
+
+class ConcurrentSeating(TransactionTestCase):
+    def test_same_revision_has_one_winner(self):
+        roster(self)
+        start = Barrier(2, timeout=10)
+        def attempt():
+            close_old_connections()
+            try:
+                start.wait()
+                with transaction.atomic():
+                    save_plan(Scope(self.people["department_admin"]), self.day, self.plan, {})
+                return "committed"
+            except StalePlan:
+                return "stale"
+            finally:
+                connections.close_all()
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(lambda i: attempt(), range(2)))
+        self.assertCountEqual(results, ["committed", "stale"])
+        self.assertEqual(Seat.objects.count(), 1)
+        self.assertEqual(History.objects.count(), 1)

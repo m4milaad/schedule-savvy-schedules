@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { supabase } from '@/integrations/supabase/client';
+import { awardRolls, releaseText, statusText, type Roll } from '@/lib/awardRolls';
 import type { Json } from '@/integrations/supabase/types';
 import { useToast } from '@/hooks/use-toast';
 import { Download, Upload, Save, FileSpreadsheet, Edit, Lock, SlidersHorizontal, Plus } from 'lucide-react';
@@ -37,8 +38,15 @@ interface StudentMark {
 }
 
 export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
+  const reviewEnabled = import.meta.env.VITE_ACADEX_BACKEND === 'v1';
+  const [roll, setRoll] = useState<Roll | null>(null);
+  const [scheduled, setScheduled] = useState(false);
+  const [when, setWhen] = useState('');
+  const currentCourse = React.useRef('');
+  const frozen = roll?.status === 'pending' || roll?.status === 'approved';
   const [selectedCourse, setSelectedCourse] = useState('');
   const [marks, setMarks] = useState<StudentMark[]>([]);
+  const [lockedRows, setLockedRows] = useState<Set<string>>(new Set());
   const [scheme, setScheme] = useState<AwardComponent[]>([]);
   // Component picker: null = closed; confirming = showing the summary before it is applied.
   const [draft, setDraft] = useState<AwardComponent[] | null>(null);
@@ -54,6 +62,12 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
 
   useEffect(() => {
     if (selectedCourse) {
+      currentCourse.current = selectedCourse;
+      setRoll(null);
+      setMarks([]);
+      setScheme([]);
+      setScheduled(false);
+      setWhen('');
       loadMarks();
     }
   }, [selectedCourse]);
@@ -80,13 +94,17 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
       if (enrollError) throw enrollError;
 
       // Get existing marks
-      const { data: existingMarks, error: marksError } = await supabase
+      const { data: published, error: marksError } = await supabase
         .from('student_marks')
         .select('*')
         .eq('course_id', selectedCourse)
         .eq('teacher_id', teacherId);
 
       if (marksError) throw marksError;
+      const current = reviewEnabled ? (await awardRolls('?course=' + selectedCourse)).roll : null;
+      if (selectedCourse !== currentCourse.current) return;
+      setRoll(current);
+      const existingMarks = current?.rows ?? published;
 
       // The course's components are whatever its saved rows use; a course with none yet gets the picker.
       const saved = existingMarks?.[0];
@@ -96,7 +114,7 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
         const existing = existingMarks?.find(m => m.student_id === e.student_id);
 
         return {
-          id: existing?.id,
+          id: existing && 'id' in existing ? existing.id : undefined,
           student_id: e.student_id || '',
           student_name: student?.student_name || 'Unknown',
           enrollment_no: student?.student_enrollment_no || 'N/A',
@@ -121,7 +139,7 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
         variant: 'destructive',
       });
     } finally {
-      setLoading(false);
+      if (selectedCourse === currentCourse.current) setLoading(false);
     }
   };
 
@@ -182,13 +200,13 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
     ? scheme.filter(c => !draft.some(d => d.name === c.name) && marks.some(m => m.scores[c.name] != null)).map(c => c.name)
     : [];
 
-  const saveMarks = async () => {
+  const saveMarks = async (operation: 'save' | 'submit' | 'withdraw' = 'save') => {
     if (!selectedCourse) return;
     const over = marks.find(m => scheme.some(c => {
       const v = m.scores[c.name];
       return v != null && (Number.isNaN(v) || v < 0 || v > c.max);
     }));
-    if (over) {
+    if (over && operation !== 'withdraw') {
       toast({
         title: 'Marks out of range',
         description: `${over.student_name}: each mark must be between 0 and the component's maximum`,
@@ -199,6 +217,20 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
     setSaving(true);
 
     try {
+      if (reviewEnabled) {
+        if (operation === 'submit' && scheduled && (!when || !(new Date(when).getTime() > Date.now())))
+          throw new Error('Choose a future release time.');
+        const { roll: updated } = await awardRolls('', {
+          operation, course: selectedCourse, revision: roll?.revision ?? 0,
+          release_at: operation === 'submit' && scheduled ? new Date(when).toISOString() : null,
+          rows: marks.map(m => ({ student_id: m.student_id, component_marks: toStored(scheme, m.scores) })),
+        });
+        if (selectedCourse === currentCourse.current) {
+          setRoll(updated);
+          toast({ title: operation === 'save' ? 'Draft saved' : operation === 'submit' ? 'Submitted to HOD' : 'Submission withdrawn' });
+        }
+        return;
+      }
       const semester = (course?.semester as number) || 1;
 
       // One statement, so a failure can't leave some students on the old components and some on the new.
@@ -494,7 +526,7 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
                   variant="outline"
                   size="sm"
                   onClick={() => openPicker(scheme.length ? scheme : DEFAULT_SCHEME)}
-                  disabled={loading}
+                  disabled={loading || frozen || saving}
                 >
                   <SlidersHorizontal className="w-4 h-4 mr-2" />
                   Components
@@ -509,7 +541,7 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
                   Template
                 </Button>
                 <Label htmlFor="marks-upload" className="cursor-pointer">
-                  <Button variant="outline" size="sm" asChild disabled={scheme.length === 0}>
+                  <Button variant="outline" size="sm" asChild disabled={scheme.length === 0 || frozen || saving}>
                     <span>
                       <Upload className="w-4 h-4 mr-2" />
                       Upload
@@ -521,7 +553,7 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
                   type="file"
                   accept=".xlsx,.xls"
                   onChange={handleFileUpload}
-                  disabled={scheme.length === 0}
+                  disabled={scheme.length === 0 || frozen || saving}
                   className="hidden"
                 />
                 <Button
@@ -537,6 +569,35 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
             )}
           </div>
         </CardHeader>
+        {reviewEnabled && selectedCourse && !loading && marks.length > 0 && scheme.length > 0 && (
+          <section className="space-y-3 border-y bg-muted/30 p-4" aria-label="Release marks">
+            <div className="flex flex-wrap items-center gap-3">
+              <Badge variant="secondary">{statusText[roll?.status ?? 'draft']}</Badge>
+              <span className="text-sm">{roll ? releaseText(roll) : 'Save privately or submit the entire roll for review.'}</span>
+              {frozen && <Button variant="outline" size="sm" disabled={saving} onClick={loadMarks}>Refresh status</Button>}
+            </div>
+            {roll?.feedback && <p className="text-sm font-medium">Review note: {roll.feedback}</p>}
+            {frozen ? (
+              <Button variant="outline" disabled={saving} onClick={() => saveMarks('withdraw')}>Withdraw to edit</Button>
+            ) : (
+              <div className="flex flex-wrap items-end gap-3">
+                <label className="grid gap-1 text-sm">Release
+                  <select aria-label="Release" className="h-10 rounded-md border bg-background px-3" value={scheduled ? 'later' : 'approval'}
+                    onChange={e => setScheduled(e.target.value === 'later')}>
+                    <option value="approval">After HOD approval</option>
+                    <option value="later">Schedule after approval</option>
+                  </select>
+                </label>
+                {scheduled && <label className="grid gap-1 text-sm">Release time ({Intl.DateTimeFormat().resolvedOptions().timeZone})
+                  <Input type="datetime-local" step="1" value={when} onChange={e => setWhen(e.target.value)} />
+                </label>}
+                <Button variant="outline" disabled={saving} onClick={() => saveMarks()}>Save draft</Button>
+                <Button disabled={saving} onClick={() => saveMarks('submit')}>Submit to HOD</Button>
+              </div>
+            )}
+            <p className="text-xs text-muted-foreground">Each student sees only their own released marks. Late approval releases marks after approval. Corrections need a new review.</p>
+          </section>
+        )}
         <CardContent className="p-0">
           {!selectedCourse ? (
             <div className="py-14 text-center">
@@ -601,6 +662,7 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
                             type="number"
                             min="0"
                             max={c.max}
+                            readOnly={frozen || saving || lockedRows.has(selectedCourse + mark.student_id)}
                             aria-label={`${mark.student_name} ${c.name}`}
                             value={mark.scores[c.name] ?? ''}
                             onChange={(e) => handleMarkChange(index, c.name, e.target.value)}
@@ -623,22 +685,34 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={saveMarks}
-                            disabled={saving}
+                            aria-label={reviewEnabled ? 'Save entire roll as draft' : 'Save marks'}
+                            onClick={() => saveMarks()}
+                            disabled={saving || frozen}
                           >
                             <Save className="w-4 h-4" />
                           </Button>
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => {}}
+                            aria-label={`Edit marks for ${mark.student_name}`}
+                            onClick={event => {
+                              const next = new Set(lockedRows);
+                              next.delete(selectedCourse + mark.student_id);
+                              setLockedRows(next);
+                              event.currentTarget.closest('tr')?.querySelector('input')?.focus();
+                            }}
                           >
                             <Edit className="w-4 h-4" />
                           </Button>
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => {}}
+                            aria-label={`Prevent accidental edits to ${mark.student_name} in this tab`}
+                            aria-pressed={lockedRows.has(selectedCourse + mark.student_id)}
+                            onClick={() => {
+                              setLockedRows(new Set(lockedRows).add(selectedCourse + mark.student_id));
+                              toast({ title: 'Row locked in this tab', description: 'Use Edit to resume typing. Save changes separately.' });
+                            }}
                           >
                             <Lock className="w-4 h-4" />
                           </Button>

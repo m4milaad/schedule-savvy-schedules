@@ -8,7 +8,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, User, Lock } from 'lucide-react';
 import { ThemeColorPicker } from '@/components/ThemeColorPicker';
-import { LoadingScreen } from '@/components/ui/loading-screen';import logger from '@/lib/logger';
+import { LoadingScreen } from '@/components/ui/loading-screen';
+import logger from '@/lib/logger';
 
 
 interface Department {

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
 import { AdminPanel, RowActions } from "./AdminPanel";
 import { Input } from "@/components/ui/input";
@@ -576,6 +576,7 @@ export const TeachersTab = ({ teachers, departments, onRefresh }: TeachersTabPro
                                                 variant="ghost"
                                                 size="sm"
                                                 className="h-4 w-4 p-0 ml-1 hover:bg-destructive/20"
+                                                aria-label={`Remove ${tc.course_code}`}
                                                 onClick={() => handleRemoveCourse(tc.id, tc.course_code)}
                                             >
                                                 <X className="h-3 w-3" />
@@ -602,7 +603,7 @@ export const TeachersTab = ({ teachers, departments, onRefresh }: TeachersTabPro
                                         ))}
                                     </SelectContent>
                                 </Select>
-                                <Button onClick={handleAssignCourse} disabled={!selectedCourseId}>
+                                <Button aria-label="Assign course" onClick={handleAssignCourse} disabled={!selectedCourseId}>
                                     <Plus className="w-4 h-4" />
                                 </Button>
                             </div>

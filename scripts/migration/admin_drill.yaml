@@ -1,0 +1,17 @@
+services:
+  migrate:
+    image: acadex-migrate
+  edge:
+    ports: !reset []
+  portal:
+    image: acadex-portal
+    ports: !override ["127.0.0.1:8193:80"]
+  worker:
+    image: acadex-worker
+  ai:
+    image: acadex-ai
+  planner:
+    image: acadex-planner
+  backend:
+    image: acadex-backend
+    ports: !reset []

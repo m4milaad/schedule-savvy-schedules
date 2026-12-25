@@ -1,4 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { FilePreview } from '@/components/FilePreview';
+import { UploadMotion } from '@/components/UploadMotion';
+import { uploadCourseFile } from '@/integrations/django/client';
+import React,{ useState, useEffect } from 'react';
 import { TabLoader } from '@/components/ui/loading-screen';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -7,10 +10,9 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Progress } from '@/components/ui/progress';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
-import { Plus, Trash2, Edit, Download, Eye, FileText, Video, Presentation, File, Upload, X, Check } from 'lucide-react';
+import { Plus, Trash2, Edit, Download, Eye, FileText, Video, Presentation, File } from 'lucide-react';
 import logger from '@/lib/logger';
 import { getErrorMessage } from '@/lib/utils';
 import type { TeacherCourse } from '@/types/database';
@@ -32,7 +34,7 @@ export const ResourcesTab: React.FC<ResourcesTabProps> = ({ teacherId, courses }
   const [editingResource, setEditingResource] = useState<Resource | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+
   const { toast } = useToast();
 
   // Form state
@@ -58,7 +60,7 @@ export const ResourcesTab: React.FC<ResourcesTabProps> = ({ teacherId, courses }
         .from('resources')
         .select(`
           *,
-          courses:course_id (course_code, course_name)
+          course:course_id (course_code, course_name)
         `)
         .eq('teacher_id', teacherId)
         .order('created_at', { ascending: false });
@@ -92,17 +94,11 @@ export const ResourcesTab: React.FC<ResourcesTabProps> = ({ teacherId, courses }
     setShowForm(false);
   };
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 50 * 1024 * 1024) { // 50MB limit for resources
-        toast({
-          title: 'Error',
-          description: 'File size must be less than 50MB',
-          variant: 'destructive',
-        });
-        return;
-      }
+  const chooseFile = (file:File|null) => {
+    setUploadComplete(false);
+    setUploadProgress(0);
+    if(!file){setSelectedFile(null);setFileName("");setFileSize(0);return;}
+    {
       setSelectedFile(file);
       setFileName(file.name);
       setFileSize(file.size);
@@ -128,16 +124,17 @@ export const ResourcesTab: React.FC<ResourcesTabProps> = ({ teacherId, courses }
       const fileExt = selectedFile.name.split('.').pop();
       const uniqueFileName = `${teacherId}/${courseId}/${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
 
-      // Simulate progress
-      const progressInterval = setInterval(() => {
-        setUploadProgress((prev) => Math.min(prev + 10, 90));
-      }, 100);
-
+      if(import.meta.env.VITE_ACADEX_BACKEND==="v1"){
+        const url=await uploadCourseFile(selectedFile,setUploadProgress);
+        setFileUrl(url);
+        setUploadComplete(true);
+        return url;
+      }
       const { error } = await supabase.storage
         .from('resources')
         .upload(uniqueFileName, selectedFile);
 
-      clearInterval(progressInterval);
+
 
       if (error) throw error;
 
@@ -360,71 +357,8 @@ export const ResourcesTab: React.FC<ResourcesTabProps> = ({ teacherId, courses }
               {/* File Upload Section */}
               <div className="space-y-2">
                 <Label>Upload File</Label>
-                <div
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      if (!uploading) fileInputRef.current?.click();
-                    }
-                  }}
-                  className={`border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors ${
-                    uploading ? 'border-primary bg-primary/5' : uploadComplete ? 'border-green-500 bg-green-50 dark:bg-green-950/20' : 'hover:border-primary'
-                  }`}
-                  onClick={() => !uploading && fileInputRef.current?.click()}
-                >
-                  {uploading ? (
-                    <div className="space-y-2">
-                      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto" />
-                      <p className="text-sm text-muted-foreground">Uploading {fileName}...</p>
-                      <Progress value={uploadProgress} className="h-2" />
-                    </div>
-                  ) : selectedFile || uploadComplete ? (
-                    <div className="flex items-center justify-center gap-2">
-                      {uploadComplete ? (
-                        <Check className="h-8 w-8 text-green-500" />
-                      ) : (
-                        <FileText className="h-8 w-8 text-primary" />
-                      )}
-                      <div className="text-left">
-                        <p className={`font-medium ${uploadComplete ? 'text-green-600' : ''}`}>{fileName}</p>
-                        <p className="text-xs text-muted-foreground">{formatFileSize(fileSize)}</p>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedFile(null);
-                          setFileName('');
-                          setFileSize(0);
-                          setUploadComplete(false);
-                        }}
-                      >
-                        <X className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  ) : (
-                    <>
-                      <Upload className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
-                      <p className="text-sm text-muted-foreground">
-                        Click to upload or drag and drop
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        PDF, DOC, PPT, MP4, etc. (Max 50MB)
-                      </p>
-                    </>
-                  )}
-                </div>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".pdf,.doc,.docx,.ppt,.pptx,.mp4,.mov,.avi,.webm,.txt,.xlsx,.xls"
-                  onChange={handleFileSelect}
-                  className="hidden"
-                />
+                <UploadMotion file={selectedFile} change={chooseFile} progress={uploadProgress} busy={uploading}
+                  limit={import.meta.env.VITE_ACADEX_BACKEND==="v1"?20:50} accept={import.meta.env.VITE_ACADEX_BACKEND === "v1" ? ".pdf,.docx,.pptx,.mp4,.mov,.avi,.webm,.txt,.xlsx" : ".pdf,.doc,.docx,.ppt,.pptx,.mp4,.mov,.avi,.webm,.txt,.xlsx,.xls"}/>
               </div>
 
               {/* Or use external URL */}
@@ -560,7 +494,8 @@ export const ResourcesTab: React.FC<ResourcesTabProps> = ({ teacherId, courses }
                       <td className="linear-td">
                         <div className="flex justify-end gap-1">
                           {resource.file_url && (
-                            <Button
+                            resource.file_url.startsWith("/api/v1/portal/file/") ? <FilePreview icon url={resource.file_url}/> :
+                                  <Button
                               variant="ghost"
                               size="icon"
                               onClick={() => window.open(resource.file_url, '_blank')}

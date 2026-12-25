@@ -1648,7 +1648,7 @@ export type Database = {
       save_seating: { Args: { p_exam_date: string; p_seats: Json }; Returns: undefined }
     }
     Enums: {
-      app_role: "admin" | "department_admin" | "student" | "teacher"
+      app_role: "admin" | "department_admin" | "student" | "teacher" | "hod"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1779,7 +1779,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "department_admin", "student", "teacher"],
+      app_role: ["admin", "department_admin", "student", "teacher", "hod"],
     },
   },
 } as const

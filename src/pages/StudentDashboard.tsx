@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -151,6 +151,18 @@ const StudentDashboard = () => {
   const [showCompletionBanner, setShowCompletionBanner] = useState(true);
   const [studentData, setStudentData] = useState<Pick<Tables<'students'>, 'student_enrollment_no' | 'abc_id' | 'student_address' | 'contact_no'> | null>(null);
   const [activeTab, setActiveTab] = useState<TabValue>('notices');
+  useEffect(() => {
+    const destinations: Record<string, TabValue> = {
+      enrollment: "courses", marks: "marks", attendance: "courses", seat: "exams", result: "ese-result",
+      library: "library", leave: "leave", Assignment: "assignments", Resource: "resources", Notice: "notices",
+    };
+    const open = (event: Event) => {
+      const tab = destinations[(event as CustomEvent<string>).detail];
+      if (tab && TAB_VALUES.includes(tab as typeof TAB_VALUES[number])) setActiveTab(tab);
+    };
+    window.addEventListener("acadex:open-update", open);
+    return () => window.removeEventListener("acadex:open-update", open);
+  }, []);
   const [showShortcutsHelp, setShowShortcutsHelp] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -166,6 +178,15 @@ const StudentDashboard = () => {
 
   // Toast new notifications (exams, seats, leave, assignments, attendance)
   useRealtimeNotifications({ userId: user?.id });
+  const [requestedGrade, setRequestedGrade] = useState<{id:string}>();
+  useEffect(() => {
+    const review=(event:Event)=>{
+      setActiveTab("assignments");
+      setRequestedGrade({id:(event as CustomEvent<string>).detail});
+    };
+    window.addEventListener("acadex:feedback",review);
+    return ()=>window.removeEventListener("acadex:feedback",review);
+  },[]);
 
   // Keyboard shortcuts
   const navigateToTab = useCallback((index: number) => {
@@ -208,7 +229,10 @@ const StudentDashboard = () => {
 
   useEffect(() => {
     if (profile) {
+      const refreshCourses = () => void Promise.all([loadEnrollments(), loadAvailableCourses(), loadExamSchedule()]);
       loadStudentData();
+      window.addEventListener("acadex:enrollment", refreshCourses);
+      return () => window.removeEventListener("acadex:enrollment", refreshCourses);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile]);
@@ -604,7 +628,7 @@ const StudentDashboard = () => {
       case "resources":
         return <StudentResourcesTab studentId={profile?.id || ''} />;
       case "assignments":
-        return <StudentAssignmentsTab studentId={profile?.id || ''} />;
+        return <StudentAssignmentsTab studentId={profile?.id || ''} requestedGrade={requestedGrade} />;
       case "library":
         return <StudentLibraryTab studentId={profile?.id || ''} />;
       case "leave":

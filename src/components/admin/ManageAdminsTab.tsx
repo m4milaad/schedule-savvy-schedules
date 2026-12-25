@@ -1,3 +1,4 @@
+import { newPasswordMinimum } from '@/lib/passwordPolicy';
 import React, { useState, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
 import { AdminPanel, TableSkeleton } from "./AdminPanel";
@@ -49,7 +50,7 @@ export const ManageAdminsTab = () => {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [fullName, setFullName] = useState('');
-    const [role, setRole] = useState<'admin' | 'department_admin' | 'teacher'>('department_admin');
+    const [role, setRole] = useState<'admin' | 'department_admin' | 'teacher' | 'hod'>('department_admin');
     const [deptId, setDeptId] = useState('');
     const [departments, setDepartments] = useState<{ dept_id: string; dept_name: string }[]>([]);
     const [creating, setCreating] = useState(false);
@@ -95,7 +96,7 @@ export const ManageAdminsTab = () => {
             const { data: roleData, error: roleError } = await supabase
                 .from('user_roles')
                 .select('user_id, role')
-                .in('role', ['admin', 'department_admin']);
+                .in('role', import.meta.env.VITE_ACADEX_BACKEND === 'v1' ? ['admin', 'department_admin', 'hod'] : ['admin', 'department_admin']);
 
             if (roleError) throw roleError;
 
@@ -203,16 +204,16 @@ export const ManageAdminsTab = () => {
             return;
         }
 
-        if (password.length < 12) {
+        if (password.length < newPasswordMinimum(12)) {
             toast({
                 title: "Error",
-                description: "Password must be at least 12 characters long",
+                description: `Password must be at least ${newPasswordMinimum(12)} characters long`,
                 variant: "destructive",
             });
             return;
         }
 
-        if ((role === 'department_admin' || role === 'teacher') && !deptId) {
+        if ((role !== 'admin') && !deptId) {
             toast({
                 title: "Error",
                 description: "Please select a department",
@@ -230,6 +231,7 @@ export const ManageAdminsTab = () => {
                 options: {
                     data: {
                         full_name: fullName.trim(),
+                        ...(import.meta.env.VITE_ACADEX_BACKEND === "v1" ? { user_type: role, dept_id: deptId || null } : {}),
                     },
                 },
             });
@@ -242,33 +244,35 @@ export const ManageAdminsTab = () => {
 
             const roleToAssign = role;
 
-            const { error: roleError } = await supabase
-                .from('user_roles')
-                .insert({
-                    user_id: authData.user.id,
-                    role: roleToAssign,
-                });
+            if (import.meta.env.VITE_ACADEX_BACKEND !== "v1" && roleToAssign !== 'hod') {
+                const { error: roleError } = await supabase
+                    .from('user_roles')
+                    .insert({
+                        user_id: authData.user.id,
+                        role: roleToAssign,
+                    });
 
-            if (roleError) throw roleError;
+                if (roleError) throw roleError;
 
-            const { error: profileError } = await supabase
-                .from('profiles')
-                .upsert({
-                    user_id: authData.user.id,
-                    email: email.trim(),
-                    full_name: fullName.trim(),
-                    user_type: roleToAssign,
-                    is_approved: roleToAssign === 'admin',
-                    dept_id: roleToAssign === 'admin' ? null : deptId,
-                });
+                const { error: profileError } = await supabase
+                    .from('profiles')
+                    .upsert({
+                        user_id: authData.user.id,
+                        email: email.trim(),
+                        full_name: fullName.trim(),
+                        user_type: roleToAssign,
+                        is_approved: roleToAssign === 'admin',
+                        dept_id: roleToAssign === 'admin' ? null : deptId,
+                    });
 
-            if (profileError) {
-                logger.error('Profile error:', profileError);
+                if (profileError) {
+                    logger.error('Profile error:', profileError);
+                }
             }
 
             toast({
                 title: "Success",
-                description: `${roleToAssign === 'teacher' ? 'Teacher' : 'Admin'} user created successfully`,
+                description: `${roleToAssign === 'hod' ? 'HOD' : roleToAssign === 'teacher' ? 'Teacher' : 'Admin'} user created successfully`,
             });
 
             setEmail('');
@@ -424,7 +428,7 @@ export const ManageAdminsTab = () => {
                                     />
                                 </div>
                                 <div>
-                                    <Label htmlFor="password">Password * (min 12 chars)</Label>
+                                    <Label htmlFor="password">Password * (min {newPasswordMinimum(12)} chars)</Label>
                                     <Input
                                         id="password"
                                         type="password"
@@ -442,12 +446,13 @@ export const ManageAdminsTab = () => {
                                         </SelectTrigger>
                                         <SelectContent>
                                             <SelectItem value="department_admin">Department Admin</SelectItem>
+                      {import.meta.env.VITE_ACADEX_BACKEND === 'v1' && <SelectItem value="hod">Head of Department</SelectItem>}
                                             <SelectItem value="admin">Super Admin</SelectItem>
                                             <SelectItem value="teacher">Teacher</SelectItem>
                                         </SelectContent>
                                     </Select>
                                 </div>
-                                {(role === 'department_admin' || role === 'teacher') && (
+                                {(role !== 'admin') && (
                                     <div>
                                         <Label htmlFor="department">Department *</Label>
                                         <Select value={deptId} onValueChange={setDeptId}>
@@ -505,7 +510,7 @@ export const ManageAdminsTab = () => {
                                         </td>
                                         <td className="linear-td hidden md:table-cell">
                                             <Badge variant="secondary">
-                                                {user.role === 'admin' ? 'Super Admin' : user.role === 'department_admin' ? 'Dept Admin' : 'Teacher'}
+                                                {user.role === 'hod' ? 'Head of Department' : user.role === 'admin' ? 'Super Admin' : user.role === 'department_admin' ? 'Dept Admin' : 'Teacher'}
                                             </Badge>
                                         </td>
                                         <td className="linear-td hidden lg:table-cell text-sm text-muted-foreground">

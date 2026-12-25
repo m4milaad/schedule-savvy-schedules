@@ -35,7 +35,6 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
   description,
   userLabel,
   userId,
-  onLogout,
   onRefresh,
   onOpenSidebar,
   onOpenProfile,

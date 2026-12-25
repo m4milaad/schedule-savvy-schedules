@@ -1,0 +1,2181 @@
+{
+  "roles": [
+    "admin",
+    "department_admin",
+    "student",
+    "teacher"
+  ],
+  "tables": {
+    "assignment_submissions": {
+      "columns": {
+        "assignment_id": {
+          "nullable": false,
+          "type": "uuid"
+        },
+        "created_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "feedback": {
+          "nullable": true,
+          "type": "text"
+        },
+        "file_url": {
+          "nullable": true,
+          "type": "text"
+        },
+        "id": {
+          "default_sha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+          "nullable": false,
+          "type": "uuid"
+        },
+        "marks_obtained": {
+          "nullable": true,
+          "type": "numeric"
+        },
+        "status": {
+          "check_sha256": "978df5c4b7875c9e08efabfd0262a6f9df0929b8e88f35ea53356cbeb2f5af4e",
+          "default_sha256": "aee29c7c36eede1c9e40442cc90d3b1039d93e021dc57c10a211a5c82d08dcfd",
+          "nullable": true,
+          "type": "varchar"
+        },
+        "student_id": {
+          "nullable": false,
+          "type": "uuid"
+        },
+        "submission_date": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "updated_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        }
+      },
+      "policies": [
+        {
+          "command": "ALL",
+          "sha256": "5bbcac8b2c1ca744e026ac3c9f9370c9071ccf5c24bfd0ab48725a6102fa09ef"
+        },
+        {
+          "command": "ALL",
+          "sha256": "7950047946095dff7fe3feb871ccabf1cd6a2f2ea906a8c05985bc95bfc54f77"
+        },
+        {
+          "command": "ALL",
+          "sha256": "9202fe52de7f01d87daabf278960ccc463bdb77903ad114ba8c038c7ec5699fe"
+        }
+      ],
+      "primary": [
+        "id"
+      ],
+      "references": {
+        "assignment_id": "public.assignments.id",
+        "student_id": "public.students.student_id"
+      }
+    },
+    "assignments": {
+      "columns": {
+        "course_id": {
+          "nullable": false,
+          "type": "uuid"
+        },
+        "created_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "description": {
+          "nullable": true,
+          "type": "text"
+        },
+        "due_date": {
+          "nullable": false,
+          "type": "date"
+        },
+        "file_url": {
+          "nullable": true,
+          "type": "text"
+        },
+        "id": {
+          "default_sha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+          "nullable": false,
+          "type": "uuid"
+        },
+        "is_active": {
+          "default_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "nullable": true,
+          "type": "bool"
+        },
+        "max_marks": {
+          "default_sha256": "ad57366865126e55649ecb23ae1d48887544976efea46a48eb5d85a6eeb4d306",
+          "nullable": false,
+          "type": "int4"
+        },
+        "teacher_id": {
+          "nullable": false,
+          "type": "uuid"
+        },
+        "title": {
+          "nullable": false,
+          "type": "varchar"
+        },
+        "updated_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        }
+      },
+      "policies": [
+        {
+          "command": "ALL",
+          "sha256": "002e9e7d13a730dca47765e9dcade2ee02c4f8176bd3b1b5cba3cc7c50929bf5"
+        },
+        {
+          "command": "SELECT",
+          "sha256": "1b61a3ffdcf664031009ab181eb78c17e0a3faefd089c3c71f25ee933a1e45d7"
+        },
+        {
+          "command": "ALL",
+          "sha256": "dab532139fa16377dfc14d841c3117869aca5704ea77c21bb2340e1f8018de8a"
+        }
+      ],
+      "primary": [
+        "id"
+      ],
+      "references": {
+        "course_id": "public.courses.course_id",
+        "teacher_id": "public.profiles.id"
+      }
+    },
+    "attendance": {
+      "columns": {
+        "attendance_date": {
+          "nullable": false,
+          "type": "date"
+        },
+        "course_id": {
+          "nullable": false,
+          "type": "uuid"
+        },
+        "created_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "id": {
+          "default_sha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+          "nullable": false,
+          "type": "uuid"
+        },
+        "remarks": {
+          "nullable": true,
+          "type": "text"
+        },
+        "status": {
+          "check_sha256": "04c2710bfc2500c6e46455e57f54d248a9f1ce4e82f8120318b2b3089f45cf24",
+          "default_sha256": "0c471a9ab6f35a6eb3e91adc004c9e8778c070ca526cfeea364768d7e570247d",
+          "nullable": false,
+          "type": "varchar"
+        },
+        "student_id": {
+          "nullable": false,
+          "type": "uuid"
+        },
+        "teacher_id": {
+          "nullable": false,
+          "type": "uuid"
+        },
+        "updated_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        }
+      },
+      "policies": [
+        {
+          "command": "ALL",
+          "sha256": "639f4b0c469e05239feb3621dc41915b098a4df398ee5d473cb31a20d7a4df08"
+        },
+        {
+          "command": "SELECT",
+          "sha256": "9c7d19dde60165a2c705c4f8887d2aa362d7ac1d8ef97fb8d07232e517065e75"
+        },
+        {
+          "command": "ALL",
+          "sha256": "e23b61e31d9f0180beaa962c1d323f2c42240830f66ea271c5eb9c1016a1758a"
+        }
+      ],
+      "primary": [
+        "id"
+      ],
+      "references": {
+        "course_id": "public.courses.course_id",
+        "student_id": "public.students.student_id",
+        "teacher_id": "public.profiles.id"
+      }
+    },
+    "audit_logs": {
+      "columns": {
+        "action": {
+          "nullable": false,
+          "type": "varchar"
+        },
+        "created_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": false,
+          "type": "timestamptz"
+        },
+        "description": {
+          "nullable": true,
+          "type": "text"
+        },
+        "id": {
+          "default_sha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+          "nullable": false,
+          "type": "uuid"
+        },
+        "new_data": {
+          "nullable": true,
+          "type": "jsonb"
+        },
+        "old_data": {
+          "nullable": true,
+          "type": "jsonb"
+        },
+        "record_id": {
+          "nullable": true,
+          "type": "uuid"
+        },
+        "table_name": {
+          "nullable": false,
+          "type": "varchar"
+        },
+        "user_id": {
+          "nullable": false,
+          "type": "uuid"
+        },
+        "user_type": {
+          "nullable": false,
+          "type": "varchar"
+        }
+      },
+      "policies": [
+        {
+          "command": "INSERT",
+          "sha256": "2ca65b3649e3e269ce570d454977792e819a89e72c2c2ee9360a394455fabf28"
+        },
+        {
+          "command": "SELECT",
+          "sha256": "85b31b70bd117ed41aed6af4f4f3441b5a9942ca88f5132620e600cb10eb942f"
+        },
+        {
+          "command": "DELETE",
+          "sha256": "ccdbd3d1bafa220594aa399b3dabbcff317b3bdf4bf33a74e690dcc70e97dfa9"
+        }
+      ],
+      "primary": [
+        "id"
+      ],
+      "references": {}
+    },
+    "book_issues": {
+      "columns": {
+        "book_id": {
+          "nullable": false,
+          "type": "uuid"
+        },
+        "created_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "due_date": {
+          "nullable": false,
+          "type": "date"
+        },
+        "id": {
+          "default_sha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+          "nullable": false,
+          "type": "uuid"
+        },
+        "issued_date": {
+          "default_sha256": "aef81ff065da42f7a162b43a4e63fcb1835a245641a61cedd09287e9cb6f921a",
+          "nullable": false,
+          "type": "date"
+        },
+        "late_fee": {
+          "default_sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+          "nullable": true,
+          "type": "numeric"
+        },
+        "renewed_count": {
+          "default_sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+          "nullable": true,
+          "type": "int4"
+        },
+        "returned_date": {
+          "nullable": true,
+          "type": "date"
+        },
+        "status": {
+          "default_sha256": "cd44bc8129bf90f5195026fbb37465ecc4c9f2f1c35e5cf6caf892726c685355",
+          "nullable": true,
+          "type": "varchar"
+        },
+        "student_id": {
+          "nullable": false,
+          "type": "uuid"
+        },
+        "updated_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        }
+      },
+      "policies": [
+        {
+          "command": "SELECT",
+          "sha256": "54c36f031ffeddb22e1c7b57ade8d38f19faa44db88e9ee6c917bb7dbc933c21"
+        },
+        {
+          "command": "ALL",
+          "sha256": "ecc5408e605ed110be5b334c40e814eca5280effa55d82ddefd9e2e4e7871f39"
+        }
+      ],
+      "primary": [
+        "id"
+      ],
+      "references": {
+        "book_id": "public.library_books.id",
+        "student_id": "public.students.student_id"
+      }
+    },
+    "courses": {
+      "columns": {
+        "course_code": {
+          "nullable": false,
+          "type": "varchar",
+          "unique": true
+        },
+        "course_credits": {
+          "default_sha256": "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce",
+          "nullable": true,
+          "type": "int4"
+        },
+        "course_id": {
+          "default_sha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+          "nullable": false,
+          "type": "uuid"
+        },
+        "course_name": {
+          "nullable": false,
+          "type": "varchar"
+        },
+        "course_type": {
+          "default_sha256": "aa3829d870d06c3b5e19d4d6d423fac006d5702d413db95a62b81cd4f2ee9707",
+          "nullable": true,
+          "type": "varchar"
+        },
+        "created_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "dept_id": {
+          "nullable": true,
+          "type": "uuid"
+        },
+        "gap_days": {
+          "default_sha256": "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35",
+          "nullable": true,
+          "type": "int4"
+        },
+        "program_type": {
+          "default_sha256": "5ac0f01f96f848831fa2b37604620eafdc88daa929a19af757b896cd044f865e",
+          "nullable": true,
+          "type": "varchar"
+        },
+        "semester": {
+          "default_sha256": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+          "nullable": true,
+          "type": "int4"
+        },
+        "updated_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        }
+      },
+      "policies": [
+        {
+          "command": "SELECT",
+          "sha256": "223c690696e96efd1c1bd20ab720484fae4b96a292881760b44d5be1ba603705"
+        },
+        {
+          "command": "SELECT",
+          "sha256": "380235b6df957da4fb50dbfe650c1a5dba64065aba0d968ceb4f2df809258860"
+        },
+        {
+          "command": "SELECT",
+          "sha256": "6d91e0df63e7d1f11da0742adce2e8c36c030a4fd3408a07d521e723ef128966"
+        },
+        {
+          "command": "SELECT",
+          "sha256": "71232f31605f36bcbb6f2dbc59c8d561047c86706cbc002acc32dc69970ef331"
+        },
+        {
+          "command": "ALL",
+          "sha256": "d69f09ba2899cc484a07f2f2ab88dc85bae3f86f8869e7bd3efeabc800052532"
+        }
+      ],
+      "primary": [
+        "course_id"
+      ],
+      "references": {
+        "dept_id": "public.departments.dept_id"
+      }
+    },
+    "datesheets": {
+      "columns": {
+        "course_id": {
+          "nullable": false,
+          "type": "uuid"
+        },
+        "created_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "exam_date": {
+          "nullable": false,
+          "type": "date"
+        },
+        "session_id": {
+          "nullable": false,
+          "type": "uuid"
+        },
+        "updated_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "venue_assigned": {
+          "nullable": true,
+          "type": "uuid"
+        }
+      },
+      "policies": [
+        {
+          "command": "ALL",
+          "sha256": "51e1e7437ceb8a73f58b25e81b333fd3c5c8bc33e88dcbd17c7ee6cec28f9414"
+        },
+        {
+          "command": "SELECT",
+          "sha256": "b1350f0e2b4895cc665b60f25a222072774b0ea69d8ff816b8ba130d2db48448"
+        }
+      ],
+      "primary": [
+        "session_id",
+        "exam_date",
+        "course_id"
+      ],
+      "references": {
+        "course_id": "public.courses.course_id",
+        "session_id": "public.sessions.session_id",
+        "venue_assigned": "public.venues.venue_id"
+      }
+    },
+    "departments": {
+      "columns": {
+        "created_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "dept_id": {
+          "default_sha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+          "nullable": false,
+          "type": "uuid"
+        },
+        "dept_name": {
+          "nullable": false,
+          "type": "varchar"
+        },
+        "school_id": {
+          "nullable": true,
+          "type": "uuid"
+        },
+        "updated_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        }
+      },
+      "policies": [
+        {
+          "command": "SELECT",
+          "sha256": "026bad017da9dd6bef48561567491562ddb4445162e296fad53399c76a1d9cab"
+        },
+        {
+          "command": "SELECT",
+          "sha256": "bb7278e48e33ba759e60774026b3c8f0e9f23ddb9f67b1c1f8adcf1b1b31ea3b"
+        },
+        {
+          "command": "ALL",
+          "sha256": "bd5ad08949199b8a749c2495c3a27a383967652f0957bae89183f4ac8b86c407"
+        }
+      ],
+      "primary": [
+        "dept_id"
+      ],
+      "references": {
+        "school_id": "public.schools.school_id"
+      }
+    },
+    "device_tokens": {
+      "columns": {
+        "created_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": false,
+          "type": "timestamptz"
+        },
+        "platform": {
+          "default_sha256": "469106ba1990522450e7ee9dfa594a1cf3fb9a34be6f8509f64ebe9b5dd4ab77",
+          "nullable": false,
+          "type": "text"
+        },
+        "token": {
+          "nullable": false,
+          "type": "text"
+        },
+        "updated_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": false,
+          "type": "timestamptz"
+        },
+        "user_id": {
+          "nullable": false,
+          "type": "uuid"
+        }
+      },
+      "policies": [],
+      "primary": [
+        "token"
+      ],
+      "references": {
+        "user_id": "auth.users.id"
+      }
+    },
+    "ese_results": {
+      "columns": {
+        "batch_id": {
+          "default_sha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+          "nullable": true,
+          "type": "uuid"
+        },
+        "cia_marks": {
+          "nullable": true,
+          "type": "numeric"
+        },
+        "created_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "enrollment_no": {
+          "nullable": false,
+          "type": "text"
+        },
+        "ese_marks": {
+          "nullable": true,
+          "type": "numeric"
+        },
+        "id": {
+          "default_sha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+          "nullable": false,
+          "type": "uuid"
+        },
+        "programme": {
+          "nullable": false,
+          "type": "text"
+        },
+        "semester": {
+          "nullable": false,
+          "type": "int4"
+        },
+        "student_name": {
+          "nullable": true,
+          "type": "text"
+        },
+        "subject_code": {
+          "nullable": false,
+          "type": "text"
+        },
+        "subject_name": {
+          "nullable": true,
+          "type": "text"
+        },
+        "total_marks": {
+          "nullable": true,
+          "type": "numeric"
+        },
+        "updated_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "uploaded_by": {
+          "nullable": true,
+          "type": "uuid"
+        }
+      },
+      "policies": [
+        {
+          "command": "SELECT",
+          "sha256": "1205fca563fc8703a1e08b741f6fd572b31ec1b2adb5661a9f6a6c69219e4539"
+        },
+        {
+          "command": "DELETE",
+          "sha256": "1e5a0259d3d5184aa1f4bc92212dacdc9b12744a0d3dcf94d63e3062a4ae4cc4"
+        },
+        {
+          "command": "INSERT",
+          "sha256": "79f7edb641f5c8aff1fd760adad7a01d6272beb3f0d2fd8fb2ea9fe6428da909"
+        },
+        {
+          "command": "SELECT",
+          "sha256": "88cbf67797c55be51010ddb8274b7e476d432a17f711c43edc7b1cba1e13cafe"
+        },
+        {
+          "command": "UPDATE",
+          "sha256": "c0de62fceba3ea39823a39ab64518197a2b356c039304cc4fb89c70ba2cc7051"
+        }
+      ],
+      "primary": [
+        "id"
+      ],
+      "references": {
+        "uploaded_by": "auth.users.id"
+      }
+    },
+    "exam_teachers": {
+      "columns": {
+        "created_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "session_id": {
+          "nullable": false,
+          "type": "uuid"
+        },
+        "teacher_id": {
+          "nullable": false,
+          "type": "uuid"
+        },
+        "updated_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "venue_id": {
+          "nullable": false,
+          "type": "uuid"
+        }
+      },
+      "policies": [
+        {
+          "command": "ALL",
+          "sha256": "3c2180b6611738f24be3b0d484c71cf0c69af93b2b96bb54c56958ec1e999671"
+        },
+        {
+          "command": "SELECT",
+          "sha256": "af62064909883e12969f500f932aedc70e9ad3fb4d8c25d49f4fe9a2ccf4fe79"
+        }
+      ],
+      "primary": [
+        "session_id",
+        "venue_id",
+        "teacher_id"
+      ],
+      "references": {
+        "session_id": "public.sessions.session_id",
+        "teacher_id": "public.teachers.teacher_id",
+        "venue_id": "public.venues.venue_id"
+      }
+    },
+    "holidays": {
+      "columns": {
+        "created_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "holiday_date": {
+          "nullable": false,
+          "type": "date",
+          "unique": true
+        },
+        "holiday_description": {
+          "nullable": true,
+          "type": "text"
+        },
+        "holiday_id": {
+          "default_sha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+          "nullable": false,
+          "type": "uuid"
+        },
+        "holiday_name": {
+          "nullable": false,
+          "type": "varchar"
+        },
+        "is_recurring": {
+          "default_sha256": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa",
+          "nullable": true,
+          "type": "bool"
+        },
+        "updated_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        }
+      },
+      "policies": [
+        {
+          "command": "SELECT",
+          "sha256": "4df4a9434a502d0eaf699375ae609ea0ee6bda8fb941258fc97bdda8265488b6"
+        },
+        {
+          "command": "ALL",
+          "sha256": "d10013caaf0c187e972210656a56eba78dec2fce29424e394f61509b1fc2bca1"
+        }
+      ],
+      "primary": [
+        "holiday_id"
+      ],
+      "references": {}
+    },
+    "leave_applications": {
+      "columns": {
+        "applicant_id": {
+          "nullable": false,
+          "type": "uuid"
+        },
+        "applicant_type": {
+          "check_sha256": "0e5c8086031f0ae01af09c09ac9a81cb9a0babbce27388487925f1ed448d3a36",
+          "nullable": false,
+          "type": "varchar"
+        },
+        "contact_info": {
+          "nullable": true,
+          "type": "varchar"
+        },
+        "created_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "end_date": {
+          "nullable": false,
+          "type": "date"
+        },
+        "id": {
+          "default_sha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+          "nullable": false,
+          "type": "uuid"
+        },
+        "leave_type": {
+          "check_sha256": "5e00bc64e84e500a0755495fff7b156e2fe88c81b037933ea5439687cb980ea2",
+          "nullable": false,
+          "type": "varchar"
+        },
+        "reason": {
+          "nullable": false,
+          "type": "text"
+        },
+        "review_remarks": {
+          "nullable": true,
+          "type": "text"
+        },
+        "reviewed_at": {
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "reviewed_by": {
+          "nullable": true,
+          "type": "uuid"
+        },
+        "start_date": {
+          "nullable": false,
+          "type": "date"
+        },
+        "status": {
+          "check_sha256": "6b77b9313714173ee510676f5a74983bb835ba93b76503f3e8f6cf77797ab062",
+          "default_sha256": "aee29c7c36eede1c9e40442cc90d3b1039d93e021dc57c10a211a5c82d08dcfd",
+          "nullable": true,
+          "type": "varchar"
+        },
+        "updated_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        }
+      },
+      "policies": [
+        {
+          "command": "SELECT",
+          "sha256": "4bd50531f5d4153245f88a6d88545348a78b1acafc5b20bf1f38ea7e7b5181d3"
+        },
+        {
+          "command": "ALL",
+          "sha256": "50b4cc608d7451b20d9d9b420ef872d612bc7b0765b4b4b2fd14bb37fe9fa84e"
+        },
+        {
+          "command": "UPDATE",
+          "sha256": "a1ff24a24fbc2ab6c0cb1b88bb0139feb56fe9ed8bf5bc2876440e1c465a6870"
+        },
+        {
+          "command": "ALL",
+          "sha256": "b115a1f03e1db50eb9fc8a668187d4a7a5840953dd9dad4e4add260fde610b72"
+        }
+      ],
+      "primary": [
+        "id"
+      ],
+      "references": {
+        "applicant_id": "public.profiles.id",
+        "reviewed_by": "public.profiles.id"
+      }
+    },
+    "library_books": {
+      "columns": {
+        "author": {
+          "nullable": false,
+          "type": "varchar"
+        },
+        "available_copies": {
+          "default_sha256": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+          "nullable": true,
+          "type": "int4"
+        },
+        "category": {
+          "nullable": true,
+          "type": "varchar"
+        },
+        "created_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "id": {
+          "default_sha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+          "nullable": false,
+          "type": "uuid"
+        },
+        "isbn": {
+          "nullable": true,
+          "type": "varchar",
+          "unique": true
+        },
+        "location": {
+          "nullable": true,
+          "type": "varchar"
+        },
+        "title": {
+          "nullable": false,
+          "type": "varchar"
+        },
+        "total_copies": {
+          "default_sha256": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+          "nullable": true,
+          "type": "int4"
+        },
+        "updated_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        }
+      },
+      "policies": [
+        {
+          "command": "ALL",
+          "sha256": "7de2a0a4b94fc7522b2bbb02f031dfbe671b1cb85c1f81fc2871ec2d9c9fc97d"
+        },
+        {
+          "command": "SELECT",
+          "sha256": "8f8f129b18c0bd8bbffd09b3a6ee45a31c1122813b16b5c05e2c9e694761be16"
+        }
+      ],
+      "primary": [
+        "id"
+      ],
+      "references": {}
+    },
+    "notices": {
+      "columns": {
+        "content": {
+          "nullable": false,
+          "type": "text"
+        },
+        "created_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "expiry_date": {
+          "nullable": true,
+          "type": "date"
+        },
+        "id": {
+          "default_sha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+          "nullable": false,
+          "type": "uuid"
+        },
+        "is_active": {
+          "default_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "nullable": true,
+          "type": "bool"
+        },
+        "notifications_sent": {
+          "default_sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+          "nullable": true,
+          "type": "int4"
+        },
+        "priority": {
+          "check_sha256": "8c3c36f75edbbfcaa0227db7ec4894651c69262eda79b2934015cabe2763881a",
+          "default_sha256": "e388622e82aee932959518a47570859398c408b3006dea8be5d2137bea7a54dc",
+          "nullable": false,
+          "type": "varchar"
+        },
+        "target_audience": {
+          "check_sha256": "4deb1b3fb7abf3b2b3b1789fd5dbb512064456a3b11e240a8aa4261239e3ee69",
+          "default_sha256": "3f97ab0ae3a9e207e42d56fae6945d29b024cb2a753bf63fb00aa73c3126c710",
+          "nullable": false,
+          "type": "varchar"
+        },
+        "target_course_id": {
+          "nullable": true,
+          "type": "uuid"
+        },
+        "target_dept_id": {
+          "nullable": true,
+          "type": "uuid"
+        },
+        "target_semester": {
+          "nullable": true,
+          "type": "int4"
+        },
+        "teacher_id": {
+          "nullable": false,
+          "type": "uuid"
+        },
+        "title": {
+          "nullable": false,
+          "type": "varchar"
+        },
+        "updated_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "views_count": {
+          "default_sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+          "nullable": true,
+          "type": "int4"
+        }
+      },
+      "policies": [
+        {
+          "command": "ALL",
+          "sha256": "2f70326b1886df4f113f7df1e36d8de51046459cf7de6d1a4f90e8d437c77971"
+        },
+        {
+          "command": "SELECT",
+          "sha256": "85896410d0fc1c645433c847e6aa6eb23b02c495744b6257538064985a682c47"
+        },
+        {
+          "command": "ALL",
+          "sha256": "d7b7c108723d1e807a5617d10c24c430711aae68771ba0fa5011c7cb9243654d"
+        }
+      ],
+      "primary": [
+        "id"
+      ],
+      "references": {
+        "target_course_id": "public.courses.course_id",
+        "target_dept_id": "public.departments.dept_id",
+        "teacher_id": "public.profiles.id"
+      }
+    },
+    "notifications": {
+      "columns": {
+        "created_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "notification_details": {
+          "nullable": false,
+          "type": "text"
+        },
+        "notification_id": {
+          "default_sha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+          "nullable": false,
+          "type": "uuid"
+        },
+        "notification_path": {
+          "nullable": false,
+          "type": "varchar"
+        },
+        "updated_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        }
+      },
+      "policies": [
+        {
+          "command": "SELECT",
+          "sha256": "652063f1d47ce59acdc4219ded9459f7bbbf047a30f6afe89e47d709cd0853ca"
+        },
+        {
+          "command": "ALL",
+          "sha256": "71b362148deaa4152260d287d6e9ea2eeb81e4e93a3cbf1daa44d58e5fcebfa8"
+        }
+      ],
+      "primary": [
+        "notification_id"
+      ],
+      "references": {}
+    },
+    "profiles": {
+      "columns": {
+        "contact_no": {
+          "nullable": true,
+          "type": "varchar"
+        },
+        "created_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "dept_id": {
+          "nullable": true,
+          "type": "uuid"
+        },
+        "email": {
+          "nullable": true,
+          "type": "varchar"
+        },
+        "full_name": {
+          "nullable": false,
+          "type": "varchar"
+        },
+        "id": {
+          "default_sha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+          "nullable": false,
+          "type": "uuid"
+        },
+        "is_approved": {
+          "default_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "nullable": true,
+          "type": "bool"
+        },
+        "semester": {
+          "check_sha256": "c2188c3a70c714d3664105f0039a1a34a0d824a3b90d771ffda9a14db927f201",
+          "default_sha256": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+          "nullable": true,
+          "type": "int4"
+        },
+        "theme_color": {
+          "default_sha256": "85977caa6014471c7e2e1c493b90036b28ee7826b52ada508d696d0cdde2eec8",
+          "nullable": true,
+          "type": "varchar"
+        },
+        "updated_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "user_id": {
+          "nullable": true,
+          "type": "uuid",
+          "unique": true
+        },
+        "user_type": {
+          "check_sha256": "c583cd1652afc514a49af71cd3a658b41e1c5d17880c9b2acfec786c608dd0c6",
+          "nullable": false,
+          "type": "varchar"
+        }
+      },
+      "policies": [
+        {
+          "command": "UPDATE",
+          "sha256": "231cb0bfbab697973b59b17a97827cd85d6f1a649fb5ee307eabceec70f8e06b"
+        },
+        {
+          "command": "SELECT",
+          "sha256": "4942f8ad888b85bfc2fb793047e4b6092bc743ef00e0c3ae56691ca3eb04ad90"
+        },
+        {
+          "command": "SELECT",
+          "sha256": "660c23cd7269a4b8c7326f6146da6f23bcbdd471beba194b4462781d52844773"
+        },
+        {
+          "command": "SELECT",
+          "sha256": "789419b9f5128c9452a8fde6f64a408136f6b88321e91232fc2024c22bed20da"
+        },
+        {
+          "command": "INSERT",
+          "sha256": "d7ab3c920ca42b0db466c26986bdc5b3a58a3f2b0c3f2e22b36df3eea3e0c370"
+        },
+        {
+          "command": "UPDATE",
+          "sha256": "e802d722af78d4e4064e266852405b688455b405963d2f299b3b58c90c53e38f"
+        },
+        {
+          "command": "SELECT",
+          "sha256": "e9f53e6895068162e120059d9b477b91706f59e1bd95a0c34223c8b887b35e0b"
+        }
+      ],
+      "primary": [
+        "id"
+      ],
+      "references": {
+        "dept_id": "public.departments.dept_id",
+        "user_id": "auth.users.id"
+      }
+    },
+    "rag_documents": {
+      "columns": {
+        "chunk_index": {
+          "nullable": false,
+          "type": "int4"
+        },
+        "content": {
+          "nullable": false,
+          "type": "text"
+        },
+        "content_hash": {
+          "nullable": false,
+          "type": "text",
+          "unique": true
+        },
+        "created_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": false,
+          "type": "timestamptz"
+        },
+        "date_scraped": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": false,
+          "type": "timestamptz"
+        },
+        "embedding": {
+          "nullable": true,
+          "type": "vector"
+        },
+        "has_table": {
+          "default_sha256": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa",
+          "nullable": true,
+          "type": "bool"
+        },
+        "id": {
+          "nullable": false,
+          "type": "text"
+        },
+        "normalized_title": {
+          "nullable": true,
+          "type": "text"
+        },
+        "page_title": {
+          "nullable": false,
+          "type": "text"
+        },
+        "source_url": {
+          "nullable": false,
+          "type": "text"
+        },
+        "table_row_count": {
+          "default_sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+          "nullable": true,
+          "type": "int4"
+        }
+      },
+      "policies": [
+        {
+          "command": "SELECT",
+          "sha256": "0afdfa82ac7aa1d79e2f89170970b51fa42b3d44a75c71084c33e0609086c839"
+        },
+        {
+          "command": "ALL",
+          "sha256": "626dd4b905ca195e4f944bd9fb1375d59d6527f593ebb3fa137cbbb45e332878"
+        },
+        {
+          "command": "SELECT",
+          "sha256": "fedce7ac442a3638b1592744e76ccdf9178cd9b237f769fa94277599487d7463"
+        }
+      ],
+      "primary": [
+        "id"
+      ],
+      "references": {}
+    },
+    "resource_bookmarks": {
+      "columns": {
+        "created_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "id": {
+          "default_sha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+          "nullable": false,
+          "type": "uuid"
+        },
+        "resource_id": {
+          "nullable": false,
+          "type": "uuid"
+        },
+        "student_id": {
+          "nullable": false,
+          "type": "uuid"
+        }
+      },
+      "policies": [
+        {
+          "command": "ALL",
+          "sha256": "e7c2528ffa1a763e351b31141937ce7a34bdeed9d6efbf2baf8764c3af376e65"
+        }
+      ],
+      "primary": [
+        "id"
+      ],
+      "references": {
+        "resource_id": "public.resources.id",
+        "student_id": "public.students.student_id"
+      }
+    },
+    "resources": {
+      "columns": {
+        "access_level": {
+          "check_sha256": "9d86234c1ad230e17eb35ac3775f3a701f6342bc12491519e48819f7f16a4b4a",
+          "default_sha256": "ff894d4754f5f3fdcadc0d90835c7bf90bd8f514a90f9ff1617e5a5d205e9cbc",
+          "nullable": true,
+          "type": "varchar"
+        },
+        "course_id": {
+          "nullable": false,
+          "type": "uuid"
+        },
+        "created_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "description": {
+          "nullable": true,
+          "type": "text"
+        },
+        "download_count": {
+          "default_sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+          "nullable": true,
+          "type": "int4"
+        },
+        "file_name": {
+          "nullable": true,
+          "type": "varchar"
+        },
+        "file_size": {
+          "nullable": true,
+          "type": "int4"
+        },
+        "file_type": {
+          "nullable": true,
+          "type": "varchar"
+        },
+        "file_url": {
+          "nullable": true,
+          "type": "text"
+        },
+        "id": {
+          "default_sha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+          "nullable": false,
+          "type": "uuid"
+        },
+        "is_active": {
+          "default_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "nullable": true,
+          "type": "bool"
+        },
+        "resource_type": {
+          "check_sha256": "fb89ff62bd9bf6682d2563e347f972a541fb757d7f79ec0cd867b99cd95c3332",
+          "default_sha256": "b25cdaaed611bc8eb67b77487fab43b62519f9d73e72a9766f4dbd257ea80fa8",
+          "nullable": false,
+          "type": "varchar"
+        },
+        "teacher_id": {
+          "nullable": false,
+          "type": "uuid"
+        },
+        "title": {
+          "nullable": false,
+          "type": "varchar"
+        },
+        "updated_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "view_count": {
+          "default_sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+          "nullable": true,
+          "type": "int4"
+        }
+      },
+      "policies": [
+        {
+          "command": "ALL",
+          "sha256": "4ea61bed4374c5be37e08348c78642e765193d10d311486a3b0c2f75f9f21e8e"
+        },
+        {
+          "command": "SELECT",
+          "sha256": "ed8012f6169811d19630e44b6abfe41c948f6cc388c997ffcf53253a72e60c30"
+        },
+        {
+          "command": "ALL",
+          "sha256": "edc48e01e5e19da65356bad79aefd6f907ce030f08166cfd14b1413de6286b3f"
+        }
+      ],
+      "primary": [
+        "id"
+      ],
+      "references": {
+        "course_id": "public.courses.course_id",
+        "teacher_id": "public.profiles.id"
+      }
+    },
+    "schools": {
+      "columns": {
+        "created_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "school_id": {
+          "default_sha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+          "nullable": false,
+          "type": "uuid"
+        },
+        "school_name": {
+          "nullable": false,
+          "type": "varchar"
+        },
+        "updated_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        }
+      },
+      "policies": [
+        {
+          "command": "ALL",
+          "sha256": "1ff93687d45876c425744a8197aa47854ddd880ec8edec28909d203b46189326"
+        },
+        {
+          "command": "SELECT",
+          "sha256": "a679c59a7af91c00c1fd5539bde84b53913ee3e8c85c14cf57ca2e9c7a516517"
+        }
+      ],
+      "primary": [
+        "school_id"
+      ],
+      "references": {}
+    },
+    "seat_assignments": {
+      "columns": {
+        "column_number": {
+          "nullable": false,
+          "type": "int4"
+        },
+        "course_id": {
+          "nullable": false,
+          "type": "uuid"
+        },
+        "created_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "exam_date": {
+          "nullable": false,
+          "type": "date"
+        },
+        "id": {
+          "default_sha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+          "nullable": false,
+          "type": "uuid"
+        },
+        "row_number": {
+          "nullable": false,
+          "type": "int4"
+        },
+        "seat_label": {
+          "nullable": true,
+          "type": "text"
+        },
+        "student_id": {
+          "nullable": false,
+          "type": "uuid"
+        },
+        "updated_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "venue_id": {
+          "nullable": false,
+          "type": "uuid"
+        }
+      },
+      "policies": [
+        {
+          "command": "ALL",
+          "sha256": "12c8796de39c7dbd634c1157f7b83bd6e8269348055d8373d15017d72673acaf"
+        },
+        {
+          "command": "SELECT",
+          "sha256": "adcf8dab70ef077e0d420872dfb51b977b862d386ec9e741717652760fef3d5e"
+        },
+        {
+          "command": "SELECT",
+          "sha256": "d62167b906a6cb5d7f113c782bf4698b19455dc7f2e9f6d78ea0a589a7edb654"
+        }
+      ],
+      "primary": [
+        "id"
+      ],
+      "references": {
+        "course_id": "public.courses.course_id",
+        "student_id": "public.students.student_id",
+        "venue_id": "public.venues.venue_id"
+      }
+    },
+    "sessions": {
+      "columns": {
+        "created_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "last_date": {
+          "nullable": true,
+          "type": "date"
+        },
+        "session_id": {
+          "default_sha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+          "nullable": false,
+          "type": "uuid"
+        },
+        "session_name": {
+          "nullable": false,
+          "type": "varchar"
+        },
+        "session_year": {
+          "nullable": false,
+          "type": "int4"
+        },
+        "updated_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        }
+      },
+      "policies": [
+        {
+          "command": "ALL",
+          "sha256": "93818403f4dfad695c4155a2b3e0c454c5c2e9b60bf774acb64304bf7077a8c5"
+        },
+        {
+          "command": "SELECT",
+          "sha256": "c0c984555cf1e5d5e085d2ae64a3b4156f5d5b4550395175cd21ca80f7e57ab0"
+        }
+      ],
+      "primary": [
+        "session_id"
+      ],
+      "references": {}
+    },
+    "student_courses": {
+      "columns": {
+        "course_id": {
+          "nullable": false,
+          "type": "uuid"
+        },
+        "created_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "grade": {
+          "nullable": true,
+          "type": "varchar"
+        },
+        "marks_obtained": {
+          "nullable": true,
+          "type": "int4"
+        },
+        "max_marks": {
+          "default_sha256": "ad57366865126e55649ecb23ae1d48887544976efea46a48eb5d85a6eeb4d306",
+          "nullable": true,
+          "type": "int4"
+        },
+        "semester": {
+          "nullable": false,
+          "type": "int4"
+        },
+        "student_id": {
+          "nullable": false,
+          "type": "uuid"
+        },
+        "updated_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        }
+      },
+      "policies": [
+        {
+          "command": "ALL",
+          "sha256": "8d574672b864a8be4c1aa83f7730afd7fbd8f55d967e34295ae0843bf456d9c9"
+        },
+        {
+          "command": "SELECT",
+          "sha256": "94baeb7f57095d1f6acaa37a80a9d1316a284982b6a2087c0282bc58bccdc09a"
+        }
+      ],
+      "primary": [
+        "student_id",
+        "course_id",
+        "semester"
+      ],
+      "references": {
+        "course_id": "public.courses.course_id",
+        "student_id": "public.students.student_id"
+      }
+    },
+    "student_enrollments": {
+      "columns": {
+        "course_id": {
+          "nullable": true,
+          "type": "uuid"
+        },
+        "created_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "enrollment_date": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "id": {
+          "default_sha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+          "nullable": false,
+          "type": "uuid"
+        },
+        "is_active": {
+          "default_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+          "nullable": true,
+          "type": "bool"
+        },
+        "student_id": {
+          "nullable": true,
+          "type": "uuid"
+        },
+        "updated_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        }
+      },
+      "policies": [
+        {
+          "command": "ALL",
+          "sha256": "36d2e643f1c51d7ef9a4060beba4833a1d492c89b1dbf0ef56432402fb5bd48c"
+        },
+        {
+          "command": "SELECT",
+          "sha256": "83439af8d719188e02798ee300c1240a9d8f04d23112e9acedd6c1741f450b7b"
+        },
+        {
+          "command": "ALL",
+          "sha256": "b7ddc94e024dd69fb90fbadfb776b44fb59d7a80a2a9cb3b21612782de9f1c6f"
+        },
+        {
+          "command": "SELECT",
+          "sha256": "f31e02041fd92112ede5f40f317922171736a501d058d1c20f2e4859e3590674"
+        }
+      ],
+      "primary": [
+        "id"
+      ],
+      "references": {
+        "course_id": "public.courses.course_id",
+        "student_id": "public.students.student_id"
+      }
+    },
+    "student_marks": {
+      "columns": {
+        "academic_year": {
+          "nullable": true,
+          "type": "int4"
+        },
+        "assignment_marks": {
+          "nullable": true,
+          "type": "numeric"
+        },
+        "attendance_marks": {
+          "nullable": true,
+          "type": "numeric"
+        },
+        "component_marks": {
+          "nullable": true,
+          "type": "jsonb"
+        },
+        "course_id": {
+          "nullable": false,
+          "type": "uuid"
+        },
+        "created_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "grade": {
+          "nullable": true,
+          "type": "varchar"
+        },
+        "id": {
+          "default_sha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+          "nullable": false,
+          "type": "uuid"
+        },
+        "presentation_marks": {
+          "nullable": true,
+          "type": "numeric"
+        },
+        "semester": {
+          "nullable": false,
+          "type": "int4"
+        },
+        "student_id": {
+          "nullable": false,
+          "type": "uuid"
+        },
+        "teacher_id": {
+          "nullable": false,
+          "type": "uuid"
+        },
+        "test_1_marks": {
+          "nullable": true,
+          "type": "numeric"
+        },
+        "test_2_marks": {
+          "nullable": true,
+          "type": "numeric"
+        },
+        "total_marks": {
+          "nullable": true,
+          "type": "numeric"
+        },
+        "updated_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        }
+      },
+      "policies": [
+        {
+          "command": "ALL",
+          "sha256": "11042a82b18b4a14b3466809535682e23550af8a57b5bd5b9c4c6974ab27ad7e"
+        },
+        {
+          "command": "ALL",
+          "sha256": "4817c11e0b899c2dd78ecbc645cfbec8a37558bba4f4505de2eeb9b062588c86"
+        },
+        {
+          "command": "SELECT",
+          "sha256": "cf38ccce8f33a55b9754a7b2f92e99b6a2b27b517c96cf4f0a0c090650b9ec6a"
+        }
+      ],
+      "primary": [
+        "id"
+      ],
+      "references": {
+        "course_id": "public.courses.course_id",
+        "student_id": "public.students.student_id",
+        "teacher_id": "public.profiles.id"
+      }
+    },
+    "student_notice_reads": {
+      "columns": {
+        "id": {
+          "default_sha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+          "nullable": false,
+          "type": "uuid"
+        },
+        "notice_id": {
+          "nullable": false,
+          "type": "uuid"
+        },
+        "read_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "student_id": {
+          "nullable": false,
+          "type": "uuid"
+        }
+      },
+      "policies": [
+        {
+          "command": "ALL",
+          "sha256": "f7c283e09482f072d61bd77a8fbba6c9e55749f553493d17b03a36fb0fe4b475"
+        }
+      ],
+      "primary": [
+        "id"
+      ],
+      "references": {
+        "notice_id": "public.notices.id",
+        "student_id": "public.students.student_id"
+      }
+    },
+    "students": {
+      "columns": {
+        "abc_id": {
+          "check_sha256": "93fce3faea6acc0c869dab6e53feff0d2a38413a9a3e94623368f6bbc6162a87",
+          "nullable": true,
+          "type": "text",
+          "unique": true
+        },
+        "contact_no": {
+          "nullable": true,
+          "type": "varchar"
+        },
+        "created_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "dept_id": {
+          "nullable": true,
+          "type": "uuid"
+        },
+        "semester": {
+          "check_sha256": "c2188c3a70c714d3664105f0039a1a34a0d824a3b90d771ffda9a14db927f201",
+          "default_sha256": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+          "nullable": true,
+          "type": "int4"
+        },
+        "student_address": {
+          "nullable": true,
+          "type": "text"
+        },
+        "student_email": {
+          "nullable": true,
+          "type": "varchar"
+        },
+        "student_enrollment_no": {
+          "nullable": false,
+          "type": "varchar",
+          "unique": true
+        },
+        "student_id": {
+          "default_sha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+          "nullable": false,
+          "type": "uuid"
+        },
+        "student_name": {
+          "nullable": false,
+          "type": "varchar"
+        },
+        "student_year": {
+          "default_sha256": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+          "nullable": true,
+          "type": "int4"
+        },
+        "updated_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        }
+      },
+      "policies": [
+        {
+          "command": "UPDATE",
+          "sha256": "12667bed8dea5f9952b85201cb1edee5ee9fc1a42748039f4853669f914b4477"
+        },
+        {
+          "command": "SELECT",
+          "sha256": "4724fd81751ea32018acaed3901ccdad9e9bc0b611d261ccb37c5190c9c790fb"
+        },
+        {
+          "command": "SELECT",
+          "sha256": "4b152cefce18191cb93bd7d87cd7fd5f982c06697731578414f8ecd797165a03"
+        },
+        {
+          "command": "ALL",
+          "sha256": "5930d9f377258a15c2ca6f6b933a0dda77b1d696fd6412bba17e9a92b36cb8c9"
+        },
+        {
+          "command": "SELECT",
+          "sha256": "e958d20525bb9eef96263a5d30bf700e06f720739e27272fccf32a2720a84f17"
+        }
+      ],
+      "primary": [
+        "student_id"
+      ],
+      "references": {
+        "dept_id": "public.departments.dept_id"
+      }
+    },
+    "teacher_courses": {
+      "columns": {
+        "course_id": {
+          "nullable": false,
+          "type": "uuid"
+        },
+        "created_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "id": {
+          "default_sha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+          "nullable": false,
+          "type": "uuid"
+        },
+        "teacher_id": {
+          "nullable": false,
+          "type": "uuid"
+        },
+        "updated_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        }
+      },
+      "policies": [
+        {
+          "command": "SELECT",
+          "sha256": "49284a3e2bd156d7075cd382dc842b076ce3e26a690385c1425948a16a18d2e3"
+        },
+        {
+          "command": "ALL",
+          "sha256": "8ccbfb664f13a21f7b1ac4d8ae2182378f4a1c9f552bd3a6bb16c57f5bb4b843"
+        }
+      ],
+      "primary": [
+        "id"
+      ],
+      "references": {
+        "course_id": "public.courses.course_id",
+        "teacher_id": "public.teachers.teacher_id"
+      }
+    },
+    "teachers": {
+      "columns": {
+        "contact_no": {
+          "nullable": true,
+          "type": "varchar"
+        },
+        "created_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "dept_id": {
+          "nullable": true,
+          "type": "uuid"
+        },
+        "designation": {
+          "nullable": true,
+          "type": "varchar"
+        },
+        "teacher_address": {
+          "nullable": true,
+          "type": "text"
+        },
+        "teacher_email": {
+          "nullable": true,
+          "type": "varchar"
+        },
+        "teacher_id": {
+          "default_sha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+          "nullable": false,
+          "type": "uuid"
+        },
+        "teacher_name": {
+          "nullable": false,
+          "type": "varchar"
+        },
+        "updated_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        }
+      },
+      "policies": [
+        {
+          "command": "SELECT",
+          "sha256": "082532b9affddf406760bfb4d3b0a914c7448617c1b881bec3ece831ff5800df"
+        },
+        {
+          "command": "SELECT",
+          "sha256": "31222ebcf59c918308192e285ea3ab77fc408dd5e94d2f995f51a9bddf544a18"
+        },
+        {
+          "command": "ALL",
+          "sha256": "5a9a771a1fe2affcf857d138cb364f18d25b2c506f299270b3c764f644fb4f92"
+        }
+      ],
+      "primary": [
+        "teacher_id"
+      ],
+      "references": {
+        "dept_id": "public.departments.dept_id"
+      }
+    },
+    "user_notifications": {
+      "columns": {
+        "created_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": false,
+          "type": "timestamptz"
+        },
+        "id": {
+          "default_sha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+          "nullable": false,
+          "type": "uuid"
+        },
+        "is_read": {
+          "default_sha256": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa",
+          "nullable": false,
+          "type": "bool"
+        },
+        "message": {
+          "nullable": false,
+          "type": "text"
+        },
+        "metadata": {
+          "default_sha256": "8001f2ba79d7ee0ed7c18f82705408c75c1e6f9ac6859477febdad7f5599c099",
+          "nullable": true,
+          "type": "jsonb"
+        },
+        "title": {
+          "nullable": false,
+          "type": "text"
+        },
+        "type": {
+          "default_sha256": "f3bb533855bf650513571f46d159b8fcba72c0c9b84e150b92a82734a692864e",
+          "nullable": false,
+          "type": "text"
+        },
+        "user_id": {
+          "nullable": false,
+          "type": "uuid"
+        }
+      },
+      "policies": [
+        {
+          "command": "DELETE",
+          "sha256": "3bd69514b7610c3257f65e32345c8d2d805a6678c9153484f95418a979e05037"
+        },
+        {
+          "command": "SELECT",
+          "sha256": "68c9cea3f255c19174cee1b95f7b994fbe4190b2de806e7ba3fc368d964b6acc"
+        },
+        {
+          "command": "UPDATE",
+          "sha256": "b603d25cab26f1a26bac4182e8d6185167f555a2b3f9c4d64f6b85d02706c39b"
+        },
+        {
+          "command": "INSERT",
+          "sha256": "f77b4fd27652b35bc7d96ea645caddda388b41cb30dff584abca4a824ab64874"
+        }
+      ],
+      "primary": [
+        "id"
+      ],
+      "references": {}
+    },
+    "user_roles": {
+      "columns": {
+        "created_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "id": {
+          "default_sha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+          "nullable": false,
+          "type": "uuid"
+        },
+        "role": {
+          "nullable": false,
+          "type": "app_role"
+        },
+        "updated_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "user_id": {
+          "nullable": false,
+          "type": "uuid"
+        }
+      },
+      "policies": [
+        {
+          "command": "ALL",
+          "sha256": "a4e4d62fcba015067945d0b3dc052137d245c9810e782be60c776857dc61ecda"
+        },
+        {
+          "command": "SELECT",
+          "sha256": "e32c6d22ce935f6b50a835cdf17676769931f287c3863819dbf676c9eec5f8ee"
+        }
+      ],
+      "primary": [
+        "id"
+      ],
+      "references": {
+        "user_id": "auth.users.id"
+      }
+    },
+    "venue_subjects": {
+      "columns": {
+        "course_id": {
+          "nullable": false,
+          "type": "uuid"
+        },
+        "created_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "exam_date": {
+          "nullable": false,
+          "type": "date"
+        },
+        "students_count": {
+          "default_sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+          "nullable": true,
+          "type": "int4"
+        },
+        "updated_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "venue_id": {
+          "nullable": false,
+          "type": "uuid"
+        }
+      },
+      "policies": [
+        {
+          "command": "ALL",
+          "sha256": "8310e0eb45e526ed5a61c9f907f942ef3ea3febd0d2b78f76c222d63ae13c84b"
+        },
+        {
+          "command": "SELECT",
+          "sha256": "a9c311190ff9cbfc08a2fe70f148f2aa41a87f463ca5c714d11af2ba997e86b6"
+        }
+      ],
+      "primary": [
+        "venue_id",
+        "course_id",
+        "exam_date"
+      ],
+      "references": {
+        "course_id": "public.courses.course_id",
+        "venue_id": "public.venues.venue_id"
+      }
+    },
+    "venues": {
+      "columns": {
+        "columns_count": {
+          "default_sha256": "e7f6c011776e8db7cd330b54174fd76f7d0216b612387a5ffcfb81e6f0919683",
+          "nullable": true,
+          "type": "int4"
+        },
+        "created_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "dept_id": {
+          "nullable": true,
+          "type": "uuid"
+        },
+        "joined_rows": {
+          "default_sha256": "e8ca940fb4380950faae323fc5e92a0415c473f061aac5d2dd126d20851f9cd1",
+          "nullable": true,
+          "type": "_int4"
+        },
+        "rows_count": {
+          "default_sha256": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+          "nullable": true,
+          "type": "int4"
+        },
+        "updated_at": {
+          "default_sha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+          "nullable": true,
+          "type": "timestamptz"
+        },
+        "venue_address": {
+          "nullable": true,
+          "type": "text"
+        },
+        "venue_capacity": {
+          "default_sha256": "1a6562590ef19d1045d06c4055742d38288e9e6dcd71ccde5cee80f1d5a774eb",
+          "nullable": true,
+          "type": "int4"
+        },
+        "venue_id": {
+          "default_sha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+          "nullable": false,
+          "type": "uuid"
+        },
+        "venue_name": {
+          "nullable": false,
+          "type": "varchar"
+        }
+      },
+      "policies": [
+        {
+          "command": "SELECT",
+          "sha256": "4f3ed24394a9f2bb4e64d70d58b4c43cc1894b33494ad4ea9178aab886fa9ce0"
+        },
+        {
+          "command": "ALL",
+          "sha256": "af87e2df73d55fa9e16ce6fda8ecaa6956bf7895aba6fc41fe2fa86e46d67cc0"
+        }
+      ],
+      "primary": [
+        "venue_id"
+      ],
+      "references": {
+        "dept_id": "public.departments.dept_id"
+      }
+    }
+  }
+}

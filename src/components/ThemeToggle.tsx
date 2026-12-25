@@ -9,7 +9,7 @@ import {
 import { useTheme } from "@/components/ThemeProvider"
 
 export function ThemeToggle({ minimal = false }: { minimal?: boolean }) {
-  const { setTheme, theme } = useTheme()
+  const { setTheme } = useTheme()
 
   const buttonClass = minimal 
     ? "h-9 w-9 border-border/40 hover:bg-muted/50 bg-transparent"

@@ -141,11 +141,13 @@ describe("Teacher Dashboard — marks entry integration", () => {
     });
   });
 
-  it("renders the teacher dashboard without crashing", async () => {
-    const { default: TeacherDashboard } = await import(
-      "@/pages/TeacherDashboard"
-    );
+  // Resolve the dashboard after mock setup, outside the render assertion's timeout.
+  let TeacherDashboard: typeof import("@/pages/TeacherDashboard").default;
+  beforeEach(async () => {
+    TeacherDashboard = (await import("@/pages/TeacherDashboard")).default;
+  });
 
+  it("renders the teacher dashboard without crashing", async () => {
     render(
       <TestWrapper>
         <TeacherDashboard />

@@ -25,12 +25,9 @@ import {
 } from '@/components/ui/alert-dialog';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
-import { usePagination } from '@/hooks/usePagination';
-import { PaginationControls } from '@/components/ui/pagination-controls';
 import { Search } from 'lucide-react';
 import logger from '@/lib/logger';
 import { getErrorMessage } from '@/lib/utils';
-import { CourseSchema } from '@/schemas/database';
 import type { Tables } from '@/integrations/supabase/types';
 
 
@@ -54,13 +51,7 @@ interface AvailableCourse extends Tables<'courses'> {
   teacher_name?: string;
 }
 
-const COURSES_PER_PAGE = 12;
-
-export const StudentCoursesTab: React.FC<StudentCoursesTabProps> = ({ 
-  studentId, 
-  profileDeptId,
-  profileSemester 
-}) => {
+export const StudentCoursesTab: React.FC<StudentCoursesTabProps> = ({ studentId }) => {
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [availableCourses, setAvailableCourses] = useState<AvailableCourse[]>([]);
   const [loading, setLoading] = useState(true);

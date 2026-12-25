@@ -1,0 +1,59 @@
+# Use only with -p acadexload and .env.load.local; see README.md.
+services:
+  object-backup:
+    profiles: [archive]
+    image: acadex-object-backup
+  migrate:
+    image: acadex-migrate
+    volumes:
+      - ./scripts/load:/bench:ro
+      - clients:/clients
+    environment:
+      BENCH_PROJECT: ${COMPOSE_PROJECT_NAME}
+  backend:
+    image: acadex-backend
+    cpus: ${ACADEX_LOAD_CPUS:-8}
+    mem_limit: 3g
+  signin:
+    image: acadex-signin
+  security-mail:
+    image: acadex-security-mail
+  worker:
+    image: acadex-worker
+  metrics:
+    image: acadex-metrics
+  ai:
+    image: acadex-ai
+  planner:
+    image: acadex-planner
+  edge:
+    mem_limit: 2g
+    ports: !reset []
+  postgres19:
+    mem_limit: 2g
+    cpus: 4
+  grafana:
+    ports: !override ["127.0.0.1:13000:3000"]
+  clients:
+    profiles: [load]
+    image: acadex-tests
+    command: ["sleep", "14400"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    cpus: 2
+    mem_limit: 512m
+    environment:
+      BENCH_PROJECT: ${COMPOSE_PROJECT_NAME}
+    volumes:
+      - ./scripts/load:/bench:ro
+      - clients:/clients:ro
+    networks: [default]
+volumes:
+  clients:
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: "size=16m,mode=0700,uid=10001,gid=10001"
+
+

@@ -8,6 +8,8 @@ import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { Eye, EyeOff } from 'lucide-react';
 import { customBackground, isHexColor } from '@/lib/adminBackground';
+import { newPasswordMinimum } from '@/lib/passwordPolicy';
+import { ProfileMfa } from '@/pages/AccountSecurity';
 import { PasswordStrengthChecker } from '@/components/PasswordStrengthChecker';
 import { BackgroundSwatches } from './BackgroundSwatches';
 import { cn } from '@/lib/utils';
@@ -74,7 +76,7 @@ export const Field = ({ id, label, className, children }: { id: string; label: R
 export const optional = <span className="font-normal text-muted-foreground">(optional)</span>;
 
 const isPasswordStrong = (password: string) =>
-  password.length >= 8 &&
+  password.length >= newPasswordMinimum(8) &&
   /[A-Z]/.test(password) &&
   /[a-z]/.test(password) &&
   /[0-9]/.test(password) &&
@@ -142,7 +144,10 @@ export const PasswordSection = () => {
       const { error: signInError } = await supabase.auth.signInWithPassword({ email: user.email, password: currentPassword });
       if (signInError) return fail("Current password is incorrect");
 
-      const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
+      const { error: updateError } = await supabase.auth.updateUser({
+        password: newPassword,
+        ...(import.meta.env.VITE_ACADEX_BACKEND === "v1" ? { current_password: currentPassword } : {}),
+      });
       if (updateError) throw updateError;
 
       toast({ title: "Saved", description: "Password updated" });
@@ -158,6 +163,7 @@ export const PasswordSection = () => {
   };
 
   return (
+    <>
     <Section title="Password" description="You'll need your current password to set a new one.">
       <form onSubmit={handlePasswordSubmit} className="flex flex-col gap-4">
         <PasswordInput id="currentPassword" label="Current password" value={currentPassword} onChange={setCurrentPassword} />
@@ -181,6 +187,12 @@ export const PasswordSection = () => {
         </Button>
       </form>
     </Section>
+    {import.meta.env.VITE_ACADEX_BACKEND === "v1" && (
+      <Section title="Multi-factor authentication" description="Protect your sign-in with an authenticator app.">
+        <ProfileMfa />
+      </Section>
+    )}
+    </>
   );
 };
 

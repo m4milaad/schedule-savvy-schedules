@@ -8,8 +8,10 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import Auth from "./pages/Auth";
+import AccountSecurity from "./pages/AccountSecurity";
 import StudentDashboard from "./pages/StudentDashboard";
 import AdminDashboard from "./pages/AdminDashboard";
+import HodDashboard from "./pages/HodDashboard";
 import TeacherDashboard from "./pages/TeacherDashboard";
 import MobileSchedule from "./pages/MobileSchedule";
 import NotFound from "./pages/NotFound";
@@ -81,6 +83,8 @@ const App = () => {
             <BrowserRouter basename={routerBasename()}>
             <Routes>
               <Route path="/" element={<Auth />} />
+              {import.meta.env.VITE_ACADEX_BACKEND === "v1" &&
+                <Route path="/security" element={<AccountSecurity />} />}
               <Route path="/auth" element={<Navigate to="/" replace />} />
               <Route
                 path="/student-dashboard"
@@ -140,7 +144,10 @@ const App = () => {
                   </ProtectedRoute>
                 } 
               />
-              <Route 
+              <Route path="/hod-dashboard" element={
+                <ProtectedRoute allowedRoles={['hod']}><HodDashboard /></ProtectedRoute>
+              } />
+              <Route
                 path="/teacher-dashboard" 
                 element={
                   <ProtectedRoute allowedRoles={['teacher']}>

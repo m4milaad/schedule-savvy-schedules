@@ -1,3 +1,4 @@
+import { newPasswordMinimum } from '@/lib/passwordPolicy';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from "@/components/ui/button";
@@ -99,10 +100,10 @@ const ResetPassword = () => {
       return;
     }
 
-    if (password.length < 8) {
+    if (password.length < newPasswordMinimum(8)) {
       toast({
         title: "Error",
-        description: "Password must be at least 8 characters long",
+        description: `Password must be at least ${newPasswordMinimum(8)} characters long`,
         variant: "destructive",
       });
       return;

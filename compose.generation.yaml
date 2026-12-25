@@ -1,0 +1,20 @@
+services:
+  ai:
+    environment:
+      LOCAL_GENERATION: "1"
+    depends_on:
+      generator: {condition: service_started}
+  generator:
+    cgroup_parent: "${COMPOSE_PROJECT_NAME}_generator.slice"
+    image: ollama/ollama:0.12.3
+    environment:
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_KEEP_ALIVE: 10m
+      OLLAMA_NO_CLOUD: "1"
+    volumes: ["models:/root/.ollama"]
+    mem_limit: 2g
+    networks: [tools]
+volumes:
+  models:
+    name: acadex-models
+    external: true

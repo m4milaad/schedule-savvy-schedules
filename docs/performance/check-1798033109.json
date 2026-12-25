@@ -1,0 +1,36 @@
+{
+  "revised": 40000,
+  "times": {
+    "scheduled": "2026-12-23T13:37:23+00:00",
+    "first": "2026-12-23T13:37:32.158455+00:00",
+    "last": "2026-12-23T13:38:01.499687+00:00"
+  },
+  "published": 40,
+  "approved": 0,
+  "marks": 40000,
+  "attendance": 40000,
+  "uploads": 40000,
+  "submissions": 40000,
+  "alerts": [
+    {
+      "title": "Assignment submitted",
+      "n": 40000
+    },
+    {
+      "title": "Attendance updated",
+      "n": 40000
+    },
+    {
+      "title": "Marks approved",
+      "n": 80
+    },
+    {
+      "title": "Marks awaiting review",
+      "n": 80
+    },
+    {
+      "title": "Marks published",
+      "n": 120160
+    }
+  ]
+}

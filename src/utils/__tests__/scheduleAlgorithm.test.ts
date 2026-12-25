@@ -52,6 +52,28 @@ function dateRange(startStr: string, days: number): { start: Date; end: Date } {
 // ---------------------------------------------------------------------------
 
 describe("generateEnhancedSchedule", () => {
+  it("keeps Friday at one paper, then skips the weekend and a Monday holiday", () => {
+    const courses = ["A", "B", "C"].map(code =>
+      makeCourse({ id: code, course_id: code, course_code: code }));
+    const result = generateEnhancedSchedule(
+      courses, new Date(2026, 5, 5, 12), new Date(2026, 5, 9, 12),
+      [new Date(2026, 5, 8, 12)], {},
+    );
+    expect(result.map(item => [item.date.getDate(), item.time_slot])).toEqual([
+      [5, "11:00 AM - 1:30 PM"],
+      [9, "12:00 PM - 2:30 PM"],
+      [9, "12:00 PM - 2:30 PM"],
+    ]);
+  });
+
+  it("currently treats zero gap as two calendar days for shared enrollments", () => {
+    const courses = ["CS101", "CS102"].map(code =>
+      makeCourse({ id: code, course_id: code, course_code: code, gap_days: 0 }));
+    const result = generateEnhancedSchedule(courses, new Date(2026, 5, 1, 12),
+      new Date(2026, 5, 3, 12), [], { s1: ["CS101", "CS102"] });
+    expect(result.map(item => item.date.getDate())).toEqual([1, 3]);
+  });
+
   it("schedules a single course on the first available date", () => {
     const courses = [makeCourse()];
     const { start, end } = dateRange("2026-06-01", 14); // Mon Jun 1 2026

@@ -1,3 +1,4 @@
+import { newPasswordMinimum } from '@/lib/passwordPolicy';
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from "react-router-dom";
 import { LegalLinks } from "@/components/LegalLinks";
@@ -35,6 +36,12 @@ const Auth = () => {
   const [enrollmentNo, setEnrollmentNo] = useState('');
   const [departments, setDepartments] = useState<Department[]>([]);
   const [loading, setLoading] = useState(false);
+  const [wait, setWait] = useState(0);
+  useEffect(() => {
+    if (wait <= 0) return;
+    const timer = window.setTimeout(() => setWait(wait - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [wait]);
   const [loadingDepartments, setLoadingDepartments] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -58,6 +65,9 @@ const Auth = () => {
         case 'admin':
         case 'department_admin':
           navigate('/admin-dashboard', { replace: true });
+          break;
+        case 'hod':
+          navigate('/hod-dashboard', { replace: true });
           break;
         case 'teacher':
           navigate('/teacher-dashboard', { replace: true });
@@ -115,7 +125,7 @@ const Auth = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (loading) return;
+    if (loading || (!isSignUp && wait > 0)) return;
     setLoading(true);
 
     try {
@@ -124,8 +134,8 @@ const Auth = () => {
           toast({ title: "Error", description: "Passwords do not match", variant: "destructive" });
           return;
         }
-        if (password.length < 8) {
-          toast({ title: "Error", description: "Password must be at least 8 characters long", variant: "destructive" });
+        if (password.length < newPasswordMinimum(8)) {
+          toast({ title: "Error", description: `Password must be at least ${newPasswordMinimum(8)} characters long`, variant: "destructive" });
           return;
         }
         const hasUpperCase = /[A-Z]/.test(password);
@@ -165,7 +175,9 @@ const Auth = () => {
           });
         }
       } else {
-        await signIn(email, password);
+        const result = await signIn(email, password);
+        const error = result?.error as {status?: number; retryAfter?: number} | undefined;
+        if (error?.status === 429 && error.retryAfter) setWait(error.retryAfter);
       }
     } catch (error) {
       logger.error('Auth error:', error);
@@ -225,7 +237,8 @@ const Auth = () => {
           switchLabel="Create an account"
           onSwitch={() => setActiveTab('Sign Up')}
           onSubmit={submit}
-          submitLabel="Sign in"
+          submitLabel={wait > 0 ? `Try again in ${wait}s` : "Sign in"}
+          disabled={wait > 0}
           loading={loading}
           inert={isSignUp}
         >
@@ -346,13 +359,14 @@ interface AuthCardProps {
   onSwitch: () => void;
   onSubmit: (e: React.FormEvent) => void;
   submitLabel: string;
+  disabled?: boolean;
   loading: boolean;
   /** The hidden form must not take focus or clicks while the other one is shown. */
   inert: boolean;
   children: React.ReactNode;
 }
 
-const AuthCard: React.FC<AuthCardProps> = ({ title, switchLabel, onSwitch, onSubmit, submitLabel, loading, inert, children }) => (
+const AuthCard: React.FC<AuthCardProps> = ({ title, switchLabel, onSwitch, onSubmit, submitLabel, loading, disabled, inert, children }) => (
   <div className="flex h-full min-h-screen bg-black p-3 lg:p-4" {...(inert ? { inert: '' } : {})} aria-hidden={inert}>
     <form onSubmit={onSubmit} className="relative flex w-full flex-col rounded-[28px] bg-[#141414] px-8 pt-8 sm:px-12">
       {/* Phones only: the brand panel (and its switch) is hidden below lg. */}
@@ -375,7 +389,7 @@ const AuthCard: React.FC<AuthCardProps> = ({ title, switchLabel, onSwitch, onSub
       <LegalLinks className="absolute bottom-9 left-8 text-white/40 sm:left-12 [&_a:hover]:text-white" />
       <button
         type="submit"
-        disabled={loading}
+        disabled={loading || disabled}
         className="absolute bottom-6 right-6 flex size-20 items-center justify-center rounded-full bg-white text-[11px] font-semibold uppercase tracking-wider text-black transition-transform hover:scale-105 active:scale-95 disabled:opacity-60 sm:bottom-8 sm:right-8 sm:size-24"
       >
         {loading ? '…' : submitLabel}
@@ -419,6 +433,8 @@ const SignInForm: React.FC<SignInFormProps> = ({
       <button type="button" onClick={onForgotPassword} className="mt-3 text-[11px] text-white/50 transition-colors hover:text-white">
         Forgot?
       </button>
+      {import.meta.env.VITE_ACADEX_BACKEND === "v1" &&
+        <a href="/security" className="ml-4 text-xs text-white/80 hover:underline">Lost your authenticator?</a>}
     </div>
   </div>
 );

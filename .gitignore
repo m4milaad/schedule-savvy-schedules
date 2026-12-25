@@ -1,4 +1,5 @@
 # Logs
+scripts/load/.pdfenv/
 logs
 *.log
 npm-debug.log*
@@ -29,6 +30,7 @@ dist-ssr
 .env.production
 
 # Python
+.venv/
 __pycache__/
 *.py[cod]
 *$py.class
@@ -128,3 +130,4 @@ gradle-wrapper.jar
 
 # taste-skill working files (screenshots, direction sheet)
 .taste-skill/
+scripts/load/scans.local/

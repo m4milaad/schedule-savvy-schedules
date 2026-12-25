@@ -1,0 +1,277 @@
+services:
+  seaweedfs:
+    image: chrislusf/seaweedfs@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
+    cgroup_parent: "${COMPOSE_PROJECT_NAME}_seaweedfs.slice"
+    entrypoint: ["/bin/sh","/start-objects.sh"]
+    command:
+      - mini
+      - -dir=/data
+      - -ip=127.0.0.1
+      - -ip.bind=127.0.0.1
+      - -admin.allowInsecureBind=false
+      - -bucket=acadex-assignments
+      - -s3.config=/tmp/acadex-s3.json
+      - -s3.autoCreateBucket=false
+      - -s3.iam=false
+      - -master.volumeSizeLimitMB=4096
+      - -volume.max=0
+    networks: [objects]
+    user: "1000:1000"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: ["/tmp:mode=1777"]
+    environment:
+      HOME: /data
+      OBJECT_SECRET: ${M2_OBJECT_SECRET:?Run setup_acadex.py}
+      ARCHIVE_SECRET: ${M2_ARCHIVE_SECRET:?Run setup_acadex.py}
+    volumes:
+      - assignment_objects:/data
+      - ./deploy/start-objects.sh:/start-objects.sh:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9333/dir/status >/dev/null && nc -w 2 127.0.0.1 8333 </dev/null"]
+      interval: 5s
+      timeout: 4s
+      retries: 18
+  object-gateway:
+    image: nginx@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
+    cgroup_parent: "${COMPOSE_PROJECT_NAME}_object-gateway.slice"
+    network_mode: service:seaweedfs
+    depends_on:
+      seaweedfs: {condition: service_healthy}
+    user: "101:101"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    restart: unless-stopped
+    tmpfs: ["/tmp:mode=1777"]
+    entrypoint: ["nginx","-g","daemon off;"]
+    volumes: ["./deploy/objects-nginx.conf:/etc/nginx/nginx.conf:ro"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9000/ready"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+  postgres19:
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements", "-c", "pg_stat_statements.track_utility=off"]
+    cgroup_parent: "${COMPOSE_PROJECT_NAME}_postgres19.slice"
+  cache:
+    cgroup_parent: "${COMPOSE_PROJECT_NAME}_cache.slice"
+  broker:
+    cgroup_parent: "${COMPOSE_PROJECT_NAME}_broker.slice"
+  migrate:
+    networks: [data, objects]
+    environment:
+      OBJECT_SECRET: ${M2_OBJECT_SECRET}
+    depends_on:
+      object-gateway: {condition: service_healthy}
+    command: ["sh", "-ec", "python manage.py migrate --noinput && python manage.py runtime_roles && python manage.py move_assignment_files"]
+    cgroup_parent: "${COMPOSE_PROJECT_NAME}_migrate.slice"
+  object-backup:
+    cgroup_parent: "${COMPOSE_PROJECT_NAME}_object-backup.slice"
+    build: {context: ./api, dockerfile: Dockerfile.v1}
+    user: "0:0"
+    command: ["python", "-m", "campus.archive_objects"]
+    networks: [data, objects]
+    depends_on:
+      backup: {condition: service_healthy}
+      object-gateway: {condition: service_healthy}
+    environment:
+      PGHOST: postgres19
+      PGUSER: acadex_backup
+      PGDATABASE: acadex_m2
+      PGPASSWORD: ${M2_BACKUP_PASSWORD}
+      ARCHIVE_SECRET: ${M2_ARCHIVE_SECRET:?Run setup_acadex.py}
+    volumes: ["snapshots:/snapshots"]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "find /snapshots/objects -maxdepth 1 -name '*.json' -mmin -1560 | grep -q ."]
+      interval: 30s
+      start_period: 1m
+  backup:
+    cgroup_parent: "${COMPOSE_PROJECT_NAME}_backup.slice"
+  tests:
+    cgroup_parent: "${COMPOSE_PROJECT_NAME}_tests.slice"
+  mailpit:
+    cgroup_parent: "${COMPOSE_PROJECT_NAME}_mailpit.slice"
+    image: axllent/mailpit:v1.27.8
+    networks: [data, mail]
+    volumes: ["alert_mail:/data"]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      MP_DATABASE: /data/alerts.db
+      MP_MAX_MESSAGES: "500"
+      MP_QUIET: "true"
+  signin:
+    cgroup_parent: "${COMPOSE_PROJECT_NAME}_signin.slice"
+  security-mail:
+    cgroup_parent: "${COMPOSE_PROJECT_NAME}_security-mail.slice"
+    environment:
+      CAMPUS_LOCAL: "1"
+    depends_on:
+      mailpit: {condition: service_started}
+      worker: {condition: service_started}
+  worker:
+    cgroup_parent: "${COMPOSE_PROJECT_NAME}_worker.slice"
+    environment:
+      CAMPUS_LOCAL: "1"
+      CAMPUS_PORTAL: "${CAMPUS_PORTAL:-0}"
+    depends_on:
+      mailpit: {condition: service_started}
+  backend:
+    cgroup_parent: "${COMPOSE_PROJECT_NAME}_backend.slice"
+    ports: !reset []
+    command: ["sh","-c","exec uvicorn foundation.asgi:application --host 0.0.0.0 --port 8000 --workers ${ACADEX_WEB_WORKERS:-8} --no-access-log --no-proxy-headers"]
+    networks: [default, data, tools, objects]
+    environment:
+      OBJECT_SECRET: ${M2_OBJECT_SECRET}
+      # Return multi-MiB buffers after each request instead of retaining per-thread arenas.
+      MALLOC_ARENA_MAX: "2"
+      MALLOC_MMAP_THRESHOLD_: "131072"
+      MALLOC_TRIM_THRESHOLD_: "131072"
+      ACADEX_COMPOSE_EDGE: "1"
+      DB_POOL_SIZE: "${ACADEX_DB_POOL_SIZE:-6}"
+      CAMPUS_LOCAL: "1"
+      CAMPUS_PORTAL: "${CAMPUS_PORTAL:-0}"
+  planner:
+    cgroup_parent: "${COMPOSE_PROJECT_NAME}_planner.slice"
+    build:
+      context: .
+      dockerfile: deploy/web.Dockerfile
+      target: planner
+    networks: [tools]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: on-failure
+    mem_limit: 256m
+  ai:
+    cgroup_parent: "${COMPOSE_PROJECT_NAME}_ai.slice"
+    build:
+      context: .
+      dockerfile: deploy/inference.Dockerfile
+    networks: [tools]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+  edge:
+    sysctls:
+      net.ipv4.ip_local_port_range: "1024 65535"
+    cgroup_parent: "${COMPOSE_PROJECT_NAME}_edge.slice"
+    image: nginx@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
+    entrypoint: ["nginx", "-g", "daemon off;"]
+    user: "101:101"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:mode=1777"]
+    volumes:
+      - timings:/timings:ro
+      - ./deploy/api-nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./.mailpit-users.local:/etc/nginx/mailpit-users:ro
+    networks: [default, mail]
+    ports: ["127.0.0.1:8092:8000", "127.0.0.1:8025:8025"]
+    depends_on:
+      backend: {condition: service_healthy}
+      signin: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/api/v1/health/"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  metrics:
+    cgroup_parent: "${COMPOSE_PROJECT_NAME}_metrics.slice"
+    build:
+      context: ./api
+      dockerfile: Dockerfile.v1
+    command: ["python", "foundation/metrics.py"]
+    cgroup: host
+    volumes: ["timings:/timings"]
+    environment:
+      PROJECT: ${COMPOSE_PROJECT_NAME}
+      PGUSER: acadex_metrics
+      PGDATABASE: acadex_m2
+      PGHOST: postgres19
+      PGPASSWORD: ${M2_METRICS_PASSWORD}
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    read_only: true
+    networks: [data, telemetry]
+    depends_on:
+      backend: {condition: service_healthy}
+  alertmanager:
+    cgroup_parent: "${COMPOSE_PROJECT_NAME}_alertmanager.slice"
+    image: prom/alertmanager@sha256:27c475db5fb156cab31d5c18a4251ac7ed567746a2483ff264516437a39b15ba
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml", "--storage.path=/alertmanager", "--cluster.listen-address="]
+    networks: [telemetry, mail]
+    volumes:
+      - ./deploy/monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alert_state:/alertmanager
+    depends_on: [mailpit]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+  prometheus:
+    cgroup_parent: "${COMPOSE_PROJECT_NAME}_prometheus.slice"
+    image: prom/prometheus@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+    volumes:
+      - ./deploy/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - metrics_history:/prometheus
+    networks: [telemetry]
+    security_opt: ["no-new-privileges:true"]
+    depends_on: [metrics, alertmanager]
+  grafana:
+    cgroup_parent: "${COMPOSE_PROJECT_NAME}_grafana.slice"
+    image: grafana/grafana@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${M2_GRAFANA_PASSWORD:?Run setup_acadex.py}
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/acadex/status.json
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    volumes:
+      - ./deploy/monitoring/datasource.yml:/etc/grafana/provisioning/datasources/acadex.yml:ro
+      - ./deploy/monitoring/provider.yml:/etc/grafana/provisioning/dashboards/acadex.yml:ro
+      - ./deploy/monitoring/status.json:/etc/acadex/status.json:ro
+      - ./deploy/monitoring/benchmarks.json:/etc/acadex/benchmarks.json:ro
+      - grafana_history:/var/lib/grafana
+    security_opt: ["no-new-privileges:true"]
+    ports: ["127.0.0.1:3000:3000"]
+    networks: [telemetry, default]
+    depends_on: [prometheus]
+  portal:
+    cgroup_parent: "${COMPOSE_PROJECT_NAME}_portal.slice"
+    profiles: [portal]
+    build:
+      context: .
+      dockerfile: deploy/web.Dockerfile
+      args:
+        PORTAL: v1
+        UPSTREAM: edge
+    ports: ["127.0.0.1:8093:80"]
+    depends_on:
+      edge: {condition: service_healthy}
+      planner: {condition: service_started}
+      ai: {condition: service_started}
+networks:
+  objects: {internal: true}
+  mail: {internal: true}
+  tools: {internal: true}
+  telemetry: {internal: true}
+volumes:
+  assignment_objects:
+  timings:
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: "size=1m,mode=1777"
+  alert_mail:
+  alert_state:
+  grafana_history:
+  metrics_history:

@@ -1,0 +1,14 @@
+# Test-only overlay. Use a separate Compose project; do not reuse an x86 data volume.
+services:
+  postgres19:
+    platform: linux/arm64
+  cache:
+    platform: linux/arm64
+  broker:
+    platform: linux/arm64
+  backend:
+    platform: linux/arm64
+  worker:
+    platform: linux/arm64
+  tests:
+    platform: linux/arm64

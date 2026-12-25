@@ -218,7 +218,7 @@ class RagPipeline:
                     str(row.get("page_title", "")),
                 )
             self.sparse_index = SparseIndex(self.metadata)
-        if self.settings.rag_store == "supabase":
+        if self.settings.rag_store in {"supabase", "sparse"}:
             return
         import faiss
 
@@ -235,6 +235,8 @@ class RagPipeline:
 
     @property
     def index_size(self) -> int:
+        if self.settings.rag_store == "sparse":
+            return len(self.metadata)
         if self.settings.rag_store == "supabase":
             return 0
         return 0 if self.index is None else int(self.index.ntotal)
@@ -602,6 +604,16 @@ class RagPipeline:
         return chunks, confidence, metrics
 
     def retrieve(self, query: str) -> RetrievalOutput:
+        if self.settings.rag_store == "sparse":
+            matches = self.sparse_index.search(query, self.settings.final_top_k) if self.sparse_index else []
+            chunks = [
+                RetrievedChunk(row["text"], row.get("source_url", ""), row["page_title"],
+                               row.get("date_scraped", ""), idx, score)
+                for idx, score in matches
+                for row in [self.metadata[idx]]
+            ]
+            # BM25 scores are unbounded, not calibrated probabilities.
+            return RetrievalOutput(chunks, 0.0, "sparse", {"selected_chunk_count": len(chunks)})
         if self.settings.rag_store == "supabase":
             local_chunks, confidence, metrics = self._supabase_retrieve(query)
             local_mode = "supabase"

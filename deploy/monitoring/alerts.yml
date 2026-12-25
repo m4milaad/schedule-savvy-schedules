@@ -1,0 +1,55 @@
+groups:
+  - name: acadex
+    rules:
+      - alert: CampusUnavailable
+        annotations:
+          summary: The Acadex health check or metrics endpoint has been unavailable for one minute.
+        expr: up{job="acadex"} == 0 or acadex_backend_up == 0
+        for: 1m
+      - alert: RepeatedLoginFailures
+        annotations:
+          summary: At least 10 login attempts were denied in the last 10 minutes.
+        expr: acadex_login_denied_10m >= 10
+      - alert: SecurityMailDelayed
+        annotations:
+          summary: Security email has been pending for five minutes.
+        expr: acadex_oldest_security_alert_seconds >= 300
+      - alert: AcadexServiceStopped
+        annotations:
+          summary: A monitored Acadex service has been stopped for one minute.
+        expr: acadex_running == 0
+        for: 1m
+      - alert: DatabaseMetricsUnavailable
+        annotations:
+          summary: PostgreSQL statistics have been unavailable for one minute.
+        expr: acadex_pg_up == 0
+        for: 1m
+      - alert: TimingListenerUnavailable
+        annotations:
+          summary: The API timing collector has been unavailable for one minute.
+        expr: acadex_listener_up == 0
+        for: 1m
+      - alert: DatabaseConnectionPressure
+        annotations:
+          summary: Database connections have exceeded 80 percent of capacity for five minutes.
+        expr: acadex_pg_numbackends / acadex_pg_connection_limit > 0.8
+        for: 5m
+      - alert: SlowAPI
+        annotations:
+          summary: API p95 latency has exceeded one second for five minutes.
+        expr: histogram_quantile(0.95, sum by (le) (rate(acadex_api_duration_seconds_bucket[5m]))) > 1 and on() increase(acadex_api_duration_seconds_count[5m]) >= 20
+        for: 5m
+      - alert: ElevatedServerErrors
+        annotations:
+          summary: At least five HTTP 5xx responses were observed in a rolling five-minute window.
+        expr: increase(acadex_api_requests_total{code="5xx"}[5m]) >= 5
+        for: 1m
+      - alert: SlowPostgresQuery
+        annotations:
+          summary: An application query reached 500 ms in an active sample, new peak or interval average. Check PostgreSQL timings in Grafana.
+        expr: max_over_time(acadex_pg_recent_duration_seconds[2m]) >= 0.5 or acadex_pg_active_slow > 0
+      - alert: StatementMetricsUnavailable
+        annotations:
+          summary: PostgreSQL statement monitoring has been unavailable for one minute.
+        expr: acadex_pg_statements_up == 0
+        for: 1m

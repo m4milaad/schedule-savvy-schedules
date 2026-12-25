@@ -1,0 +1,11 @@
+services:
+  migrate:
+    image: acadex-migrate
+  backend:
+    image: acadex-backend
+    ports: !reset []
+    networks: !override [data]
+    environment:
+      DRILL_SYNTHETIC: "1"
+    volumes:
+      - ./docs/migration/baseline.json:/baseline.json:ro

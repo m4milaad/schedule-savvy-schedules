@@ -2,25 +2,27 @@ import React from 'react';
 import { LegalLinks } from "@/components/LegalLinks";
 import { cn } from "@/lib/utils";
 import {
-    LayoutDashboard,
-    School,
-    Building2,
-    BookOpen,
-    Users,
-    MapPin,
-    Calendar,
-    CalendarDays,
-    CalendarRange,
-    GraduationCap,
-    Armchair,
-    LogOut,
-    Shield,
-    FileText,
-    MessageSquare,
-    PanelLeftClose,
-    PanelLeftOpen,
-    User,
-    type LucideIcon,
+  Inbox,
+  Library,
+  LayoutDashboard,
+  School,
+  Building2,
+  BookOpen,
+  Users,
+  MapPin,
+  Calendar,
+  CalendarDays,
+  CalendarRange,
+  GraduationCap,
+  Armchair,
+  LogOut,
+  Shield,
+  FileText,
+  MessageSquare,
+  PanelLeftClose,
+  PanelLeftOpen,
+  User,
+  type LucideIcon,
 } from "lucide-react";
 
 interface AdminSidebarProps {
@@ -41,7 +43,7 @@ interface AdminSidebarProps {
     subtitle?: string;
 }
 
-type Role = "all" | "admin";
+type Role = "all" | "admin" | "department_admin";
 interface NavItem { id: string; label: string; icon: LucideIcon; role?: Role }
 export interface NavGroup { label?: string; items: NavItem[] }
 
@@ -55,6 +57,10 @@ const adminGroups: NavGroup[] = [
             { id: "courses", label: "Courses", icon: BookOpen, role: "all" },
             { id: "teachers", label: "Teachers", icon: Users, role: "all" },
             { id: "students", label: "Students", icon: GraduationCap, role: "all" },
+            ...(import.meta.env.VITE_ACADEX_BACKEND === "v1" ? [
+                { id: "requests", label: "Leave requests", icon: Inbox, role: "department_admin" as const },
+                { id: "library", label: "Library requests", icon: Library, role: "department_admin" as const },
+            ] : []),
         ],
     },
     {

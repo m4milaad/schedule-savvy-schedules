@@ -1,5 +1,9 @@
 # <img src="./public/CUKLogo.ico" alt="icon" width="25"> Central University of Kashmir - Acadex
 
+**Accepted architecture** — [Acadex architecture decision](docs/architecture/0001-acadex.md) · [Identity API and local worker](docs/foundation/identity.md) · [OpenAPI](docs/foundation/openapi.yaml)
+
+**Run Acadex locally** with `python scripts/migration/start_campus.py` for the Docker backend and `npm run dev` for React. Open [Acadex](http://127.0.0.1:8080/) and sign in using the private `campus-accounts.local` file. See [local startup, monitoring and recovery](docs/foundation/campus-operations.md) and [setup, verification and release gaps](docs/foundation/react-migration.md). The default production build and Android build still use Supabase.
+
 > A comprehensive academic management system with exam scheduling, marks management, attendance tracking, assignments, library, and real-time collaboration.
 
 [![Live Demo](https://img.shields.io/badge/demo-live-success)](https://ds-cuk.vercel.app/)
@@ -214,3 +218,5 @@ npm run android:build  # Build release APK
 ## 📄 License
 
 This project is developed for Central University of Kashmir. Licensed under the MIT License.
+
+[Assignment storage, migration, backup recovery and load testing](docs/assignment-storage.md)

@@ -46,7 +46,7 @@ export const StudentEseResultTab: React.FC<StudentEseResultTabProps> = ({ studen
 
   const loadEnrollmentNo = async () => {
     try {
-      const { data, error } = await supabase
+      const { data } = await supabase
         .from('students')
         .select('student_enrollment_no')
         .eq('student_id', studentId)
@@ -127,7 +127,6 @@ export const StudentEseResultTab: React.FC<StudentEseResultTabProps> = ({ studen
 
   // Calculate overall stats
   const totalSubjects = results.length;
-  const overallTotal = results.reduce((sum, r) => sum + (r.total_marks || 0), 0);
 
   // Get the student's programme from results
   const programme = results[0] ? results[0].programme : profile?.dept_id || 'N/A';

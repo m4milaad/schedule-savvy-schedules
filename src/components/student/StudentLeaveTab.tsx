@@ -12,15 +12,13 @@ import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
-import { 
-  CalendarDays, Send, Clock, CheckCircle, XCircle, 
-  AlertCircle, FileText, Calendar as CalendarIcon, Edit, Trash2 
+import {
+  CalendarDays, Clock, CheckCircle, XCircle, Calendar as CalendarIcon, Trash2
 } from 'lucide-react';
 import { format, differenceInDays } from 'date-fns';
 import { cn, getErrorMessage } from '@/lib/utils';
 import logger from '@/lib/logger';
 import type { Tables } from '@/integrations/supabase/types';
-import { LeaveApplicationSchema } from '@/schemas/database';
 
 
 interface StudentLeaveTabProps {
@@ -30,7 +28,7 @@ interface StudentLeaveTabProps {
 
 type LeaveApplication = Tables<'leave_applications'>;
 
-export const StudentLeaveTab: React.FC<StudentLeaveTabProps> = ({ studentId, profileId }) => {
+export const StudentLeaveTab: React.FC<StudentLeaveTabProps> = ({ profileId }) => {
   const [applications, setApplications] = useState<LeaveApplication[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -43,7 +41,10 @@ export const StudentLeaveTab: React.FC<StudentLeaveTabProps> = ({ studentId, pro
   const [activeTab, setActiveTab] = useState<'apply' | 'applications'>('apply');
 
   useEffect(() => {
-    loadApplications();
+    const reload = () => void loadApplications();
+    reload();
+    window.addEventListener("acadex:leave", reload);
+    return () => window.removeEventListener("acadex:leave", reload);
   }, [profileId]);
 
   const loadApplications = async () => {
@@ -180,7 +181,6 @@ export const StudentLeaveTab: React.FC<StudentLeaveTabProps> = ({ studentId, pro
     }
   };
 
-  const pendingCount = applications.filter(a => a.status === 'pending').length;
   const approvedCount = applications.filter(a => a.status === 'approved').length;
   const totalDays = applications
     .filter(a => a.status === 'approved')

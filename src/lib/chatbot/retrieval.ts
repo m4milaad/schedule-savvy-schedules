@@ -38,7 +38,8 @@ type BackendChatResponse = {
 
 const envApiUrl = (import.meta.env.VITE_CHATBOT_API_URL as string | undefined) || "";
 const rawApiBaseUrl = envApiUrl.replace(/\/+$/, "");
-const API_BASE_URL = rawApiBaseUrl;
+const djangoMode = import.meta.env.VITE_ACADEX_BACKEND === "v1";
+const API_BASE_URL = djangoMode ? "/api/v1/portal" : rawApiBaseUrl;
 const isLocalhostChatbotUrl = /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)?$/i.test(API_BASE_URL);
 const isHttpsProduction = typeof window !== "undefined" && window.location.protocol === "https:";
 
@@ -166,9 +167,10 @@ export const askKnowledgeBase = async (
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     try {
-      const response = await fetch(`${API_BASE_URL}/chat`, {
+      const csrf = djangoMode ? ((await (await fetch("/api/v1/auth/csrf/")).json()) as {csrf:string}).csrf : undefined;
+      const response = await fetch(`${API_BASE_URL}/chat${djangoMode ? "/" : ""}`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(csrf ? {"X-CSRFToken": csrf} : {}) },
         signal: controller.signal,
         body: JSON.stringify({
           query: question,
@@ -177,6 +179,7 @@ export const askKnowledgeBase = async (
       });
       if (response.ok) {
         const payload = (await response.json()) as BackendChatResponse;
+        if (djangoMode && !payload.sources?.length) return fallbackGroundedSearch(question);
         const sources: ChatbotSource[] = (payload.sources || []).map((source) => {
           const normalizedUrl = source.source_url || "";
           const isPdf = normalizedUrl.toLowerCase().endsWith(".pdf");

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Bell, Check, CheckCheck, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -291,6 +291,27 @@ export function NotificationCenter({ userId, minimal = false, pinned = [] }: Not
                       <p className="text-xs text-muted-foreground mt-1 line-clamp-2">
                         {notification.message}
                       </p>
+                      {["enrollment","marks","attendance","seat","result","library","leave","Assignment","Resource","Notice"].includes(notification.metadata?.kind) && (
+                        <button className="mt-2 text-xs font-medium text-primary hover:underline" onClick={() => {
+                          if (!notification.is_read) void markAsRead(notification.id);
+                          setOpen(false);
+                          window.dispatchEvent(new CustomEvent("acadex:open-update", { detail: notification.metadata.kind }));
+                        }}>View details</button>
+                      )}
+                      {["leave_request","library_request"].includes(notification.metadata?.kind) && (
+                        <button className="mt-2 text-xs font-medium text-primary hover:underline" onClick={() => {
+                          if (!notification.is_read) void markAsRead(notification.id);
+                          setOpen(false);
+                          window.dispatchEvent(new CustomEvent("acadex:open-request", {detail:notification.metadata.kind}));
+                        }}>Review requests</button>
+                      )}
+                      {["submission","grade"].includes(notification.metadata?.kind) && (
+                        <button className="mt-2 text-xs font-medium text-primary hover:underline" onClick={() => {
+                          if (!notification.is_read) void markAsRead(notification.id);
+                          setOpen(false);
+                          window.dispatchEvent(new CustomEvent(notification.metadata.kind==="grade"?"acadex:feedback":"acadex:review", {detail:notification.metadata.assignment_id}));
+                        }}>{notification.metadata.kind==="grade"?"View feedback":"View submissions"}</button>
+                      )}
                       <p className="text-xs text-muted-foreground mt-1">
                         {formatDistanceToNow(new Date(notification.created_at), { addSuffix: true })}
                       </p>

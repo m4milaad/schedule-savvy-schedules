@@ -1,0 +1,68 @@
+name: Acadex API foundation
+on:
+  pull_request:
+    paths:
+      - "api/**"
+      - "compose.yaml"
+      - "compose.base.yaml"
+      - "compose.campus.yaml"
+      - "deploy/**"
+      - "backend/**"
+      - "src/**"
+      - "package*.json"
+      - "scripts/migration/**"
+      - "docs/migration/baseline.json"
+      - "docs/foundation/openapi.yaml"
+      - ".github/workflows/foundation.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  foundation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/migration/setup_acadex.py
+      - run: docker compose config --quiet
+      - name: Validate local alert routing
+        run: docker compose run --rm --no-deps -T --entrypoint amtool alertmanager check-config /etc/alertmanager/alertmanager.yml
+      - name: Check monitoring rules with synthetic incidents
+        run: docker compose run --rm --no-deps -T -v "$PWD/deploy/monitoring:/checks:ro" --entrypoint promtool prometheus test rules /checks/alerts.test.yml
+      - name: Migrations, schema and permission matrix
+        run: docker compose --env-file .env.m2.local -f compose.base.yaml run --rm --build tests
+      - name: Confirm published OpenAPI matches the schema
+        run: |
+          docker compose --env-file .env.m2.local -f compose.base.yaml run --rm -T tests python manage.py spectacular --validate --fail-on-warn > /tmp/actual.yaml
+          diff -u docs/foundation/openapi.yaml /tmp/actual.yaml
+      - name: Verify HTTP startup
+        run: |
+          docker compose --env-file .env.m2.local -f compose.base.yaml up -d --build --wait backend
+          curl --fail --silent --show-error http://127.0.0.1:8092/api/v1/health/
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8092/api/v1/me/)" = 403
+      - name: Start original React screens against Django
+        run: python3 scripts/migration/start_campus.py --portal
+      - name: Check the restricted role and encrypted recovery
+        run: |
+          docker compose exec -T backend python manage.py verify_runtime_scope
+          python3 scripts/migration/verify_backup.py
+      - name: Verify four roles in Chrome with synthetic records
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit
+          npm install --prefix "$RUNNER_TEMP/checks" --ignore-scripts --no-fund --no-audit playwright-core@1.66.1 otpauth@9.6.0
+          export NODE_PATH="$RUNNER_TEMP/checks/node_modules"
+          CAMPUS_WRITE=1 CAMPUS_SEATING=1 node scripts/migration/campus_smoke.cjs
+          node scripts/migration/coursework_smoke.cjs
+          node scripts/migration/delivery_smoke.cjs
+          python3 -m pip install --target .taste-skill/checks/py --no-deps xlwt==1.3.0
+          node scripts/migration/bulk_smoke.cjs
+          node scripts/migration/offline_smoke.cjs
+          python3 scripts/migration/admin_drill.py
+          python3 scripts/migration/admin_drill.py --security
+      - name: Rehearse synthetic migration and recovery
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          python3 -m pip install --target .taste-skill/checks/backup cryptography==49.0.0
+          PYTHONPATH=.taste-skill/checks/backup python3 scripts/migration/rehearsal.py
+      - if: always()
+        run: docker compose --profile test --profile portal down
