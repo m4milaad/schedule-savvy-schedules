@@ -41,6 +41,6 @@ For frontend development, keep that stack up and run `npm run dev` in another te
 
 ## Security boundary
 
-Django checks passwords and issues an HttpOnly session cookie. The original components still use a compatibility interface named supabase. The migrated UI selects the Django implementation and does not need Supabase keys. If Django is down, restore the backend instead of supplying production credentials.
+Django checks passwords and issues an HttpOnly session cookie. The screens reach it through src/integrations/django/client.ts.
 
-This environment uses HTTP on loopback. Production requires TLS, reviewed proxy and rate-limit handling, secure identity migration, verified mail and push providers, production MFA provisioning and recovery, and a reviewed replacement for the development-only portal gate. Do not expose this local stack publicly.
+This environment uses HTTP on loopback. Do not expose this local stack publicly. For a live server, see [Acadex on Azure and Vercel](azure-vercel.md).

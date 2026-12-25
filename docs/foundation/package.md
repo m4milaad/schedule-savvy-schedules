@@ -22,7 +22,7 @@ Every service starts again by itself after a server reboot, unless you stopped i
 
 ## Limits
 
-* **Not for the public internet yet.** The application accepts only `localhost`, sends mail only to the bundled test mailbox and uses synthetic accounts. Public hosting needs HTTPS, a real domain, real mail and a first-administrator step.
+* Without `ACADEX_DOMAIN` it opens only on this machine, with test accounts and a test mailbox. For real people, follow [Acadex on Azure and Vercel](azure-vercel.md). It works on any Linux server.
 * Images are for Intel and AMD (`linux/amd64`).
 * It needs a server that runs Docker Compose. Kubernetes and serverless container services need their own definitions.
 * The project name is `acadex`, the same as the source checkout. Do not run both on one machine.

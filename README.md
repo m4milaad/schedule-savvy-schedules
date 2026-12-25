@@ -1,10 +1,9 @@
 # <img src="./public/CUKLogo.ico" alt="icon" width="25"> Central University of Kashmir - Acadex
 
-> **You are on `acadex-next-gen`**, the version of Acadex that runs on its own Django server in Docker. The [live demo](https://ds-cuk.vercel.app/) is built from `main` and uses Supabase.
+> **You are on `acadex-next-gen`**, the version of Acadex that runs on its own server with its own database. The older version is on `main`.
 
 > A comprehensive academic management system with exam scheduling, marks management, attendance tracking, assignments, library, and real-time collaboration.
 
-[![Live Demo](https://img.shields.io/badge/demo-live-success)](https://ds-cuk.vercel.app/)
 [![Acadex package](https://github.com/m4milaad/schedule-savvy-schedules/actions/workflows/package.yml/badge.svg?branch=acadex-next-gen)](https://github.com/m4milaad/schedule-savvy-schedules/actions/workflows/package.yml)
 [![Version](https://img.shields.io/badge/version-7.0.0-blue)]()
 [![License](https://img.shields.io/badge/license-MIT-green)]()
@@ -29,8 +28,7 @@ You need Docker with Compose 2.24 or later, on an Intel or AMD machine. No Git, 
 
 `docker compose down` stops it and keeps the data. Keep `.env.m2.local` safe: without it the database and backups cannot be read.
 
-> [!WARNING]
-> Not ready for the public internet yet. It opens only on the machine it runs on, uses test accounts and sends no real email.
+This setup is for trying Acadex on one machine, with test accounts. For real people, with HTTPS and real email, see [Acadex on Azure and Vercel](docs/foundation/azure-vercel.md).
 
 You run only the first package. It downloads the others for you:
 
@@ -63,9 +61,14 @@ This version is about keeping your account and marks safe, and making Acadex fas
 #### 🙈 Your information stays private
 - **Only your own results**: Students see only their own marks and their own exam seat
 - **Protected files**: Assignment files are stored encrypted and open only for people who are allowed to see them
+- **Your data is yours**: Download a copy of your data from your profile. Students can also close their account
+- **Photos keep no secrets**: The place and phone details are removed from photos you upload
+- **Safe on shared computers**: Signing out also clears your chat with the assistant
+- **Old records are cleared**: Old notifications and sign-in records are deleted after a year
 
 #### ⚡ Faster
 - **Quicker first visit**: The first download is almost 8 times smaller, which helps most on slow mobile data
+- **Quicker dashboards**: The admin dashboard is 7 times smaller to load
 - **Ready for a full campus**: Tested with data for 40,000 made-up students
 - **More live updates**: Marks, notices, assignments and library changes now appear without refreshing the page
 
@@ -164,11 +167,11 @@ Items marked 🆕 are new in v7.0.0 and need the Django server on this branch.
 - **AI Assistant (NeMoX)**: Answers questions about admissions, faculty and departments, with links to its sources. For students, teachers and admins
 - **Account Safety**: 🆕 Two-step sign-in, recovery codes and security emails
 - **Notifications**: Updates reach open pages without a refresh. 🆕 One tap opens the item
-- **Phone, Tablet and Desktop**: Works in the browser on any screen size. An Android app is available for the Supabase version
+- **Phone, Tablet and Desktop**: Works in the browser on any screen size. The Android app shows the same site and adds phone notifications
 
 ## 🏛 Architecture
 
-Acadex runs as a group of small services in Docker. Only the website is open to users. The database, files and queues sit on private networks.
+Acadex runs as a group of small services in Docker on one server. The website can also run on Vercel. Only the website and the gateway are open to users. The database, files and queues sit on private networks.
 
 ```mermaid
 flowchart TB
@@ -191,10 +194,12 @@ flowchart TB
 
   broker[("Redis queue")] --> worker["Background jobs<br/>Celery"]
   worker --> db
-  worker --> mail["Test mailbox<br/>Mailpit"]
+  worker --> mail["Email"]
+  worker --> push["Phone notifications<br/>Firebase"]
 
   db --> backup["Daily encrypted backup"]
   files --> backup
+  backup --> second["Second copy<br/>Azure storage"]
   metrics["Prometheus + Grafana"] -. watch .-> api
 ```
 
@@ -210,7 +215,7 @@ flowchart TB
 - **The AI search never gets student records.** It only knows public university pages.
 - **The planner works alone**, with a time limit, so a difficult timetable cannot block the site.
 
-The live site on `main` is different: the React app talks directly to Supabase. The reasons behind this design are in the [architecture decision](docs/architecture/0001-acadex.md).
+The reasons behind this design are in the [architecture decision](docs/architecture/0001-acadex.md).
 
 ## 🛠 Tech Stack
 
@@ -224,17 +229,16 @@ The live site on `main` is different: the React app talks directly to Supabase. 
 | Security | Argon2id passwords, authenticator codes (TOTP), request limits |
 | Exam planner | Node.js 22, sharing its rules with the website |
 | AI search in Docker | FastAPI, ONNX Runtime, all-MiniLM-L6-v2, optional local Qwen 2.5 through Ollama |
-| Gateway | nginx |
+| Gateway | nginx, and Caddy for HTTPS |
 | Monitoring | Prometheus, Alertmanager, Grafana |
 | Documents | ExcelJS, jsPDF, PDF.js |
 | Packaging | Docker Compose, GitHub Actions, GitHub Packages |
-| Tests | Vitest, Testing Library, Django tests, pytest |
+| Tests | Vitest, Testing Library, Django tests |
 | Android app | Kotlin, WebView, Firebase Cloud Messaging for push notifications |
-| Live site on `main` | Supabase, Vercel, and a FastAPI chatbot using OpenRouter or Ollama |
 
 ## 🏁 Development
 
-You need Docker, Python 3 and Node.js 22. No Supabase account.
+You need Docker, Python 3 and Node.js 22.
 
 1. **Get the code**
    ```bash
@@ -266,27 +270,16 @@ docker compose run --rm tests           # Django, after step 2 or 3
 
 The source checkout and the Docker package share the project name `acadex`, so do not run both on one machine.
 
-### Build for Supabase
+### Android app
 
-`npm run build` still makes the Supabase version, for the live site and the Android app. The 🆕 features do not work there. Create a `.env` file first:
-
-```env
-VITE_SUPABASE_URL=your_url
-VITE_SUPABASE_ANON_KEY=your_key
-```
+You need JDK 17 and the Android SDK. The app opens the address you give it:
 
 ```bash
-npm ci
-npm run build          # Website, into dist/
-npm run preview        # Open that build locally
+cd android
+./gradlew assembleRelease -PacadexUrl=https://acadex.example.org
 ```
 
-The Android commands need Windows, JDK 17 and the Android SDK. To sign a release, copy `android/keystore.properties.example` to `android/keystore.properties` and fill in your own key. Never commit either one.
-
-```bash
-npm run android:copy   # Build the website and copy it into the Android project
-npm run android:build  # Build the release APK
-```
+To sign a release, copy `android/keystore.properties.example` to `android/keystore.properties` and fill in your own key. Never commit either one.
 
 ## 🏗 Project Structure
 
@@ -301,28 +294,25 @@ src/                     React website
   pages/                 One file per page, including HodDashboard and AccountSecurity
   components/            student/, teacher/, admin/, exam-schedule/ and shared parts
   integrations/django/   Connects the website to Django
-  integrations/supabase/ Connects the website to Supabase
   utils/                 Exam timetable and seating rules
-deploy/                  Docker images, nginx, planner, backups, monitoring, installer
+deploy/                  Docker images, nginx, Caddy, planner, help search, backups, monitoring, installer
 compose.base.yaml        Database, queues, Django services, backups
 compose.campus.yaml      Website, planner, AI search, files, monitoring
 compose.package.yaml     Published images for the Docker package
+compose.production.yaml  HTTPS, real email and backup copies for a live server
+vercel.json              The website on Vercel
 docker-bake.hcl          Builds the five images
 .github/workflows/       Tests, and publishing in package.yml
 scripts/migration/       Local startup, checks and Android test tools
 scripts/load/            Load tests
-scripts/*.py             Crawl and index the university website
-backend/                 Chatbot for the live site, and the AI search used in Docker
-supabase/                Database and functions for the live site
 android/                 Android app
 docs/                    Guides, decisions and test results
 ```
 
-How the chatbot collects its answers: [crawling and indexing guide](scripts/README.md).
-
 ## 📚 Documentation
 
 - [Docker package](docs/foundation/package.md)
+- [Acadex on Azure and Vercel](docs/foundation/azure-vercel.md)
 - [Local startup, monitoring and recovery](docs/foundation/campus-operations.md)
 - [Setup, verification and release gaps](docs/foundation/react-migration.md)
 - [Production readiness](docs/foundation/production-readiness.md)
