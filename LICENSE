@@ -1,25 +1,36 @@
 Acadex License
 
-Copyright (c) 2025-2026 Milad Ajaz Bhat. All rights reserved.
+Copyright (c) 2025-2026 Milad Ajaz Bhat and Nimra Wani. All rights reserved.
+
+Milad Ajaz Bhat and Nimra Wani (the "Authors") own the Software jointly.
 
 "Software" means the Acadex source code, documentation, designs, logos and
 built packages in this repository or published from it.
 
 1. Ask first. You may read the Software on GitHub. For anything else you need
-   written permission from the copyright holder before you start. This includes
+   written permission from both Authors before you start. This includes
    running, hosting, copying, changing, sharing or selling the Software, or any
-   part of it. To ask, write to m4milaad@gmail.com and say who you are and what
-   you want to use it for.
+   part of it.
+
+   To ask, write one email to both Authors and say who you are and what you
+   want to use it for:
+
+       Milad Ajaz Bhat   m4milaad@gmail.com
+       Nimra Wani        nimrawani04@gmail.com
+
+   You have permission only when both Authors have said yes in writing. Email
+   counts as writing. A yes from one Author alone is not permission, and no
+   answer means no.
 
 2. Give credit. If you get permission, everyone who uses your copy must be able
    to see this credit, for example in the footer, on the About page and in the
    README:
 
-       Based on Acadex by Milad Ajaz Bhat
+       Based on Acadex by Milad Ajaz Bhat and Nimra Wani
        https://github.com/m4milaad
 
    Keep this license and all copyright notices in every copy. Do not suggest
-   that the copyright holder supports your version unless they said so in
+   that the Authors support your version unless both of them said so in
    writing.
 
 3. Limits of a permission. A permission covers only the person or organisation
@@ -34,6 +45,6 @@ built packages in this repository or published from it.
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
