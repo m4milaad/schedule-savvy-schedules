@@ -87,7 +87,7 @@ This version is about keeping your account and marks safe, and making Acadex fas
 - **Marks are checked before students see them**: Teachers submit marks, and the Head of Department approves them or sends them back with a note
 - **Choose the release time**: Publish marks after approval or at a set date and time
 - **Save drafts**: Keep unfinished marks private until you are ready
-- **New Head of Department page**: All marks waiting for review in one place
+- **New Head of Department page**: Review marks and approve or reject teachers' leave in one place
 
 #### 🗓️ For exam planners
 - **Correct exam dates**: Fixed dates that could be saved one day early

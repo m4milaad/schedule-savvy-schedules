@@ -28,6 +28,8 @@ The Django campus stack has a separate `hod` role. The seeded Computer Science H
 
 A super admin can create another HOD in **Manage Admins** by selecting **Head of Department** and a department. After the new user verifies their email, run `docker compose exec backend python manage.py enroll_authenticator` at a private local terminal to supervise initial MFA setup. Public signup cannot create HOD accounts.
 
+The HOD can also approve or reject leave for teachers in the same department under **Leave requests**. The department administrator can still decide the same requests. Whoever decides first settles it.
+
 1. The assigned teacher selects **Award Roll**, chooses the course, sets components totaling 100 and saves a private draft. A submission must contain complete marks for every active student. The server calculates the totals and grades.
 2. Choose release after approval or select a future date and time in the browser's time zone. **Submit to HOD** freezes the scores and schedule for review. Withdrawal cancels the approval and returns the roll to draft.
 3. The HOD reviews each student's component scores and total under **Marks review**. Return with a reason or approve the displayed revision. A stale review must be refreshed. Approval after the chosen time queues release immediately.

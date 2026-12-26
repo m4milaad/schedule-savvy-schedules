@@ -35,7 +35,8 @@ def membership_changed(before, after):
 def leave_requested(row, withdrawn=False):
     from .commands import inform
     applicant = row.applicant
-    reviewers = Profile.objects.filter(dept_id=applicant.dept_id, user_type=Role.DEPARTMENT_ADMIN)
+    roles = [Role.DEPARTMENT_ADMIN] + [Role.HOD] * (applicant.user_type == Role.TEACHER)
+    reviewers = Profile.objects.filter(dept_id=applicant.dept_id, user_type__in=roles)
     if applicant.user_type == Role.STUDENT and hasattr(applicant, "student"):
         courses = Enrollment.objects.filter(student=applicant.student, is_active=True).values("course_id")
         teachers = Teaching.objects.filter(course_id__in=courses).values("teacher__profile_id")

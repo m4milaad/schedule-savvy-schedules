@@ -101,8 +101,7 @@ const DepartmentAdminProfile = () => {
         full_name: formData.full_name,
         email: formData.email,
         contact_no: formData.contact_no || null,
-        theme_color: formData.theme_color,
-        updated_at: new Date().toISOString()
+        theme_color: formData.theme_color
       };
 
       const { error } = await api

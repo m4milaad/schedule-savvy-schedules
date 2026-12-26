@@ -270,7 +270,6 @@ export const AdminProfileTab: React.FC<{ onBackgroundChange?: (color: string | n
           full_name: formData.full_name,
           email: formData.email,
           contact_no: formData.contact_no || null,
-          updated_at: new Date().toISOString(),
         })
         .eq('user_id', user.id);
 
@@ -299,7 +298,7 @@ export const AdminProfileTab: React.FC<{ onBackgroundChange?: (color: string | n
       if (!user) throw new Error('Not signed in');
       const { error } = await api
         .from('profiles')
-        .update({ theme_color: color, updated_at: new Date().toISOString() })
+        .update({ theme_color: color })
         .eq('user_id', user.id);
       if (error) throw error;
     } catch (error: unknown) {
@@ -375,7 +374,7 @@ export const AdminProfileTab: React.FC<{ onBackgroundChange?: (color: string | n
       <Section title="Role" description="Set by a super administrator.">
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
           <dt className="text-muted-foreground">Role</dt>
-          <dd>{formData.dept_id ? "Department admin" : "Super admin"}</dd>
+          <dd>{profile?.user_type === "hod" ? "Head of Department" : formData.dept_id ? "Department admin" : "Super admin"}</dd>
           <dt className="text-muted-foreground">Department</dt>
           <dd>{deptName ?? "All departments"}</dd>
         </dl>

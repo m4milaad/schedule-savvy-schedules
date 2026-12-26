@@ -14,7 +14,8 @@ import { getErrorMessage } from '@/lib/utils';
 
 interface LeaveManagementTabProps {
   teacherId: string;
-  department?: boolean;
+  /** Whose requests this person reviews. */
+  applicants?: ('student' | 'teacher')[];
 }
 
 interface LeaveApplication extends Tables<'leave_applications'> {
@@ -24,7 +25,11 @@ interface LeaveApplication extends Tables<'leave_applications'> {
   };
 }
 
-export const LeaveManagementTab: React.FC<LeaveManagementTabProps> = ({ teacherId, department = false }) => {
+const STUDENTS: LeaveManagementTabProps['applicants'] = ['student'];
+
+export const LeaveManagementTab: React.FC<LeaveManagementTabProps> = ({ teacherId, applicants = STUDENTS }) => {
+  const both = applicants.length > 1;
+  const applicantLabel = both ? 'Applicant' : applicants[0] === 'teacher' ? 'Teacher' : 'Student';
   const [applications, setApplications] = useState<LeaveApplication[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('all');
@@ -38,14 +43,14 @@ export const LeaveManagementTab: React.FC<LeaveManagementTabProps> = ({ teacherI
     window.addEventListener("acadex:leave_request", refresh);
     return () => window.removeEventListener("acadex:leave_request", refresh);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [department]);
+  }, [applicants.join()]);
 
   const loadApplications = async () => {
     try {
       const { data, error } = await api
         .from('leave_applications')
         .select('*')
-        .in('applicant_type', department ? ['student', 'teacher'] : ['student'])
+        .in('applicant_type', applicants)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
@@ -213,7 +218,7 @@ export const LeaveManagementTab: React.FC<LeaveManagementTabProps> = ({ teacherI
               <table className="linear-table">
                 <thead>
                   <tr>
-                    <th className="linear-th">{department ? "Applicant" : "Student"}</th>
+                    <th className="linear-th">{applicantLabel}</th>
                     <th className="linear-th hidden md:table-cell">Type</th>
                     <th className="linear-th hidden lg:table-cell">Duration</th>
                     <th className="linear-th hidden lg:table-cell">Reason</th>
@@ -225,7 +230,7 @@ export const LeaveManagementTab: React.FC<LeaveManagementTabProps> = ({ teacherI
                   {filteredApplications.map((application) => (
                     <tr key={application.id} className="linear-tr group">
                       <td className="linear-td">
-                        <div className="font-medium">{getStudentName(application)}{department && <span className="ml-2 text-xs text-muted-foreground capitalize">{application.applicant_type}</span>}</div>
+                        <div className="font-medium">{getStudentName(application)}{both && <span className="ml-2 text-xs text-muted-foreground capitalize">{application.applicant_type}</span>}</div>
                         {application.contact_info && (
                           <div className="text-sm text-muted-foreground mt-1">{application.contact_info}</div>
                         )}
@@ -290,7 +295,7 @@ export const LeaveManagementTab: React.FC<LeaveManagementTabProps> = ({ teacherI
             <div className="space-y-4 text-sm">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <p className="text-xs text-muted-foreground mb-0.5">{department ? "Applicant" : "Student"}</p>
+                  <p className="text-xs text-muted-foreground mb-0.5">{applicantLabel}</p>
                   <p className="font-medium">{getStudentName(previewApp)}</p>
                 </div>
                 <div>

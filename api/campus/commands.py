@@ -208,6 +208,7 @@ def validate(scope, model, row, values, creating):
         else:
             check(row.applicant_id != a.pk and (
                 (scope.teacher and row.applicant_type == "student") or
+                (scope.head and row.applicant_type == "teacher" and row.applicant.dept_id == scope.dept) or
                 (a.user_type == Role.DEPARTMENT_ADMIN and row.applicant_type in ("teacher", "student")
                  and row.applicant.dept_id == scope.dept)))
             only(values, {"status", "reviewed_by", "reviewed_at", "review_remarks"})
