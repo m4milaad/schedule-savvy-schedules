@@ -128,3 +128,6 @@ gradle-wrapper.jar
 
 # taste-skill working files (screenshots, direction sheet)
 .taste-skill/
+
+# Launch videos, kept on this laptop
+brag-output*/
