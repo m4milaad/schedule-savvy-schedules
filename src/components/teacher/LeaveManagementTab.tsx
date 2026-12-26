@@ -14,6 +14,8 @@ import { getErrorMessage } from '@/lib/utils';
 
 interface LeaveManagementTabProps {
   teacherId: string;
+  /** Whose requests this person reviews. */
+  applicants?: 'student' | 'teacher';
 }
 
 interface LeaveApplication extends Tables<'leave_applications'> {
@@ -23,7 +25,8 @@ interface LeaveApplication extends Tables<'leave_applications'> {
   };
 }
 
-export const LeaveManagementTab: React.FC<LeaveManagementTabProps> = ({ teacherId }) => {
+export const LeaveManagementTab: React.FC<LeaveManagementTabProps> = ({ teacherId, applicants = 'student' }) => {
+  const applicantLabel = applicants === 'teacher' ? 'Teacher' : 'Student';
   const [applications, setApplications] = useState<LeaveApplication[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('all');
@@ -41,7 +44,7 @@ export const LeaveManagementTab: React.FC<LeaveManagementTabProps> = ({ teacherI
       const { data, error } = await supabase
         .from('leave_applications')
         .select('*')
-        .eq('applicant_type', 'student')
+        .eq('applicant_type', applicants)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
@@ -112,7 +115,7 @@ export const LeaveManagementTab: React.FC<LeaveManagementTabProps> = ({ teacherI
   };
 
   const getStudentName = (app: LeaveApplication) =>
-    app.profiles?.full_name || 'Unknown Student';
+    app.profiles?.full_name || 'Unknown applicant';
 
   const statusDot = (status: string | null) => {
     const colors: Record<string, string> = {
@@ -202,14 +205,14 @@ export const LeaveManagementTab: React.FC<LeaveManagementTabProps> = ({ teacherI
           {filteredApplications.length === 0 ? (
             <div className="py-14 text-center">
               <div className="text-sm font-medium">No leave requests yet</div>
-              <div className="mt-1 text-sm text-muted-foreground">Student leave applications will appear here.</div>
+              <div className="mt-1 text-sm text-muted-foreground">Leave applications will appear here.</div>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="linear-table">
                 <thead>
                   <tr>
-                    <th className="linear-th">Student</th>
+                    <th className="linear-th">{applicantLabel}</th>
                     <th className="linear-th hidden md:table-cell">Type</th>
                     <th className="linear-th hidden lg:table-cell">Duration</th>
                     <th className="linear-th hidden lg:table-cell">Reason</th>
@@ -286,7 +289,7 @@ export const LeaveManagementTab: React.FC<LeaveManagementTabProps> = ({ teacherI
             <div className="space-y-4 text-sm">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <p className="text-xs text-muted-foreground mb-0.5">Student</p>
+                  <p className="text-xs text-muted-foreground mb-0.5">{applicantLabel}</p>
                   <p className="font-medium">{getStudentName(previewApp)}</p>
                 </div>
                 <div>

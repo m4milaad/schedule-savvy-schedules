@@ -68,6 +68,22 @@ export type Database = {
           },
         ]
       }
+      award_roll_reviews: {
+        Row: {
+          course_id: string
+          feedback: string
+          id: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          revision: number
+          status: string
+          submitted_at: string
+          teacher_id: string
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       assignments: {
         Row: {
           course_id: string
@@ -1589,6 +1605,11 @@ export type Database = {
           venue_name: string
         }[]
       }
+      hod_award_rolls: { Args: { p_id?: string }; Returns: Json }
+      review_award_roll: {
+        Args: { p_approve: boolean; p_feedback?: string; p_id: string; p_revision: number }
+        Returns: undefined
+      }
       get_student_enrollment_info: {
         Args: { enrollment_student_id: string }
         Returns: {
@@ -1648,7 +1669,7 @@ export type Database = {
       save_seating: { Args: { p_exam_date: string; p_seats: Json }; Returns: undefined }
     }
     Enums: {
-      app_role: "admin" | "department_admin" | "student" | "teacher"
+      app_role: "admin" | "department_admin" | "student" | "teacher" | "hod"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1779,7 +1800,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "department_admin", "student", "teacher"],
+      app_role: ["admin", "department_admin", "student", "teacher", "hod"],
     },
   },
 } as const

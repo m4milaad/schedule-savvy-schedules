@@ -163,7 +163,7 @@ export const AuditLogsTab = () => {
   };
 
   const getUserTypeBadge = (userType: string) => {
-    const label = { admin: 'Super admin', department_admin: 'Department admin' }[userType] ?? userType;
+    const label = { admin: 'Super admin', department_admin: 'Department admin', hod: 'Head of Department' }[userType] ?? userType;
     return <span className="text-xs capitalize text-muted-foreground">{label}</span>;
   };
 

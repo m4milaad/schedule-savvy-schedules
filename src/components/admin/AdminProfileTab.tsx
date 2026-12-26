@@ -361,7 +361,7 @@ export const AdminProfileTab: React.FC<{ onBackgroundChange?: (color: string | n
       <Section title="Role" description="Set by a super administrator.">
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
           <dt className="text-muted-foreground">Role</dt>
-          <dd>{formData.dept_id ? "Department admin" : "Super admin"}</dd>
+          <dd>{profile?.user_type === "hod" ? "Head of Department" : formData.dept_id ? "Department admin" : "Super admin"}</dd>
           <dt className="text-muted-foreground">Department</dt>
           <dd>{deptName ?? "All departments"}</dd>
         </dl>
