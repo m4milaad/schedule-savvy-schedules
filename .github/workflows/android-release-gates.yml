@@ -1,4 +1,7 @@
-name: Android Release Gates
+# Builds and tests the Android app on every change. On main, a new version number in package.json
+# also publishes that version as a GitHub release. Its notes come from CHANGELOG.md.
+# The signing key is set up once with android/setup-release.sh.
+name: Android app
 
 on:
   push:
@@ -7,66 +10,114 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+
+defaults:
+  run:
+    shell: bash
+
 jobs:
-  android-quality:
+  build:
     runs-on: ubuntu-latest
-
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      publish: ${{ steps.version.outputs.publish }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
-
-      - name: Setup Java
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 17
           cache: gradle
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Secret policy gate
+      - name: No signing keys or passwords in the repository
         run: |
-          if rg -n "storePassword\\s+['\"]|keyPassword\\s+['\"]" android/app/build.gradle; then
-            echo "Hardcoded signing credentials detected in android/app/build.gradle"
-            exit 1
-          fi
-          if rg -n --glob "*.keystore" --glob "*.jks" "."; then
-            echo "Keystore artifacts must not be committed"
-            exit 1
-          fi
-
-      - name: Build web assets
-        run: npm run build
-
-      - name: Copy web assets for Android
+          if grep -nE "(storePassword|keyPassword)\s+['\"]" android/app/build.gradle; then exit 1; fi
+          test -z "$(git ls-files '*.keystore' '*.jks' '*keystore.properties' '*google-services.json')"
+      - name: Choose the version and check if it is new
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          READY: ${{ secrets.RELEASE_KEYSTORE != '' && secrets.RELEASE_PASSWORD != '' && vars.VITE_SUPABASE_URL != '' && vars.VITE_SUPABASE_ANON_KEY != '' }}
         run: |
-          rm -rf android/app/src/main/assets/public
-          mkdir -p android/app/src/main/assets/public
-          cp -r dist/. android/app/src/main/assets/public
-
-      - name: Android lint
-        working-directory: android
-        run: ./gradlew lint
-
-      - name: Android unit tests
-        working-directory: android
-        run: ./gradlew test
-
-      - name: Android release build
-        working-directory: android
-        run: ./gradlew :app:assembleRelease
-
-      - name: Upload release APK
-        if: always()
-        uses: actions/upload-artifact@v4
+          version="$(node -p "require('./package.json').version")"
+          [[ "$version" =~ ^[0-9]+\.[0-9]{1,2}\.[0-9]{1,2}$ ]] || { echo "::error::$version must look like 7.0.0"; exit 1; }
+          awk -v v="## $version" '$0==v{on=1;next} /^## /{on=0} on' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md || { echo "::error::CHANGELOG.md has no notes for $version"; exit 1; }
+          released="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')"
+          publish=false
+          if [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" != pull_request ]] && ! grep -Fxq "$version" <<< "$released"; then
+            if [[ "$READY" == true ]]; then publish=true
+            else echo "::warning::Version $version is not published: run android/setup-release.sh first"; fi
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+      - run: npm ci --no-audit --no-fund
+      - run: npm run test:run
+      - name: Build the web files and put them in the app
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://acadex.invalid' }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || 'test' }}
+          VITE_CHATBOT_API_URL: ${{ vars.VITE_CHATBOT_API_URL }}
+          VITE_APP_URL: ${{ vars.VITE_APP_URL }}
+        run: |
+          npm run build
+          mkdir -p android/app/src/main/assets
+          cp -r dist android/app/src/main/assets/public
+      - name: Test, build and sign the app
+        env:
+          PUBLISH: ${{ steps.version.outputs.publish }}
+          VERSION: ${{ steps.version.outputs.version }}
+          RELEASE_KEYSTORE: ${{ steps.version.outputs.publish == 'true' && secrets.RELEASE_KEYSTORE || '' }}
+          RELEASE_PASSWORD: ${{ steps.version.outputs.publish == 'true' && secrets.RELEASE_PASSWORD || '' }}
+          GOOGLE_SERVICES_JSON: ${{ steps.version.outputs.publish == 'true' && secrets.GOOGLE_SERVICES_JSON || '' }}
+        run: |
+          export RELEASE_STORE_FILE="$HOME/.acadex/acadex-release.keystore"
+          if [[ "$PUBLISH" == true ]]; then
+            mkdir -p "$HOME/.acadex"
+            base64 -d <<< "$RELEASE_KEYSTORE" > "$RELEASE_STORE_FILE"
+            export RELEASE_STORE_PASSWORD="$RELEASE_PASSWORD" RELEASE_KEY_PASSWORD="$RELEASE_PASSWORD" RELEASE_KEY_ALIAS=acadex
+            if [[ -n "$GOOGLE_SERVICES_JSON" ]]; then printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json; fi
+          else
+            bash android/setup-release.sh
+            set -a; . "$HOME/.acadex/release.env"; set +a
+          fi
+          cd android && chmod +x gradlew && ./gradlew lint test :app:assembleRelease
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          "$tools/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
+          "$tools/aapt2" dump badging app/build/outputs/apk/release/app-release.apk | grep -F "versionName='$VERSION'"
+          mv app/build/outputs/apk/release/app-release.apk "../acadex-$VERSION.apk"
+      - uses: actions/upload-artifact@v7
         with:
-          name: android-release-apk
-          path: android/app/build/outputs/apk/release/*.apk
-          if-no-files-found: ignore
+          name: ${{ steps.version.outputs.publish == 'true' && 'android-release' || 'android-test-build' }}
+          path: |
+            acadex-*.apk
+            notes.md
+          if-no-files-found: error
+
+  release:
+    name: Publish the new version
+    needs: build
+    if: needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: android-release
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: gh release create "$VERSION" "acadex-$VERSION.apk" --target "$GITHUB_SHA" --title "Acadex $VERSION" --notes-file notes.md --latest

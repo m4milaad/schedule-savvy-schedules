@@ -18,6 +18,9 @@ def getSigningValue = { String key ->
     return propValue != null ? propValue.trim() : null
 }
 
+// One version for the website and the app: package.json. 7.1.2 becomes version code 70102.
+def appVersion = new groovy.json.JsonSlurper().parse(rootProject.file('../package.json')).version.tokenize('.')*.toInteger()
+
 android {
     namespace "com.acadex.app"
     compileSdk rootProject.ext.compileSdkVersion
@@ -25,8 +28,8 @@ android {
         applicationId "com.acadex.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 9
-        versionName "6.6.8"
+        versionCode appVersion[0] * 10000 + appVersion[1] * 100 + appVersion[2]
+        versionName appVersion.join('.')
     }
     androidResources {
         // The default pattern also drops files starting with "_", which the web build can emit.

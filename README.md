@@ -7,7 +7,7 @@
 
 > A comprehensive academic management system with exam scheduling, marks management, attendance tracking, assignments, library, and real-time collaboration.
 
-[![Version](https://img.shields.io/badge/version-6.6.8-blue)]()
+[![Version](https://img.shields.io/github/v/release/m4milaad/schedule-savvy-schedules?label=version)](https://github.com/m4milaad/schedule-savvy-schedules/releases/latest)
 [![License](https://img.shields.io/badge/license-permission%20required-orange)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.5-blue)]()
 [![React](https://img.shields.io/badge/React-18.3-blue)]()
@@ -146,6 +146,11 @@ npm run preview        # Preview build locally
 npm run android:copy   # Build + copy web assets into Android project
 npm run android:build  # Build release APK
 ```
+
+### Release the Android app
+GitHub builds the app on every change to `main`. To publish a new version, add its notes to `CHANGELOG.md`, change `version` in `package.json` and push to `main`. The signed APK then appears under Releases, and installed apps offer the update.
+
+Once per repository, run `android/setup-release.sh` in Git Bash to make the signing key.
 
 ## 🏗 Project Structure
 
