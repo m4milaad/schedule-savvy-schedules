@@ -5,6 +5,6 @@ ARG MODEL=https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/
 ADD --checksum=sha256:b941bf19f1f1283680f449fa6a7336bb5600bdcd5f84d10ddc5cd72218a0fd21 ${MODEL}/onnx/model_quint8_avx2.onnx /app/model.onnx
 ADD ${MODEL}/tokenizer.json /app/tokenizer.json
 RUN python -c "import hashlib; b=open('tokenizer.json','rb').read(); assert hashlib.sha1(b'blob %d\\0'%len(b)+b).hexdigest()=='cb202bfe2e3c98645018a6d12f182a434c9d3e02'" && chmod 444 model.onnx tokenizer.json
-COPY src/lib/chatbot/scraped_data.ts deploy/help.json deploy/local_inference.py ./
+COPY src/lib/chatbot/help.json deploy/local_inference.py ./
 USER 10001
 CMD ["uvicorn", "local_inference:app", "--host", "0.0.0.0", "--port", "8001", "--no-access-log"]

@@ -8,7 +8,7 @@ export default function PrivacyPolicy() {
       updated="26 December 2026"
       intro={
         <p>
-          CUK Acadex is the academic management app for Central University of Kashmir. It is used by
+          Acadex is an academic management app for universities. It is used by
           students, teachers, department administrators and the exams office. This page explains what
           personal data the app holds, why, who it is shared with, and the choices you have.
         </p>

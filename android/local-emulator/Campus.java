@@ -1,4 +1,4 @@
-package com.cukacadex.campus;
+package com.acadex.campus;
 
 import android.app.*;
 import android.content.*;

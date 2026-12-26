@@ -1,5 +1,5 @@
 /**
- * PDF Parsing Utility for CUK ESE Result PDFs
+ * PDF Parsing Utility for ESE Result PDFs
  * 
  * Parses university End Semester Examination result PDFs into structured data.
  * The expected format has:
@@ -105,12 +105,12 @@ function groupIntoRows(items: TextItem[], tolerance = 3): TextItem[][] {
 }
 
 /**
- * Detect if a string looks like a CUK enrollment number
- * Format: 2324CUKmrXX or similar patterns
+ * Detect if a string looks like an enrollment number
+ * Format: 2324UNImrXX or similar patterns
  */
 function isEnrollmentNumber(str: string): boolean {
-  // Common CUK enrollment patterns
-  return /^\d{4}CUK/i.test(str) || /^CUK/i.test(str);
+  // Enrollment number formats in the result PDFs this parser supports
+  return /^\d{4}[A-Z]{3,}/i.test(str) || /^[A-Z]{3,}\d{5,}/i.test(str);
 }
 
 /**
@@ -140,7 +140,7 @@ function parseMarkValue(str: string): number | null {
 }
 
 /**
- * Main parsing function for CUK ESE Result PDFs
+ * Main parsing function for ESE Result PDFs
  * 
  * The PDF format has:
  * - Subject code headers across the top (e.g., BT-201, BT-204, etc.)
@@ -333,7 +333,7 @@ export async function parseEseResultPdf(file: File): Promise<ParsedEseResult> {
     }
 
     if (allRows.length === 0) {
-      errors.push('No ESE result data could be extracted from the PDF. Please verify the PDF format matches the expected CUK result notification format.');
+      errors.push('No ESE result data could be extracted from the PDF. Please verify the PDF format matches the expected result notification format.');
     }
 
   } catch (error) {

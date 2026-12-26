@@ -1,5 +1,4 @@
 """Local extractive QA. No prompts or student data leave this service."""
-from html import unescape
 import json
 import os
 from urllib.request import Request, urlopen
@@ -31,12 +30,6 @@ def encode(texts):
 
 
 docs = json.loads(Path("help.json").read_text())
-raw = Path("scraped_data.ts").read_text().split(" = [", 1)[1].strip().rstrip(";")
-for item in json.loads("[" + raw):
-    words = unescape(item["text"]).split()
-    for i in range(0, len(words), 95):
-        docs.append(dict(page_title=item["title"], source_url=item["url"],
-                         text=" ".join(words[i:i+110])))
 texts = [d["page_title"] + " " + d["text"] for d in docs]
 index = np.vstack([encode(texts[i:i+12]) for i in range(0, len(texts), 12)])
 

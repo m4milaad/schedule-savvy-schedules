@@ -87,7 +87,7 @@ const EmailVerified = () => {
           </CardHeader>
           <CardContent className="space-y-6 text-center">
             <p className="text-muted-foreground">
-              Your email has been successfully verified. You can now access the CUK Exam System.
+              Your email has been successfully verified. You can now access Acadex.
             </p>
             {isProcessing && (
               <p className="text-sm text-muted-foreground">

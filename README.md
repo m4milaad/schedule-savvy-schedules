@@ -1,4 +1,9 @@
-# <img src="./public/CUKLogo.ico" alt="icon" width="25"> Central University of Kashmir - Acadex
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./public/brand/acadex-logo-on-dark.svg">
+  <img src="./public/brand/acadex-logo-on-light.svg" alt="Acadex" height="56">
+</picture>
+
+# Acadex
 
 > **You are on `acadex-next-gen`**, the version of Acadex that runs on its own server with its own database. The older version is on `main`.
 
@@ -6,7 +11,7 @@
 
 [![Acadex package](https://github.com/m4milaad/schedule-savvy-schedules/actions/workflows/package.yml/badge.svg?branch=acadex-next-gen)](https://github.com/m4milaad/schedule-savvy-schedules/actions/workflows/package.yml)
 [![Version](https://img.shields.io/badge/version-7.0.0-blue)]()
-[![License](https://img.shields.io/badge/license-MIT-green)]()
+[![License](https://img.shields.io/badge/license-permission%20required-orange)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.5-blue)]()
 [![React](https://img.shields.io/badge/React-18.3-blue)]()
 
@@ -44,7 +49,7 @@ Each code push to `acadex-next-gen` builds, tests and publishes them. Upgrades, 
 
 ## 🚀 Overview
 
-CUK Acadex is a complete academic management system for Central University of Kashmir. It provides a unified platform for students, teachers, and administrators to manage all aspects of academic life - from exam scheduling and marks to assignments, library, and performance tracking.
+Acadex is a complete academic management system for universities. It provides a unified platform for students, teachers, and administrators to manage all aspects of academic life - from exam scheduling and marks to assignments, library, and performance tracking.
 
 
 ## 🗒️ What's New in v7.0.0
@@ -116,7 +121,6 @@ This version is about keeping your account and marks safe, and making Acadex fas
 #### 🛠️ Technical Infrastructure
 - **Supabase Integration**: Full pgvector support for semantic search
 - **RAG Pipeline**: 3-step data pipeline (scrape → ingest → sync)
-- **Python Scraper**: Comprehensive CUK website scraper with Playwright support
 - **Query Optimization**: Multi-query retrieval with deduplication
 - **Enhanced Embeddings**: sentence-transformers/all-MiniLM-L6-v2 for vector search
 
@@ -164,7 +168,7 @@ Items marked 🆕 are new in v7.0.0 and need the Django server on this branch.
 - **Excel**: Import and export data in bulk
 
 ### 🌐 For Everyone
-- **AI Assistant (NeMoX)**: Answers questions about admissions, faculty and departments, with links to its sources. For students, teachers and admins
+- **AI Assistant (NeMoX)**: Answers questions about using the app. For students, teachers and admins
 - **Account Safety**: 🆕 Two-step sign-in, recovery codes and security emails
 - **Notifications**: Updates reach open pages without a refresh. 🆕 One tap opens the item
 - **Phone, Tablet and Desktop**: Works in the browser on any screen size. The Android app shows the same site and adds phone notifications
@@ -323,9 +327,9 @@ docs/                    Guides, decisions and test results
 
 ## 👨‍💻 Developers
 
-**Milad Ajaz Bhat** | [Portfolio](https://m4milaad.github.io) | mb4milad.bhattt@gmail.com
+**Milad Ajaz Bhat** | [Portfolio](https://m4milaad.github.io) | m4milaad@gmail.com
 **Nimra Wani** | [Portfolio](https://nimrawani.vercel.app/) | nimrawani04@gmail.com
 
 ## 📄 License
 
-This project is developed for Central University of Kashmir. Licensed under the MIT License.
+Acadex is not open source. You can read the code here, but you need written permission before you use, host, copy or change it. To ask, write to m4milaad@gmail.com. If you get permission, you must credit "Acadex by Milad Ajaz Bhat" where your users can see it. The full terms are in [LICENSE](LICENSE).

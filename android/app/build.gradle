@@ -25,10 +25,10 @@ if (!(siteUrl ==~ 'https://[A-Za-z0-9.-]+')) {
 }
 
 android {
-    namespace "com.cukacadex.app"
+    namespace "com.acadex.app"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.cukacadex.app"
+        applicationId "com.acadex.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 10

@@ -1,4 +1,4 @@
-package com.cukacadex.app
+package com.acadex.app
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -234,6 +234,6 @@ class MainActivity : AppCompatActivity() {
             <body style="font-family:sans-serif;padding:20vh 24px;text-align:center">
             <h1 style="font-size:20px">Acadex cannot be reached</h1><p>Check your internet connection.</p>
             <a href="${BuildConfig.SITE_URL}/">Try again</a>"""
-        private const val TAG = "CukAcadex"
+        private const val TAG = "Acadex"
     }
 }

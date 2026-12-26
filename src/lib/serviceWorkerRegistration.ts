@@ -21,7 +21,7 @@ export function registerServiceWorker() {
       if ('caches' in window) {
         caches.keys().then((cacheNames) => {
           cacheNames
-            .filter((name) => name.startsWith('cuk-'))
+            .filter((name) => name.startsWith('acadex-'))
             .forEach((name) => {
               caches.delete(name);
             });

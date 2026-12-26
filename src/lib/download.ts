@@ -1,4 +1,4 @@
-/** Bridge the Android app injects (android/app/src/main/java/com/cukacadex/app/MainActivity.kt). */
+/** Bridge the Android app injects (android/app/src/main/java/com/acadex/app/MainActivity.kt). */
 interface AndroidDownloads {
   save(base64: string, filename: string, mimeType: string): void;
 }

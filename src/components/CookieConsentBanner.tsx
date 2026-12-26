@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 
 type ConsentChoice = "accepted" | "declined";
 
-export const CONSENT_STORAGE_KEY = "cuk-cookie-consent-v1";
+export const CONSENT_STORAGE_KEY = "acadex-cookie-consent-v1";
 
 /**
  * Renders a cookie consent banner that prompts the user to accept or decline cookies.
@@ -16,7 +16,7 @@ export const CONSENT_STORAGE_KEY = "cuk-cookie-consent-v1";
 export function CookieConsentBanner({ onChoice }: { onChoice?: (choice: ConsentChoice) => void } = {}) {
   const [visible, setVisible] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  const supportEmail = "mb4milad.bhattt@cukashmir.edu.in";
+  const supportEmail = "m4milaad@gmail.com";
 
   useEffect(() => {
     const saved = localStorage.getItem(CONSENT_STORAGE_KEY);
@@ -99,12 +99,12 @@ export function CookieConsentBanner({ onChoice }: { onChoice?: (choice: ConsentC
               { type: "link", to: "/terms-and-conditions", label: "Terms" },
               {
                 type: "mail",
-                href: `mailto:${supportEmail}?subject=${encodeURIComponent("Support Request - CUK Acadex")}`,
+                href: `mailto:${supportEmail}?subject=${encodeURIComponent("Support Request - Acadex")}`,
                 label: "Support",
               },
               {
                 type: "mail",
-                href: `mailto:${supportEmail}?subject=${encodeURIComponent("Bug Report - CUK Acadex")}&body=${encodeURIComponent("Please describe the bug, steps to reproduce, and your device/browser.")}`,
+                href: `mailto:${supportEmail}?subject=${encodeURIComponent("Bug Report - Acadex")}&body=${encodeURIComponent("Please describe the bug, steps to reproduce, and your device/browser.")}`,
                 label: "Bug Report",
               },
             ] as const).map((item) =>

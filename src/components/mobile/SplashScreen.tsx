@@ -109,27 +109,16 @@ export const SplashScreen = ({ onComplete }: SplashScreenProps) => {
               }}
             >
               <img
-                src="./CUKLogo.ico"
-                alt="CUK Acadex Logo"
-                style={{ width: 48, height: 48, objectFit: "contain" }}
+                src="./brand/acadex-icon-on-dark.svg"
+                alt=""
+                style={{ width: 40, height: 40, objectFit: "contain" }}
               />
             </div>
           </div>
 
           {/* App name */}
           <div className={`splash-name ${visible ? "show" : ""}`} style={{ textAlign: "center" }}>
-            <p
-              style={{
-                fontSize: 22,
-                fontWeight: 600,
-                letterSpacing: "-0.4px",
-                color: "#f1f1f1",
-                margin: 0,
-                lineHeight: 1,
-              }}
-            >
-              CUK Acadex
-            </p>
+            <img src="./brand/acadex-text-on-dark.svg" alt="Acadex" style={{ height: 24 }} />
           </div>
         </div>
 

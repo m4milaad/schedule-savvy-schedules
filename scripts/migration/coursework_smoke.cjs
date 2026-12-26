@@ -394,7 +394,7 @@ async function main() {
     await teacher.getByRole("option", { name: "5th Semester" }).click();
     const code = "QA" + Date.now();
     await form
-      .getByPlaceholder(/2324CUK/)
+      .getByPlaceholder("Enrollment number")
       .first()
       .fill("CS-001");
     await form
@@ -417,7 +417,7 @@ async function main() {
     pdf.setFontSize(10);
     pdf.text("BT-201", 180, 80);
     pdf.text("BT-202", 350, 80);
-    pdf.text("CUKTEST900", 40, 140);
+    pdf.text("2324UNITEST900", 40, 140);
     for (const [x, heading, score] of [
       [160, "CIA", "20"],
       [230, "ESE", "40"],
@@ -433,7 +433,7 @@ async function main() {
       buffer: Buffer.from(pdf.output("arraybuffer")),
     });
     await form.getByText("Preview Parsed Results", { exact: true }).waitFor();
-    await form.getByText("CUKTEST900", { exact: true }).first().waitFor();
+    await form.getByText("2324UNITEST900", { exact: true }).first().waitFor();
     await form.getByText("75", { exact: true }).first().waitFor();
     await button(form, "Cancel").click();
     console.log("Synthetic PDF extracted and previewed");
@@ -450,7 +450,7 @@ async function main() {
         doc.setFontSize(10);
         doc.text("Synthetic examination notification", 40, 50);
         doc.text("BTCS-602", 180, 80);
-        doc.text("2324CUKtest" + index, 40, 140);
+        doc.text("2324UNItest" + index, 40, 140);
         doc.text("CIA(50)", 160, 110);
         doc.text("ESE(50)", 230, 110);
         doc.text(index ? "AB" : "12.5", 160, 140);
@@ -471,7 +471,7 @@ async function main() {
       await form.getByText("Preview Parsed Results", { exact: true }).waitFor();
       await form.getByText("42.5", { exact: true }).first().waitFor();
       if (layout === "multipage")
-        await form.getByText("2324CUKtest1", { exact: true }).first().waitFor();
+        await form.getByText("2324UNItest1", { exact: true }).first().waitFor();
       const count = await form.locator("tbody tr").count();
       if (count !== { single: 1, multipage: 4, landscape: 2 }[layout])
         throw Error("Unexpected preview count");

@@ -1,7 +1,7 @@
 import { api } from '@/integrations/django/client';
 import logger from '@/lib/logger';
 
-/** Bridge the Android app injects (android/app/src/main/java/com/cukacadex/app/MainActivity.kt). */
+/** Bridge the Android app injects (android/app/src/main/java/com/acadex/app/MainActivity.kt). */
 interface AndroidPush {
   /** Asks for notification permission, then calls window.onAndroidPushToken with the FCM token. */
   register(): void;
@@ -15,7 +15,7 @@ declare global {
 }
 
 // Kept across launches: a session can end while the app is closed, and the next launch must still unlink the phone.
-const TOKEN_KEY = 'cuk_push_token';
+const TOKEN_KEY = 'acadex_push_token';
 let registered = false;
 
 // A failed unlink (usually offline) is retried with backoff, or on reconnect when offline; the token is kept until it works.

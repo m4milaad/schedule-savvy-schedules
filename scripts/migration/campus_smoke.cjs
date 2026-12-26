@@ -244,7 +244,7 @@ async function main() {
           console.log("Student exam seat rendered");
         }
         if (name === "Assistant") {
-          const input = page.getByPlaceholder(/Ask about admissions/);
+          const input = page.getByPlaceholder(/Ask how to use Acadex/);
           await input.fill("How do I recover a forgotten password?");
           const [response] = await Promise.all([
             page.waitForResponse((r) => r.url().endsWith("/portal/chat/")),

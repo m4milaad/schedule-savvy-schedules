@@ -1,4 +1,4 @@
-package com.cukacadex.app
+package com.acadex.app
 
 import android.app.NotificationChannel
 import android.app.NotificationManager

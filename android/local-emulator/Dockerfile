@@ -6,7 +6,7 @@ RUN set -eu; \
     api="$ANDROID_HOME/platforms/android-35/android.jar"; \
     mkdir classes; \
     javac --release 11 -classpath "$api" -d classes Campus.java; \
-    d8 --min-api 29 --lib "$api" classes/com/cukacadex/campus/*.class; \
+    d8 --min-api 29 --lib "$api" classes/com/acadex/campus/*.class; \
     aapt2 link --version-code 1 --version-name 1.local -I "$api" --manifest AndroidManifest.xml -o raw.apk; \
     jar uf raw.apk classes.dex; \
     zipalign -f 4 raw.apk aligned.apk; \

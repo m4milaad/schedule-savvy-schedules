@@ -7,7 +7,7 @@ target "base" {
   labels = {
     "org.opencontainers.image.source" = "https://github.com/m4milaad/schedule-savvy-schedules"
     "org.opencontainers.image.version" = TAG
-    "org.opencontainers.image.licenses" = "MIT"
+    "org.opencontainers.image.licenses" = "LicenseRef-Acadex"
   }
 }
 target "api" {
