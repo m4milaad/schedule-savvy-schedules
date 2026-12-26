@@ -1,47 +1,170 @@
 name: Acadex package
-# Builds the images, tests them, then publishes to GitHub Packages. Nothing is published if a test fails.
 on:
   push:
     branches: [acadex-next-gen]
     tags: ["v*"]
     paths-ignore: ["docs/**", "**.md", "android/**"]
+  pull_request:
+    branches: [acadex-next-gen]
   workflow_dispatch:
+
 permissions:
   contents: read
-  packages: write
+
 concurrency:
   group: package-${{ github.ref }}
   cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  REGISTRY: ghcr.io/m4milaad
+  HUSKY: "0"
+
 jobs:
-  publish:
+  test:
+    name: Test & Code Coverage
     runs-on: ubuntu-latest
-    timeout-minutes: 50
-    env:
-      REGISTRY: ghcr.io/m4milaad
+    timeout-minutes: 35
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
     steps:
-      - uses: actions/checkout@v7
-      - name: Choose the version
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run test:coverage -- --testTimeout=20000
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: frontend-coverage
+          path: coverage/lcov.info
+          if-no-files-found: error
+          overwrite: true
+      - name: Choose a safe image version
+        id: version
         run: |
-          if [ "$GITHUB_REF_TYPE" = tag ]; then echo "TAG=${GITHUB_REF_NAME#v}"; else echo "TAG=sha-${GITHUB_SHA::12}"; fi >> "$GITHUB_ENV"
-      - name: Build
+          tag="sha-${GITHUB_SHA::12}"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            [[ "$GITHUB_REF_NAME" =~ ^v[0-9][a-zA-Z0-9_.-]{0,126}$ ]] || exit 1
+            tag="${GITHUB_REF_NAME#v}"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+      - name: Build candidate images
         run: docker buildx bake -f docker-bake.hcl --load
-      - name: Django tests
+      - name: Django tests, migrations and API schema
         run: |
           python3 scripts/migration/setup_acadex.py
           export ACADEX_TAG="$TAG"
-          docker compose -p acadexci --env-file .env.m2.local -f compose.base.yaml -f compose.campus.yaml -f compose.package.yaml run --rm tests
-          docker compose -p acadexci --env-file .env.m2.local -f compose.base.yaml -f compose.campus.yaml -f compose.package.yaml down -v
-      - name: Install and start in an empty folder
+          dc=(docker compose -p acadexci --env-file .env.m2.local -f compose.base.yaml -f compose.campus.yaml -f compose.package.yaml)
+          trap '"${dc[@]}" down -v' EXIT
+          "${dc[@]}" run --rm -T tests
+      - name: Save only the tested images and resolved Python dependency lists
         run: |
+          mkdir -p "$RUNNER_TEMP/deps"
+          for name in acadex-api acadex-ai; do
+            docker run --rm --network none --entrypoint python "$REGISTRY/$name:$TAG" \
+              -c 'from importlib.metadata import distributions; print("\n".join(d.name+"=="+d.version for d in distributions()))' \
+              > "$RUNNER_TEMP/deps/$name.txt"
+          done
+          docker save "$REGISTRY"/{acadex-api,acadex-planner,acadex-web,acadex-ai,acadex}:"$TAG" \
+            | zstd -T2 -3 -o "$RUNNER_TEMP/images.tar.zst"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: python-inventory
+          path: ${{ runner.temp }}/deps/*.txt
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tested-images
+          path: ${{ runner.temp }}/images.tar.zst
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+          retention-days: 1
+
+  static:
+    name: Static Analysis
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx --no-install tsc --noEmit --project tsconfig.app.json
+      - run: npm run lint
+
+  security:
+    name: Dependency Security Scanning
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm audit --audit-level=high
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: python-inventory
+          path: ${{ runner.temp }}/deps
+      - run: python -m pip install pip-audit==2.10.1
+      - name: Audit installed Python dependencies
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python deploy/audit_package.py "$RUNNER_TEMP/deps"
+
+  load:
+    name: Load Testing
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TAG: ${{ needs.test.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tested-images
+          path: ${{ runner.temp }}
+      - name: Install and verify a fresh local package
+        run: |
+          zstd -dc "$RUNNER_TEMP/images.tar.zst" | docker load
           mkdir "$RUNNER_TEMP/acadex" && cd "$RUNNER_TEMP/acadex"
           docker run --rm -v "$PWD:/out" "$REGISTRY/acadex:$TAG"
           docker compose up -d --wait --wait-timeout 400
           python3 "$GITHUB_WORKSPACE/deploy/package_check.py"
-      - name: Come back after a server restart
+          python3 "$GITHUB_WORKSPACE/deploy/package_load.py"
+      - name: Verify recovery after a Docker restart
         run: |
           cd "$RUNNER_TEMP/acadex"
           sudo systemctl restart docker
-          for try in $(seq 30); do sleep 5; python3 "$GITHUB_WORKSPACE/deploy/package_check.py" && exit; done
+          for _ in {1..30}; do
+            sleep 5
+            if python3 "$GITHUB_WORKSPACE/deploy/package_check.py"; then exit 0; fi
+          done
           exit 1
       - name: Start it again as a live server with HTTPS
         run: |
@@ -55,22 +178,59 @@ jobs:
           web --fail https://acadex.localhost/ | grep -q 'id="root"'
           test "$(web -o /dev/null -w '%{http_code}' http://acadex.localhost/)" = 308
           test ! -e campus-accounts.local
-      - name: Show the logs after a failure
+      - name: Show service status on failure
         if: failure()
         run: |
-          for folder in acadex live; do
-            if [ -e "$RUNNER_TEMP/$folder/compose.yaml" ]; then (cd "$RUNNER_TEMP/$folder" && docker compose ps -a && docker compose logs --tail 25); fi
-          done
-      - name: Publish
+          if [[ -f "$RUNNER_TEMP/acadex/compose.yaml" ]]; then
+            cd "$RUNNER_TEMP/acadex"
+            docker compose ps -a
+          fi
+
+  quality:
+    name: Quality Gate
+    runs-on: ubuntu-latest
+    if: always()
+    needs: [test, static, security, load]
+    steps:
+      - name: Require every check to succeed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: jq -e 'length == 4 and all(.[]; .result == "success")' <<< "$RESULTS"
+
+  publish:
+    name: Publish tested Docker images
+    needs: [test, quality]
+    if: >-
+      github.repository == 'm4milaad/schedule-savvy-schedules' &&
+      github.event_name != 'pull_request' &&
+      (github.ref == 'refs/heads/acadex-next-gen' || startsWith(github.ref, 'refs/tags/v'))
+    permissions:
+      contents: read
+      packages: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TAG: ${{ needs.test.outputs.tag }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tested-images
+          path: ${{ runner.temp }}
+      - run: zstd -dc "$RUNNER_TEMP/images.tar.zst" | docker load
+      - name: Publish to GHCR with the installer last
         env:
           TOKEN: ${{ github.token }}
         run: |
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          # GitHub can refuse the first upload of a new package while it is being created.
-          push() { for wait in 10 20 40 60; do docker push "$1" && return; sleep "$wait"; done; docker push "$1"; }
-          # The installer goes last, so it never points at images that are not there yet.
+          push_image() {
+            for delay in 10 20 40 60; do
+              docker push "$1" && return 0
+              sleep "$delay"
+            done
+            docker push "$1"
+          }
           for name in acadex-api acadex-planner acadex-web acadex-ai acadex; do
             docker tag "$REGISTRY/$name:$TAG" "$REGISTRY/$name:latest"
-            push "$REGISTRY/$name:$TAG"
-            push "$REGISTRY/$name:latest"
+            push_image "$REGISTRY/$name:$TAG"
+            push_image "$REGISTRY/$name:latest"
           done
