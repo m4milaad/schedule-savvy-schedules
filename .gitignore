@@ -84,6 +84,7 @@ chroma/
 .ipynb_checkpoints
 
 # Test coverage
+coverage/
 htmlcov/
 .tox/
 .coverage
