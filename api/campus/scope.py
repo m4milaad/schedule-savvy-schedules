@@ -33,6 +33,7 @@ class Scope:
         self.manager = self.admin or actor.user_type == Role.DEPARTMENT_ADMIN
         self.teacher = actor.user_type == Role.TEACHER
         self.student = actor.user_type == Role.STUDENT
+        self.head = actor.user_type == Role.HOD
         self.dept = actor.dept_id
 
     @cached_property
@@ -68,7 +69,7 @@ class Scope:
     def rows(self, model):
         a = self.actor
         rows = model.objects.all()
-        if a.user_type == Role.HOD and model not in (Profile, Grant, Notification):
+        if self.head and model not in (Profile, Grant, Notification, Department, Leave):
             return rows.none()
         if model is Notification:
             return rows.filter(user_id=a.user_id)
@@ -85,6 +86,8 @@ class Scope:
                 return rows.filter(dept_id=self.dept).exclude(user_type=Role.ADMIN)
             if self.teacher:
                 return rows.filter(Q(pk=a.pk) | Q(dept_id=self.dept, student__in=self.rows(Student)))
+            if self.head:
+                return rows.filter(Q(pk=a.pk) | Q(dept_id=self.dept, user_type=Role.TEACHER))
             return rows.filter(pk=a.pk)
         if model is Grant:
             return rows.filter(user_id=a.user_id)
@@ -157,7 +160,7 @@ class Scope:
             return
         if self.admin and model in CATALOG:
             return
-        if self.actor.user_type == Role.DEPARTMENT_ADMIN and model is Leave and op == "update":
+        if (self.head or self.actor.user_type == Role.DEPARTMENT_ADMIN) and model is Leave and op == "update":
             return
         if self.manager and model in DIRECTORY | {Session, Holiday}:
             if not self.admin and model in {Department, Session, Holiday} and op != "insert":

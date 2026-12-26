@@ -708,6 +708,38 @@ class ReactTests(TestCase):
         self.assertEqual(self.query("leave_applications")[0]["status"],"approved")
         self.assertEqual(self.query("user_notifications")[0]["title"],"Leave decision")
 
+    def test_hod_reviews_only_department_teacher_leave(self):
+        def apply(role):
+            self.login(role)
+            return self.query("leave_applications","insert",dict(start_date=self.day, end_date=self.day,
+                leave_type="personal", reason="Private reason"))[0]["id"]
+        def decide(pk, status, code=200):
+            return self.query("leave_applications","update",dict(status=status),[["eq","id",pk]],code=code)
+        teacher, student = self.people["teacher"], self.people["student"]
+        first, second, own = apply("teacher"), apply("teacher"), apply("student")
+        self.login("hod")
+        self.assertEqual({a["title"] for a in self.query("user_notifications")}, {"New leave request"})
+        self.assertEqual({r["id"] for r in self.query("leave_applications")}, {first, second})
+        self.assertEqual({p["id"] for p in self.query("profiles")}, {str(teacher.pk), str(self.people["hod"].pk)})
+        self.assertEqual([d["dept_id"] for d in self.query("departments")], [str(self.a.pk)])
+        decide(first, "approved")
+        decide(second, "rejected")
+        self.assertEqual(decide(own, "approved"), [])
+        decide(second, "approved", 403)  # Already decided.
+        self.query("leave_applications","delete",filters=[["eq","id",first]],code=403)
+        self.query("profiles","update",{"full_name": "Changed"},[["eq","id",teacher.pk]],code=403)
+        self.query("profiles","update",{"is_approved": False},[["eq","id",teacher.pk]],code=403)
+        self.query("profiles","update",{"full_name": "Dr. Head"},[["eq","id",self.people["hod"].pk]])
+        self.login("teacher")
+        self.assertEqual({r["id"]: r["status"] for r in self.query("leave_applications") if r["id"] != own},
+                         {first: "approved", second: "rejected"})
+        # A teacher in another department stays out of reach.
+        Teacher.objects.filter(pk=self.teacher.pk).update(dept=self.b)
+        Profile.objects.filter(pk=teacher.pk).update(dept=self.b)
+        self.login("hod")
+        self.assertEqual(self.query("leave_applications"), [])
+        self.assertEqual(decide(first, "revoked"), [])
+
     def test_legacy_sheets(self):
         def send(data, name="input.csv"):
             return self.client.post(URL+"sheet/", {"file": SimpleUploadedFile(name,data)})

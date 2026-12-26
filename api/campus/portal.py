@@ -234,8 +234,10 @@ class Portal(PrivateResponse, APIView):
             if request.actor.user_type == Role.HOD:
                 check(action in ("query", "award-rolls", "password"))
                 if action == "query":
-                    check(body.get("table") in ("profiles", "user_roles", "user_notifications"))
-                    check(body.get("op") == "select" or body.get("table") == "user_notifications")
+                    check(body.get("table") in ("profiles", "user_roles", "user_notifications", "departments",
+                                                "leave_applications"))
+                    check(body.get("op") == "select" or body.get("table") == "user_notifications" or
+                          (body.get("op") == "update" and body.get("table") in ("profiles", "leave_applications")))
             if action in ("password", "close"):
                 services.limit("password.change", str(request.user.pk))
             if action == "sheet":

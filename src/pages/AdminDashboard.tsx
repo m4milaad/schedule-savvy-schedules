@@ -330,7 +330,7 @@ const AdminDashboard: React.FC = () => {
             case "generator": return <Index embedded />;
             case "assistant": return <ChatbotAssistant embedded />;
             case "requests": return userRole === "department_admin" && profileData?.id
-                ? <LeaveManagementTab teacherId={profileData.id} department /> : null;
+                ? <LeaveManagementTab teacherId={profileData.id} applicants={['student', 'teacher']} /> : null;
             case "library": return userRole === "department_admin" ? <LibraryRequests /> : null;
             case "logs": return userRole === "admin" ? <AuditLogsTab /> : null;
             case "admins": return <ManageAdminsTab />;
