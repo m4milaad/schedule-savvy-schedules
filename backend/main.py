@@ -36,7 +36,7 @@ class JsonFormatter(logging.Formatter):
 
 
 def setup_logger(level: str) -> logging.Logger:
-    logger = logging.getLogger("cuk-rag")
+    logger = logging.getLogger("acadex-rag")
     logger.setLevel(level)
     logger.handlers.clear()
     handler = logging.StreamHandler()
@@ -144,7 +144,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="CUK Hybrid RAG API", lifespan=lifespan)
+app = FastAPI(title="Acadex Hybrid RAG API", lifespan=lifespan)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.add_middleware(

@@ -1,4 +1,4 @@
-package com.cukacadex.app
+package com.acadex.app
 
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

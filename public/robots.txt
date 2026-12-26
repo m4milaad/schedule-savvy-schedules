@@ -1,5 +1,4 @@
-# Robots.txt for CUK Date Sheet Management System
-# https://ds-cuk.vercel.app/
+# Robots.txt for Acadex
 
 # Allow all major search engines
 User-agent: Googlebot
@@ -48,4 +47,3 @@ Disallow: /department-admin-profile
 Disallow: /schedule-generator
 
 # Sitemap location
-Sitemap: https://ds-cuk.vercel.app/sitemap.xml

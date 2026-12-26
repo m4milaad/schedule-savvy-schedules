@@ -1,21 +1,39 @@
-MIT License
+Acadex License
 
-Copyright (c) 2025 Milad Ajaz Bhat
+Copyright (c) 2025-2026 Milad Ajaz Bhat. All rights reserved.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+"Software" means the Acadex source code, documentation, designs, logos and
+built packages in this repository or published from it.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. Ask first. You may read the Software on GitHub. For anything else you need
+   written permission from the copyright holder before you start. This includes
+   running, hosting, copying, changing, sharing or selling the Software, or any
+   part of it. To ask, write to m4milaad@gmail.com and say who you are and what
+   you want to use it for.
+
+2. Give credit. If you get permission, everyone who uses your copy must be able
+   to see this credit, for example in the footer, on the About page and in the
+   README:
+
+       Based on Acadex by Milad Ajaz Bhat
+       https://github.com/m4milaad
+
+   Keep this license and all copyright notices in every copy. Do not suggest
+   that the copyright holder supports your version unless they said so in
+   writing.
+
+3. Limits of a permission. A permission covers only the person or organisation
+   and the use it names. It cannot be passed on. It ends if you break these
+   terms, and you must then stop using the Software and delete your copies.
+
+4. What this license does not change. GitHub's Terms of Service let other
+   GitHub users view and fork a public repository on GitHub. Third-party
+   components stay under their own licenses. Versions that were already
+   published under the MIT License stay available under that license.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

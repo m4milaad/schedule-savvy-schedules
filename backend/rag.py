@@ -43,8 +43,6 @@ STOP_WORDS = {
     "how",
     "department",
     "university",
-    "kashmir",
-    "cuk",
 }
 CONTACT_WORDS = {"contact", "email", "phone", "mobile", "faculty", "teacher", "hod", "coordinator"}
 COUNT_WORDS = {"count", "many", "number", "numbers", "total", "list", "selected", "eligible", "form"}
@@ -150,12 +148,10 @@ class RagPipeline:
         # Some legacy PDF chunks stored the first URL found in document body.
         # If page title clearly represents local scraped file identity, normalize to file://.
         if host and not (
-            "cuk" in host
-            or "disgenweb" in host
-            or host.endswith(".ac.in")
+            host.endswith(".ac.in")
             or host.endswith(".gov.in")
         ):
-            if "cukapi disgenweb in p" in title or title.endswith(".pdf"):
+            if title.endswith(".pdf"):
                 safe_title = re.sub(r"\s+", "_", title).strip("_")
                 return f"file://{safe_title or 'document.pdf'}"
         return raw
@@ -170,20 +166,7 @@ class RagPipeline:
         if u.startswith("file://"):
             return True
         host = urlparse(u).netloc
-        allowed = (
-            "cukashmir.ac.in",
-            "cukashmir.in",
-            "ugc.gov.in",
-            "admin.cukashmir.in",
-            "cukapi.disgenweb.in",
-        )
-        return (
-            any(a in host for a in allowed)
-            or host.endswith(".ac.in")
-            or host.endswith(".gov.in")
-            or "cuk" in host
-            or "disgenweb" in host
-        )
+        return host.endswith((".ac.in", ".gov.in"))
 
     def __init__(self, settings: Settings):
         self.settings = settings
@@ -263,11 +246,11 @@ class RagPipeline:
         )
 
     def _host_rank(self, url: str) -> int:
-        """Prefer CUK pages over generic UGC or other hosts when scores are similar."""
-        url_lower = url.lower()
-        if "cukashmir.ac.in" in url_lower or "cukashmir.in" in url_lower:
+        """Prefer university pages over generic UGC or other hosts when scores are similar."""
+        host = urlparse(url.lower()).netloc
+        if host.endswith(".ac.in"):
             return 2
-        if "ugc.gov.in" in url_lower:
+        if host.endswith("ugc.gov.in"):
             return 1
         return 0
 

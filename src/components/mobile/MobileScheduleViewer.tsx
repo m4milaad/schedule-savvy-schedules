@@ -136,8 +136,8 @@ export const MobileScheduleViewer = () => {
           <CardHeader className="text-center bg-gradient-to-r from-blue-500 to-blue-600 dark:from-blue-600 dark:to-blue-700 text-white rounded-t-lg transition-all duration-300">
             <div className="flex items-center justify-center mb-2">
               <img 
-                src="./favicon.ico" 
-                alt="CUK Logo" 
+                src="./brand/acadex-icon-color.svg" 
+                alt="Acadex" 
                 className="w-8 h-8 mr-2 transition-transform duration-300 hover:scale-110"
               />
               <CardTitle className="flex items-center gap-2 animate-scale-in">
@@ -146,7 +146,7 @@ export const MobileScheduleViewer = () => {
               </CardTitle>
             </div>
             <p className="text-blue-100 dark:text-blue-200 text-sm transition-colors duration-300">
-              Central University of Kashmir
+              Acadex
             </p>
           </CardHeader>
           <CardContent className="pt-4">

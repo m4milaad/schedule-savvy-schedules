@@ -556,7 +556,7 @@ export const EseResultsTab: React.FC<EseResultsTabProps> = ({ teacherId }) => {
                         <Input
                           value={row.enrollmentNo}
                           onChange={(e) => updateManualRow(idx, 'enrollmentNo', e.target.value)}
-                          placeholder="e.g. 2324CUKmr01"
+                          placeholder="Enrollment number"
                           className="h-8 text-sm"
                         />
                       </td>
@@ -783,7 +783,7 @@ export const EseResultsTab: React.FC<EseResultsTabProps> = ({ teacherId }) => {
           <div className="text-sm text-muted-foreground space-y-3">
             <div className="space-y-1">
               <p className="font-medium text-foreground">PDF Upload</p>
-              <p>Upload the official CUK ESE result notification PDF. The system will extract enrollment numbers, subject codes, and CIA/ESE marks automatically.</p>
+              <p>Upload the official ESE result notification PDF. The system will extract enrollment numbers, subject codes, and CIA/ESE marks automatically.</p>
             </div>
             <div className="space-y-1">
               <p className="font-medium text-foreground">Manual Entry</p>

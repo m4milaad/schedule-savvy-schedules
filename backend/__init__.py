@@ -1,1 +1,1 @@
-"""CUK Hybrid RAG backend package."""
+"""Acadex hybrid RAG backend package."""

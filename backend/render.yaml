@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: cuk-rag-backend
+    name: acadex-rag-backend
     env: python
     plan: free
     rootDir: .

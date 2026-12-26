@@ -1,5 +1,5 @@
-const CACHE_PREFIX = 'cuk_cache_';
-const SYNC_TIMESTAMP_KEY = 'cuk_last_sync_timestamp';
+const CACHE_PREFIX = 'acadex_cache_';
+const SYNC_TIMESTAMP_KEY = 'acadex_last_sync_timestamp';
 
 interface CachedData<T> {
   data: T;
@@ -113,7 +113,7 @@ export async function persistAuthSession(session: {
   access_token: string;
   refresh_token: string;
 }): Promise<void> {
-  localStorage.setItem('cuk_auth_session', JSON.stringify(session));
+  localStorage.setItem('acadex_auth_session', JSON.stringify(session));
 }
 
 /**
@@ -123,7 +123,7 @@ export async function getPersistedAuthSession(): Promise<{
   access_token: string;
   refresh_token: string;
 } | null> {
-  const value = localStorage.getItem('cuk_auth_session');
+  const value = localStorage.getItem('acadex_auth_session');
   if (!value) return null;
   try {
     return JSON.parse(value);
@@ -136,5 +136,5 @@ export async function getPersistedAuthSession(): Promise<{
  * Clear persisted auth session
  */
 export async function clearPersistedAuthSession(): Promise<void> {
-  localStorage.removeItem('cuk_auth_session');
+  localStorage.removeItem('acadex_auth_session');
 }

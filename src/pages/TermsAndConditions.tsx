@@ -5,18 +5,17 @@ export default function TermsAndConditions() {
   return (
     <LegalPage
       title="Terms of use"
-      updated="1 November 2026"
+      updated="26 December 2026"
       intro={
         <p>
-          These terms apply to everyone who uses CUK Acadex, the academic management app for Central
-          University of Kashmir. By creating an account or signing in, you agree to them.
+          These terms apply to everyone who uses Acadex, an academic management app for universities. By creating an account or signing in, you agree to them.
         </p>
       }
     >
       <section>
         <h2>Who can use it</h2>
         <p>
-          The app is for students, teachers and staff of Central University of Kashmir. Some accounts,
+          The app is for students, teachers and staff of the university that runs it. Some accounts,
           such as department administrators and teachers, must be approved by a super administrator
           before they can be used.
         </p>

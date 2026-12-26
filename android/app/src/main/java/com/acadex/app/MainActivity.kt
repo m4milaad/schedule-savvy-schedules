@@ -1,4 +1,4 @@
-package com.cukacadex.app
+package com.acadex.app
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -229,6 +229,6 @@ class MainActivity : AppCompatActivity() {
         /** True while the app is on screen, so PushService leaves notifications to the web UI. */
         @Volatile var visible = false
         private const val APP_HOST = "appassets.androidplatform.net"
-        private const val TAG = "CukAcadex"
+        private const val TAG = "Acadex"
     }
 }
