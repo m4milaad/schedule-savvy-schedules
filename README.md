@@ -212,4 +212,4 @@ npm run android:build  # Build release APK
 
 ## 📄 License
 
-Acadex is not open source. You can read the code here, but you need written permission before you use, host, copy or change it. To ask, write to m4milaad@gmail.com. If you get permission, you must credit "Acadex by Milad Ajaz Bhat" where your users can see it. The full terms are in [LICENSE](LICENSE).
+Acadex is not open source. You can read the code here, but you need written permission from both authors before you use, host, copy or change it. To ask, write one email to m4milaad@gmail.com and nimrawani04@gmail.com. If both say yes, you must credit "Acadex by Milad Ajaz Bhat and Nimra Wani" where your users can see it. The full terms are in [LICENSE](LICENSE).
