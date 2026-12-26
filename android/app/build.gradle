@@ -24,6 +24,9 @@ if (!(siteUrl ==~ 'https://[A-Za-z0-9.-]+')) {
     throw new GradleException('Set the Acadex address, for example: gradlew assembleRelease -PacadexUrl=https://acadex.example.org')
 }
 
+// One version for the website and the app: package.json. 7.1.2 becomes version code 70102.
+def appVersion = new groovy.json.JsonSlurper().parse(rootProject.file('../package.json')).version.tokenize('.')*.toInteger()
+
 android {
     namespace "com.acadex.app"
     compileSdk rootProject.ext.compileSdkVersion
@@ -31,8 +34,8 @@ android {
         applicationId "com.acadex.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 10
-        versionName "7.0.0"
+        versionCode appVersion[0] * 10000 + appVersion[1] * 100 + appVersion[2]
+        versionName appVersion.join('.')
         buildConfigField "String", "SITE_URL", "\"$siteUrl\""
     }
     buildFeatures { buildConfig true }
