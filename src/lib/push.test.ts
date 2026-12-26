@@ -17,18 +17,18 @@ const { unregisterPush } = await import('./push');
 describe('unregisterPush', () => {
   beforeEach(() => {
     rpc.mockReset();
-    localStorage.setItem('cuk_push_token', 'tok');
+    localStorage.setItem('acadex_push_token', 'tok');
   });
 
   it('keeps the token and retries on reconnect when offline', async () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     rpc.mockResolvedValueOnce({ error: { message: 'Failed to fetch' } });
     await unregisterPush();
-    expect(localStorage.getItem('cuk_push_token')).toBe('tok');
+    expect(localStorage.getItem('acadex_push_token')).toBe('tok');
 
     rpc.mockResolvedValueOnce({ error: null });
     window.dispatchEvent(new Event('online'));
-    await vi.waitFor(() => expect(localStorage.getItem('cuk_push_token')).toBeNull());
+    await vi.waitFor(() => expect(localStorage.getItem('acadex_push_token')).toBeNull());
     expect(rpc).toHaveBeenCalledTimes(2);
   });
 });

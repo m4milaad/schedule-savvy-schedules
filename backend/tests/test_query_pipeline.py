@@ -52,7 +52,7 @@ class TestRewriteQuery:
 
     def test_stop_words_not_used_as_entities(self):
         """Names matching stop-word patterns should be filtered."""
-        history = [{"content": "Based On something else. Central University context."}]
+        history = [{"content": "Based On something else. No Relevant context."}]
         result = rewrite_query("what is his email?", history, enabled=True)
         # "Based On" is a 2-word stop phrase and should be filtered
         assert "Based On" not in result
@@ -64,7 +64,7 @@ class TestRetrievalOutputShape:
     def test_retrieval_output_construction(self):
         chunk = RetrievedChunk(
             text="sample",
-            source_url="https://cukashmir.ac.in",
+            source_url="https://example.ac.in",
             page_title="Sample",
             date_scraped="2026-01-01",
             chunk_index=0,
@@ -126,7 +126,7 @@ class TestApiResponseShapes:
 
         chunk = RetrievedChunk(
             text="sample",
-            source_url="https://www.cukashmir.ac.in",
+            source_url="https://www.example.ac.in",
             page_title="Sample",
             date_scraped="2026-01-01",
             chunk_index=0,

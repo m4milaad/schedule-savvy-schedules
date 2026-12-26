@@ -1,5 +1,5 @@
 ---
-title: CUK Assistant
+title: Acadex Assistant
 emoji: 🎓
 colorFrom: green
 colorTo: blue
@@ -9,6 +9,6 @@ app_file: app.py
 pinned: false
 ---
 
-# CUK Assistant Frontend
+# Acadex Assistant Frontend
 
 This Gradio app connects to the backend `/chat` endpoint using `BASE_URL`.

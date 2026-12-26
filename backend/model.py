@@ -169,7 +169,7 @@ class ModelRouter:
 
     def _generate_sync(self, messages: list[dict[str, str]]) -> str:
         if self.settings.demo_mode:
-            return "[DEMO_MODE] Answer generated from retrieved CUK/UGC context."
+            return "[DEMO_MODE] Answer generated from retrieved university context."
 
         if self._backend_in_use == "openrouter":
             return self._openrouter_sync(messages)

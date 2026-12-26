@@ -1,5 +1,6 @@
 import React from 'react';
 import { LegalLinks } from "@/components/LegalLinks";
+import { Logo } from "@/components/Logo";
 import { cn } from "@/lib/utils";
 import {
     LayoutDashboard,
@@ -134,17 +135,13 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
             {/* Product and scope */}
             <div className={cn("flex h-16 items-center gap-2.5", collapsed ? "justify-center px-2" : "px-4")}>
                 <img
-                    src="./CUKLogo.ico"
-                    alt="Central University of Kashmir"
-                    className="h-7 w-7 shrink-0 object-contain"
-                    onError={(e) => {
-                        const target = e.target as HTMLImageElement;
-                        if (target.src.includes('CUKLogo')) target.src = './favicon.ico';
-                    }}
+                    src="./brand/acadex-icon-color.svg"
+                    alt={collapsed ? "Acadex" : ""}
+                    className="h-8 w-8 shrink-0"
                 />
                 {!collapsed && (
                     <div className="min-w-0 leading-tight">
-                        <div className="truncate text-sm font-semibold">CUK Acadex</div>
+                        <Logo kind="text" className="mb-1 h-3.5" />
                         <div className="truncate text-xs text-muted-foreground">
                             {subtitle ?? (userRole === "admin" ? "Exams office · Super admin" : "Department admin")}
                         </div>

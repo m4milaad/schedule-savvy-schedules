@@ -1,6 +1,6 @@
 # 📜 Production Scripts
 
-This directory contains the essential scripts for the CUK RAG system data pipeline.
+This directory contains the essential scripts for the Acadex RAG system data pipeline.
 
 ---
 
@@ -9,8 +9,7 @@ This directory contains the essential scripts for the CUK RAG system data pipeli
 Run these scripts in order to update the knowledge base:
 
 ```bash
-# 1. Scrape CUK website
-python scripts/scrape_cuk.py
+# 1. Put your .txt and .pdf files in data/
 
 # 2. Process and chunk data
 python scripts/ingest.py
@@ -23,33 +22,13 @@ python scripts/sync_supabase.py
 
 ## 📋 Scripts Overview
 
-### 1. scrape_cuk.py
-**Purpose:** Scrapes the CUK website for content
-
-**What it does:**
-- Scrapes 80+ CUK pages (departments, admissions, faculty, etc.)
-- Downloads PDF documents
-- Extracts contact information (emails, phones)
-- Saves to `data/*.txt` and `data/*.pdf`
-
-**Usage:**
-```bash
-python scripts/scrape_cuk.py
-```
-
-**Output:**
-- Text files: `data/*.txt`
-- PDF files: `data/*.pdf`
-- Typical: 150-200 pages, 300-400 PDFs
-
-**Configuration:**
-- `MAX_PAGES = 500` - Maximum pages to scrape
-- `SEED_URLS` - List of starting URLs
+### 1. Your documents
+Put your own `.txt` and `.pdf` files in `data/`. No documents come with Acadex.
 
 ---
 
 ### 2. ingest.py
-**Purpose:** Processes scraped data into chunks and embeddings
+**Purpose:** Processes your documents into chunks and embeddings
 
 **What it does:**
 - Reads all `.txt` and `.pdf` files from `data/`
@@ -64,8 +43,8 @@ python scripts/ingest.py
 ```
 
 **Input:**
-- `data/*.txt` - Scraped text files
-- `data/*.pdf` - Downloaded PDFs
+- `data/*.txt` - Your text files
+- `data/*.pdf` - Your PDFs
 
 **Output:**
 - `data/metadata.json` - Processed chunks with metadata
@@ -128,18 +107,14 @@ python scripts/keep_alive.py
 # 1. Install dependencies
 pip install -r backend/requirements.txt
 
-# 2. Install Playwright (for scraping)
-python -m playwright install chromium
-
-# 3. Configure environment
+# 2. Configure environment
 cp backend/.env.example backend/.env
 # Edit backend/.env with your Supabase credentials
 ```
 
 ### Data Pipeline
 ```bash
-# Step 1: Scrape (10-15 minutes)
-python scripts/scrape_cuk.py
+# Step 1: Put your .txt and .pdf files in data/
 
 # Step 2: Process (2-3 minutes)
 python scripts/ingest.py
@@ -148,32 +123,12 @@ python scripts/ingest.py
 python scripts/sync_supabase.py
 ```
 
-### Expected Results
-```
-Scraping:
-- Pages: 150-200
-- PDFs: 300-400
-- Time: 10-15 minutes
-
-Processing:
-- Chunks: 3,500-4,500
-- Time: 2-3 minutes
-
-Uploading:
-- Rows: 3,500-4,500
-- Time: 1-2 minutes
-
-Total Time: ~15-20 minutes
-```
-
 ---
 
 ## 📊 Data Flow
 
 ```
-CUK Website
-    ↓
-scrape_cuk.py → data/*.txt, data/*.pdf
+Your files: data/*.txt, data/*.pdf
     ↓
 ingest.py → data/metadata.json, data/faiss_index.bin
     ↓
@@ -185,20 +140,6 @@ Backend API → User queries
 ---
 
 ## 🛠️ Troubleshooting
-
-### Scraper Issues
-
-**Problem:** Playwright not installed
-```bash
-# Solution
-python -m playwright install chromium
-```
-
-**Problem:** Timeout errors
-```bash
-# Solution: Increase timeout in scrape_cuk.py
-# Or run during off-peak hours
-```
 
 ### Ingest Issues
 
@@ -234,15 +175,12 @@ ls data/*.txt data/*.pdf
 ## 📝 Maintenance
 
 ### Weekly
-- Monitor scraper logs for errors
 - Check data/ folder size
 
 ### Monthly
 - Re-run full pipeline to get latest data
-- Review and update SEED_URLS if needed
 
 ### As Needed
-- Add new department URLs to scrape_cuk.py
 - Adjust CHUNK_SIZE if retrieval quality changes
 - Update Supabase schema if needed
 
@@ -253,7 +191,7 @@ ls data/*.txt data/*.pdf
 - Never commit `.env` files
 - Keep Supabase service role key secure
 - Use environment variables for credentials
-- Review scraped data before uploading
+- Review your documents before uploading
 
 ---
 
@@ -261,8 +199,6 @@ ls data/*.txt data/*.pdf
 
 ### Python Packages
 ```
-httpx - HTTP client for scraping
-playwright - Browser automation
 beautifulsoup4 - HTML parsing
 pypdf - PDF text extraction
 sentence-transformers - Embeddings
@@ -273,16 +209,14 @@ python-dotenv - Environment variables
 ### Install All
 ```bash
 pip install httpx playwright beautifulsoup4 pypdf sentence-transformers faiss-cpu python-dotenv
-python -m playwright install chromium
 ```
 
 ---
 
 ## 💡 Tips
 
-1. **Run during off-peak hours** - Less server load
-2. **Monitor logs** - Check for errors during scraping
-3. **Verify data** - Check data/ folder after scraping
+2. **Monitor logs** - Check for errors while the scripts run
+3. **Verify data** - Check data/ folder before processing
 4. **Test queries** - Verify quality after uploading
 5. **Keep backups** - Save metadata.json before re-processing
 

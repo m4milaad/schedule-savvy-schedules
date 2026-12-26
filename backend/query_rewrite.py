@@ -10,8 +10,6 @@ _NAME_RE = re.compile(
 _TOPIC_RE = re.compile(r"\b(MBA|M\.Tech|B\.Tech|Biotechnology|Physics|Chemistry|Law|English|Mathematics|Economics|Admissions|Hostel|Library|Examination|Results)\b", re.IGNORECASE)
 
 _STOP_WORDS = {
-    "Central University",
-    "University Kashmir",
     "Please Contact",
     "No Relevant",
     "Based On",

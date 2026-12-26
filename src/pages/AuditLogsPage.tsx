@@ -81,8 +81,8 @@ export const AuditLogsPage: React.FC = () => {
             <div className="text-center md:text-left">
               <div className="flex justify-center md:justify-start items-center gap-3 mb-2">
                 <img
-                  src="./favicon.ico"
-                  alt="CUK Logo"
+                  src="./brand/acadex-icon-color.svg"
+                  alt="Acadex"
                   className="hidden md:block w-10 h-10"
                 />
                 <h1 className="text-2xl md:text-3xl font-bold text-foreground">
@@ -108,7 +108,7 @@ export const AuditLogsPage: React.FC = () => {
                 <SheetContent side="right" className="w-72">
                   <div className="flex flex-col gap-4 mt-6">
                     <div className="flex items-center gap-3 mb-4">
-                      <img src="./favicon.ico" alt="CUK Logo" className="hidden md:block w-8 h-8" />
+                      <img src="./brand/acadex-icon-color.svg" alt="Acadex" className="hidden md:block w-8 h-8" />
                       <span className="font-semibold">Menu</span>
                     </div>
                     {navigationButtons}

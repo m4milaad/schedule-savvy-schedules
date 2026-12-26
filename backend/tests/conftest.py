@@ -65,18 +65,18 @@ def sample_metadata() -> list[dict]:
     """
     return [
         {
-            "source_url": "https://www.cukashmir.ac.in/departlist",
+            "source_url": "https://www.example.ac.in/departlist",
             "page_title": "Department List",
-            "text": "Department of Computer Science. HOD: Prof. Ahmad. Email: ahmad@cukashmir.ac.in Phone: +91 9999999999",
+            "text": "Department of Computer Science. HOD: Prof. Ahmad. Email: ahmad@example.ac.in Phone: +91 9999999999",
             "has_table": False,
             "table_row_count": 0,
             "date_scraped": "2026-01-01",
             "chunk_index": 0,
         },
         {
-            "source_url": "https://www.cukashmir.ac.in/admissions",
+            "source_url": "https://www.example.ac.in/admissions",
             "page_title": "Admissions 2026",
-            "text": "Central University of Kashmir invites applications for B.Tech, M.Tech, MBA, and PhD programs. Last date: June 30, 2026.",
+            "text": "Example University invites applications for B.Tech, M.Tech, MBA, and PhD programs. Last date: June 30, 2026.",
             "has_table": True,
             "table_row_count": 5,
             "date_scraped": "2026-01-01",

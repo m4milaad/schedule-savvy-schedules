@@ -492,7 +492,7 @@ const ManageAdmins = () => {
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="user@cukashmir.ac.in"
+                    placeholder="user@university.edu"
                     required
                   />
                 </div>

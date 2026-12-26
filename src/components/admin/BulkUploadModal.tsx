@@ -51,8 +51,8 @@ const BulkUploadModal = ({ isOpen, onClose, type, onUpload }: BulkUploadModalPro
       }],
       students: [{ 
         student_name: 'John Doe', 
-        student_enrollment_no: 'CUK2024001', 
-        student_email: 'john.doe@cukashmir.ac.in', 
+        student_enrollment_no: 'UNI2024001', 
+        student_email: 'john.doe@university.edu', 
         student_address: '123 Main St, Srinagar', 
         dept_id: 'dept-uuid-here',
         student_year: 1,

@@ -1,10 +1,11 @@
 import React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
+import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { useAdminTheme } from "@/components/admin/AdminPanel";
 
-export const SUPPORT_EMAIL = "mb4milad.bhattt@cukashmir.edu.in";
+export const SUPPORT_EMAIL = "m4milaad@gmail.com";
 
 /**
  * Shared frame for the privacy policy and terms, in the dashboard's look:
@@ -26,8 +27,7 @@ export const LegalPage = ({ title, updated, intro, children }: {
     <div className="min-h-screen bg-background text-foreground">
       <header className="border-b bg-sidebar">
         <div className="mx-auto flex h-14 max-w-5xl items-center gap-2.5 px-4 md:px-8">
-          <img src="./CUKLogo.ico" alt="" className="h-7 w-7 object-contain" />
-          <span className="text-sm font-semibold">CUK Acadex</span>
+          <Logo kind="logo" className="h-6" />
           <Button variant="ghost" size="sm" className="ml-auto gap-2 text-muted-foreground" onClick={goBack}>
             <ArrowLeft className="h-4 w-4" />
             Back

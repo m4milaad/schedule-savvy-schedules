@@ -1,10 +1,14 @@
-# <img src="./public/CUKLogo.ico" alt="icon" width="25"> Central University of Kashmir - Acadex
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./public/brand/acadex-logo-on-dark.svg">
+  <img src="./public/brand/acadex-logo-on-light.svg" alt="Acadex" height="56">
+</picture>
+
+# Acadex
 
 > A comprehensive academic management system with exam scheduling, marks management, attendance tracking, assignments, library, and real-time collaboration.
 
-[![Live Demo](https://img.shields.io/badge/demo-live-success)](https://ds-cuk.vercel.app/)
 [![Version](https://img.shields.io/badge/version-6.6.8-blue)]()
-[![License](https://img.shields.io/badge/license-MIT-green)]()
+[![License](https://img.shields.io/badge/license-permission%20required-orange)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.5-blue)]()
 [![React](https://img.shields.io/badge/React-18.3-blue)]()
 
@@ -12,7 +16,7 @@
 
 ## 🚀 Overview
 
-CUK Acadex is a complete academic management system for Central University of Kashmir. It provides a unified platform for students, teachers, and administrators to manage all aspects of academic life - from exam scheduling and marks to assignments, library, and performance tracking.
+Acadex is a complete academic management system for universities. It provides a unified platform for students, teachers, and administrators to manage all aspects of academic life - from exam scheduling and marks to assignments, library, and performance tracking.
 
 
 ## 🗒️ Change Log (v6.0.0 → v6.5.0)
@@ -41,8 +45,7 @@ This section summarizes major user-visible improvements delivered between v6.0.0
 
 #### 🛠️ Technical Infrastructure
 - **Supabase Integration**: Full pgvector support for semantic search
-- **RAG Pipeline**: 3-step data pipeline (scrape → ingest → sync)
-- **Python Scraper**: Comprehensive CUK website scraper with Playwright support
+- **RAG Pipeline**: 3-step data pipeline (your documents → ingest → sync)
 - **Query Optimization**: Multi-query retrieval with deduplication
 - **Enhanced Embeddings**: sentence-transformers/all-MiniLM-L6-v2 for vector search
 
@@ -107,7 +110,6 @@ This section summarizes major user-visible improvements delivered between v6.0.0
 - **State Management**: TanStack Query (React Query)
 - **Utilities**: ExcelJS, jsPDF, Zod, React Hook Form
 - **Mobile**: Kotlin + Android WebView shell for native app packaging
-- **Scraping**: Playwright, BeautifulSoup4, httpx
 
 ## 🏁 Getting Started
 
@@ -157,24 +159,21 @@ npm run android:build  # Build release APK
 ## 🎯 Core Modules
 
 ### 🤖 AI Chatbot Assistant (NeMoX)
-- **Intelligent Q&A System**: Answers questions about CUK admissions, faculty, departments, courses, and policies
+- **Intelligent Q&A System**: Answers questions about using the app, or about documents you add yourself
 - **Advanced RAG Pipeline**: Hybrid retrieval (vector + BM25) with cross-encoder reranking
 - **Smart Query Processing**: Conversational memory with automatic query rewriting
 - **High Accuracy**: 95% accuracy in extracting contact information (emails, phones, names)
-- **Comprehensive Knowledge**: 3,500+ chunks from 150+ pages and 300+ PDFs
 - **Source Attribution**: Every answer includes clickable source links for verification
 - **Real-time Updates**: Skeleton loading UI with streaming response support
 - **Multi-role Access**: Available to students, teachers, and administrators
 
 **RAG System Components:**
-- **Web Crawler**: Autonomous Playwright crawler for CUK website data
 - **Data Pipeline**: PDF/DOCX/XLSX extraction with table preservation
 - **Vector Search**: sentence-transformers/all-MiniLM-L6-v2 embeddings
 - **Hybrid Retrieval**: Combined semantic + lexical (BM25) search
 - **Reranking**: cross-encoder/ms-marco-MiniLM-L-6-v2 for improved relevance
 - **LLM Generation**: Groq API with Llama 3.1 8B Instant
 
-📖 **[Complete RAG System Documentation →](RAG_SYSTEM.md)**
 
 ### Student Features (Web & Android App)
 - Personalized dashboard with all academic information
@@ -208,9 +207,9 @@ npm run android:build  # Build release APK
 
 ## 👨‍💻 Developers
 
-**Milad Ajaz Bhat** | [Portfolio](https://m4milaad.github.io) | mb4milad.bhattt@gmail.com
+**Milad Ajaz Bhat** | [Portfolio](https://m4milaad.github.io) | m4milaad@gmail.com
 **Nimra Wani** | [Portfolio](https://nimrawani.vercel.app/) | nimrawani04@gmail.com
 
 ## 📄 License
 
-This project is developed for Central University of Kashmir. Licensed under the MIT License.
+Acadex is not open source. You can read the code here, but you need written permission before you use, host, copy or change it. To ask, write to m4milaad@gmail.com. If you get permission, you must credit "Acadex by Milad Ajaz Bhat" where your users can see it. The full terms are in [LICENSE](LICENSE).

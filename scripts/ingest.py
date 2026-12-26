@@ -56,9 +56,9 @@ def _token_chunk(token_ids: list[int], chunk_size: int, overlap: int) -> list[li
 
 
 def _load_txt(path: Path) -> tuple[str, dict[str, str]]:
-    """Load a TXT file produced by scrape_cuk.py, preserving its header metadata.
+    """Load a TXT file and keep its header metadata.
 
-    scrape_cuk.py writes:
+    The first lines of the file can hold:
         Source URL: ...
         Page Title: ...
         Date Scraped: ...

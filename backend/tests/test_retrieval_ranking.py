@@ -29,9 +29,9 @@ class TestHeuristicScore:
     def test_contact_intent_with_email_in_text(self, heuristic_settings):
         pipeline = self._make_pipeline(heuristic_settings)
         row = {
-            "source_url": "https://www.cukashmir.ac.in/contact",
+            "source_url": "https://www.example.ac.in/contact",
             "page_title": "Department Contact",
-            "text": "Email: prof@cukashmir.ac.in Phone: +91 9999999999",
+            "text": "Email: prof@example.ac.in Phone: +91 9999999999",
             "has_table": False,
             "table_row_count": 0,
         }
@@ -41,7 +41,7 @@ class TestHeuristicScore:
     def test_contact_intent_without_signals_gets_low_score(self, heuristic_settings):
         pipeline = self._make_pipeline(heuristic_settings)
         row = {
-            "source_url": "https://www.cukashmir.ac.in/about",
+            "source_url": "https://www.example.ac.in/about",
             "page_title": "About Us",
             "text": "General information about the university.",
             "has_table": False,
@@ -50,9 +50,9 @@ class TestHeuristicScore:
         score_contact = pipeline._heuristic_score("contact email", row)
         # Should be lower than a page with actual contact data
         row_with_contact = {
-            "source_url": "https://www.cukashmir.ac.in/contact",
+            "source_url": "https://www.example.ac.in/contact",
             "page_title": "Department Contact",
-            "text": "Email: prof@cukashmir.ac.in",
+            "text": "Email: prof@example.ac.in",
             "has_table": False,
             "table_row_count": 0,
         }
@@ -62,14 +62,14 @@ class TestHeuristicScore:
     def test_table_intent_boosts_table_rows(self, heuristic_settings):
         pipeline = self._make_pipeline(heuristic_settings)
         row_with_table = {
-            "source_url": "https://cukashmir.ac.in/data",
+            "source_url": "https://example.ac.in/data",
             "page_title": "Data",
             "text": "list of total eligible students",
             "has_table": True,
             "table_row_count": 10,
         }
         row_without_table = {
-            "source_url": "https://cukashmir.ac.in/data",
+            "source_url": "https://example.ac.in/data",
             "page_title": "Data",
             "text": "list of total eligible students",
             "has_table": False,
@@ -94,7 +94,7 @@ class TestHeuristicScore:
     def test_file_source_penalized_for_contact_intent(self, heuristic_settings):
         pipeline = self._make_pipeline(heuristic_settings)
         web_row = {
-            "source_url": "https://www.cukashmir.ac.in/contact",
+            "source_url": "https://www.example.ac.in/contact",
             "page_title": "Contact Page",
             "text": "Official contact directory for departments.",
             "has_table": False,
@@ -132,8 +132,8 @@ class TestIsAllowedSourceUrl:
     def test_empty_url_allowed(self):
         assert RagPipeline._is_allowed_source_url("") is True
 
-    def test_cuk_url_allowed(self):
-        assert RagPipeline._is_allowed_source_url("https://www.cukashmir.ac.in/page")
+    def test_university_url_allowed(self):
+        assert RagPipeline._is_allowed_source_url("https://www.example.ac.in/page")
 
     def test_ugc_url_allowed(self):
         assert RagPipeline._is_allowed_source_url("https://www.ugc.gov.in/fake")
@@ -154,14 +154,14 @@ class TestSanitizeSourceUrl:
     def test_empty_url(self):
         assert RagPipeline._sanitize_source_url("", "Title") == ""
 
-    def test_cuk_url_passthrough(self):
-        url = "https://www.cukashmir.ac.in/departments"
+    def test_university_url_passthrough(self):
+        url = "https://www.example.ac.in/departments"
         assert RagPipeline._sanitize_source_url(url, "Departments") == url
 
-    def test_non_cuk_with_pdf_title_becomes_file_url(self):
+    def test_other_host_with_pdf_title_becomes_file_url(self):
         result = RagPipeline._sanitize_source_url(
             "https://random-cdn.com/doc.pdf",
-            "cukapi disgenweb in p notice_2026.pdf",
+            "notice_2026.pdf",
         )
         assert result.startswith("file://")
 

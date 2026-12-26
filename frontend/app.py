@@ -75,7 +75,7 @@ def respond(message: str, history: list[tuple[str, str]]) -> str:
 examples = [
     "What are the admission requirements for MBA?",
     "When is the last date to apply for PhD 2026?",
-    "What scholarships are available for Kashmir students?",
+    "What scholarships are available for students?",
     "How do I contact the examination department?",
 ]
 

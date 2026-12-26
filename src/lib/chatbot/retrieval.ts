@@ -1,6 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import logger from "@/lib/logger";
-import { SCRAPED_CUK_DATA, type ScrapedChunk } from "@/lib/chatbot/scraped_data";
+import help from "@/lib/chatbot/help.json";
 
 type SourceType = "web" | "pdf" | "doc";
 
@@ -44,57 +44,26 @@ const isHttpsProduction = typeof window !== "undefined" && window.location.proto
 
 const REQUEST_TIMEOUT_MS = 12000;
 
-async function fallbackGroundedSearch(question: string): Promise<ChatbotResponse> {
+export async function fallbackGroundedSearch(question: string): Promise<ChatbotResponse> {
   const startedAt = performance.now();
   const qLower = question.toLowerCase();
-  const tokens = qLower.split(/\W+/).filter((t) => t.length > 2);
+  const tokens = qLower.split(/\W+/).filter((t) => t.length > 3);
 
-  // 1. Search scraped university database (236 records from CUK APIs & PDFs)
-  const scrapedMatches: { chunk: ScrapedChunk; score: number }[] = [];
-  if (Array.isArray(SCRAPED_CUK_DATA)) {
-    for (const chunk of SCRAPED_CUK_DATA) {
-      if (!chunk) continue;
-      const textLower = (chunk.text || "").toLowerCase();
-      const titleLower = (chunk.title || "").toLowerCase();
-      let score = 0;
-      for (const t of tokens) {
-        if (titleLower.includes(t)) score += 3;
-        if (textLower.includes(t)) score += 1;
-      }
-      if (score > 0) {
-        scrapedMatches.push({ chunk, score });
-      }
-    }
-  }
-  scrapedMatches.sort((a, b) => b.score - a.score);
-
-  const best = scrapedMatches[0];
-  if (best && best.score >= 2) {
-    const topMatches = scrapedMatches.slice(0, 3);
-    const top = best.chunk;
-
-    const sources: ChatbotSource[] = topMatches.map((m) => {
-      const u = m.chunk.url || "https://cukashmir.ac.in";
-      return {
-        title: m.chunk.title || "Scraped CUK Record",
-        url: u,
-        sourceType: u.endsWith(".pdf") ? "pdf" : u.endsWith(".doc") || u.endsWith(".docx") ? "doc" : "web",
-        score: Math.min(0.98, 0.7 + m.score * 0.05),
-      };
-    });
-
-    let formattedAnswer = `### Grounded Information: ${top.title || "CUK Record"}\n\n${top.text || ""}`;
-    if (topMatches.length > 1) {
-      formattedAnswer += `\n\n### Related University Notices & Information:\n` +
-        topMatches.slice(1).map((m) => `- **${m.chunk.title || "Record"}**: ${(m.chunk.text || "").split("\n")[1] || (m.chunk.text || "").slice(0, 120)}...`).join("\n");
-    }
-
+  // 1. Search the help texts about using Acadex. A word in the title counts most.
+  const [best] = help
+    .map((item) => ({
+      text: item.text,
+      score: tokens.reduce((sum, t) =>
+        sum + (item.page_title.toLowerCase().includes(t) ? 3 : 0) + (item.text.toLowerCase().includes(t) ? 1 : 0), 0),
+    }))
+    .sort((x, y) => y.score - x.score);
+  if (best && best.score >= 3) {
     return {
-      answer: formattedAnswer,
-      sources,
-      matchCount: sources.length,
+      answer: best.text,
+      sources: [],
+      matchCount: 1,
       elapsedMs: Math.round(performance.now() - startedAt),
-      mode: "scraped_data_retrieval",
+      mode: "app_help",
     };
   }
 
@@ -117,7 +86,7 @@ async function fallbackGroundedSearch(question: string): Promise<ChatbotResponse
         supabaseAnswerExt = `\n\n### Latest Notice: ${matchingNotice.title}\n${matchingNotice.content}`;
         supabaseSources.push({
           title: `Notice: ${matchingNotice.title}`,
-          url: "https://cukashmir.ac.in",
+          url: "./",
           sourceType: "web",
           score: 0.92,
         });
@@ -128,25 +97,15 @@ async function fallbackGroundedSearch(question: string): Promise<ChatbotResponse
   }
 
   // Default fallback for unmatched queries
-  const defaultSources: ChatbotSource[] = [
-    {
-      title: "Central University of Kashmir Portal",
-      url: "https://cukashmir.ac.in",
-      sourceType: "web",
-      score: 0.9,
-    },
-    ...supabaseSources,
-  ];
-
   return {
-    // No made-up contacts here: only the official site, which has the current ones.
-    answer: `### Central University of Kashmir Knowledge Assistant
+    // No made-up contacts here.
+    answer: `### Acadex assistant
 
-I could not find **"${question}"** in the university records I have.
+I could not find **"${question}"** in the help pages.
 
-For admissions, departments, exams and contacts, see the official website: [cukashmir.ac.in](https://cukashmir.ac.in). Your exam schedule, seat and leave applications are in your dashboard.${supabaseAnswerExt}`,
-    sources: defaultSources,
-    matchCount: defaultSources.length,
+Your exam schedule, seat and leave applications are in your dashboard. For anything else, ask your department.${supabaseAnswerExt}`,
+    sources: supabaseSources,
+    matchCount: supabaseSources.length,
     elapsedMs: Math.round(performance.now() - startedAt),
     mode: "grounded_fallback",
   };
@@ -182,7 +141,7 @@ export const askKnowledgeBase = async (
           const isPdf = normalizedUrl.toLowerCase().endsWith(".pdf");
           const isDoc = normalizedUrl.toLowerCase().endsWith(".docx") || normalizedUrl.toLowerCase().endsWith(".doc");
           return {
-            title: source.page_title || "Official CUK Document",
+            title: source.page_title || "University document",
             url: normalizedUrl,
             sourceType: isPdf ? "pdf" : isDoc ? "doc" : "web",
             score: Number(source.score || 0),

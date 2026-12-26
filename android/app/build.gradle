@@ -19,10 +19,10 @@ def getSigningValue = { String key ->
 }
 
 android {
-    namespace "com.cukacadex.app"
+    namespace "com.acadex.app"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.cukacadex.app"
+        applicationId "com.acadex.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 9

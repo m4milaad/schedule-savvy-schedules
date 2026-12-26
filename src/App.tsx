@@ -73,7 +73,7 @@ const App = () => {
 
   return (
     <ErrorBoundary>
-      <ThemeProvider defaultTheme="system" storageKey="cuk-exam-theme">
+      <ThemeProvider defaultTheme="system" storageKey="acadex-theme">
         <QueryClientProvider client={queryClient}>
           <TooltipProvider>
             <Toaster />

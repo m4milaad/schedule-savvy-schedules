@@ -29,14 +29,14 @@ class RankingBehaviorTests(unittest.TestCase):
             rrf_k=60,
         )
         contact_row = {
-            "source_url": "https://www.cukashmir.ac.in/contact",
+            "source_url": "https://www.example.ac.in/contact",
             "page_title": "Department Contact",
-            "text": "Name: Prof. Shabir Ahmad Ahanger Email: shabir@cukashmir.ac.in Phone: +91 9999999999",
+            "text": "Name: Prof. Shabir Ahmad Ahanger Email: shabir@example.ac.in Phone: +91 9999999999",
             "has_table": False,
             "table_row_count": 0,
         }
         generic_row = {
-            "source_url": "https://www.cukashmir.ac.in/policy",
+            "source_url": "https://www.example.ac.in/policy",
             "page_title": "Policy",
             "text": "General policy document with no contact details.",
             "has_table": False,
@@ -56,7 +56,7 @@ class RankingBehaviorTests(unittest.TestCase):
             rrf_k=60,
         )
         web_row = {
-            "source_url": "https://www.cukashmir.ac.in/contact",
+            "source_url": "https://www.example.ac.in/contact",
             "page_title": "Contact Page",
             "text": "Official contact directory for departments.",
             "has_table": False,
@@ -92,7 +92,7 @@ class ApiMetadataTests(unittest.IsolatedAsyncioTestCase):
     async def test_chat_returns_rewritten_query_and_metrics(self):
         chunk = RetrievedChunk(
             text="sample",
-            source_url="https://www.cukashmir.ac.in",
+            source_url="https://www.example.ac.in",
             page_title="Sample",
             date_scraped="2026-01-01",
             chunk_index=0,
