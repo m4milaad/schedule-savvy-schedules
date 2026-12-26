@@ -342,7 +342,7 @@ export const StudentEseResultTab: React.FC<StudentEseResultTabProps> = ({ studen
                 <li>Pass percentage in each course of study is 50% for CIA as well as ESE.</li>
                 <li>Students can apply for re-evaluation on a prescribed format within 15 days from the issuance of the notification.</li>
                 <li>Re-evaluation fee is Rs.500/- per course.</li>
-                <li>For any query, contact Facilitation/Enquiry Counters of EEW (CUK).</li>
+                <li>For any query, contact the examination office.</li>
               </ol>
             </div>
           </CardContent>

@@ -78,7 +78,7 @@ async function main() {
         dept_id: dept,
         student_email: "s" + nonce + "@example.invalid",
         teacher_email: "t" + nonce + "@example.invalid",
-        student_enrollment_no: "CUK" + nonce,
+        student_enrollment_no: "UNI" + nonce,
         abc_id: nonce.slice(-12),
         contact_no: "0000000000",
         course_code: "Q" + nonce.slice(-8),

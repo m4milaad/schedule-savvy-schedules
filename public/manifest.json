@@ -1,7 +1,7 @@
 {
-  "name": "CUK Acadex - Academic Management System",
-  "short_name": "CUK Acadex",
-  "description": "Comprehensive academic management system for Central University of Kashmir with exam scheduling, marks, attendance, assignments, library, and performance tracking",
+  "name": "Acadex - Academic Management System",
+  "short_name": "Acadex",
+  "description": "Comprehensive academic management system with exam scheduling, marks, attendance, assignments, library, and performance tracking",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#ffffff",
@@ -11,13 +11,19 @@
   "icons": [
     {
       "src": "/favicon.ico",
-      "sizes": "64x64 32x32 24x24 16x16",
+      "sizes": "48x48 32x32 16x16",
       "type": "image/x-icon"
     },
     {
-      "src": "/CUKLogo.ico",
+      "src": "/brand/icon-192.png",
       "sizes": "192x192",
-      "type": "image/x-icon",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/brand/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ],

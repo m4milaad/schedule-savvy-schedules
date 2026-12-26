@@ -16,7 +16,7 @@ const exec = (...args) =>
 let stage = "APK process";
 let proxy;
 async function main() {
-  const pid = exec("adb", "shell", "pidof", "com.cukacadex.campus");
+  const pid = exec("adb", "shell", "pidof", "com.acadex.campus");
   if (!/^\d+$/.test(pid)) throw Error();
   exec(
     "adb",
@@ -107,7 +107,7 @@ async function main() {
   console.log("Android WebView student dashboard OK");
   stage = "native registration";
   await waitFor(`(async()=>{
-    const device=localStorage.getItem("cuk_push_token")
+    const device=localStorage.getItem("acadex_push_token")
     if(!device?.startsWith("local-"))return false
     return (await fetch("/api/v1/portal/push/",{headers:{"X-Acadex-Device":device}})).ok
   })()`);
@@ -207,7 +207,7 @@ events = [m for m in get("messages?limit=100")["messages"] if m["Subject"] == "A
         .some(
           (line) =>
             line.includes("NotificationRecord(") &&
-            line.includes("pkg=com.cukacadex.campus") &&
+            line.includes("pkg=com.acadex.campus") &&
             line.includes(id),
         )
     ) {

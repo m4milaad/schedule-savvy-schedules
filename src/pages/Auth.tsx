@@ -201,19 +201,17 @@ const Auth = () => {
           />
         </div>
         <img
-          src={`${import.meta.env.BASE_URL}CUKLogo.ico`}
-          alt="Central University of Kashmir"
-          className="absolute left-1/2 top-1/2 size-36 -translate-x-1/2 -translate-y-1/2 object-contain"
+          src={`${import.meta.env.BASE_URL}brand/acadex-icon-on-dark.svg`}
+          alt=""
+          className="absolute left-1/2 top-1/2 size-32 -translate-x-1/2 -translate-y-1/2 object-contain"
         />
         <div className="relative flex h-full flex-col justify-between p-10">
-          <span className="text-xl font-semibold tracking-tight">
-            CUK Acadex<sup className="ml-0.5 text-[10px] font-normal text-white/60">®</sup>
-          </span>
+          <img src={`${import.meta.env.BASE_URL}brand/acadex-text-on-dark.svg`} alt="Acadex" className="h-6 self-start" />
           <div className="flex flex-col gap-8">
             {/* The only switch on desktop; re-keyed so the new prompt fades in as the panel lands. */}
             <div key={activeTab} className="flex items-center justify-between gap-6 animate-in fade-in duration-700">
               <p className="text-sm text-white/60">
-                {isSignUp ? 'Already have an account?' : 'New to CUK Acadex?'}
+                {isSignUp ? 'Already have an account?' : 'New to Acadex?'}
               </p>
               <button
                 type="button"
@@ -301,7 +299,7 @@ const Auth = () => {
                 type="email"
                 value={resetEmail}
                 onChange={(e) => setResetEmail(e.target.value)}
-                placeholder="your.email@cukashmir.ac.in"
+                placeholder="your.email@university.edu"
                 required
               />
             </div>
@@ -331,15 +329,11 @@ const fieldLabel = 'block text-[11px] font-medium text-white/60';
 
 const creditLink = 'underline-offset-4 transition-colors hover:text-white hover:underline';
 
-/** University link, copyright and developer credits. */
+/** Copyright and developer credits. */
 const Credits = ({ className }: { className?: string }) => (
   <div className={cn('flex flex-wrap justify-between gap-x-6 gap-y-1 text-[11px] text-white/40', className)}>
     <p>
-      ©{' '}
-      <a href="https://www.cukashmir.ac.in" target="_blank" rel="noopener noreferrer" className={creditLink}>
-        Central University of Kashmir
-      </a>{' '}
-      {new Date().getFullYear()}. All rights reserved.
+      © Acadex {new Date().getFullYear()}. All rights reserved.
     </p>
     <p>
       Developed by{' '}
@@ -368,7 +362,7 @@ const AuthCard: React.FC<AuthCardProps> = ({ title, switchLabel, onSwitch, onSub
     <form onSubmit={onSubmit} className="relative flex w-full flex-col rounded-[28px] bg-[#141414] px-8 pt-8 sm:px-12">
       {/* Phones only: the brand panel (and its switch) is hidden below lg. */}
       <div className="flex items-center justify-between lg:hidden">
-        <span className="text-sm font-semibold tracking-tight">CUK Acadex</span>
+        <img src={`${import.meta.env.BASE_URL}brand/acadex-logo-on-dark.svg`} alt="Acadex" className="h-6" />
         <button type="button" onClick={onSwitch} className="text-xs text-white/70 transition-colors hover:text-white">
           {switchLabel}
         </button>
@@ -420,7 +414,7 @@ const SignInForm: React.FC<SignInFormProps> = ({
         value={email}
         onChange={(e) => setEmail(e.target.value)}
         required
-        placeholder="you@cukashmir.ac.in"
+        placeholder="you@university.edu"
         className={fieldInput}
       />
     </div>
@@ -500,7 +494,7 @@ const SignUpForm: React.FC<SignUpFormProps> = ({
     </div>
     <div>
       <label htmlFor="signup-email" className={fieldLabel}>Email</label>
-      <input id="signup-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="you@cukashmir.ac.in" className={fieldInput} />
+      <input id="signup-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="you@university.edu" className={fieldInput} />
     </div>
 
     <div>

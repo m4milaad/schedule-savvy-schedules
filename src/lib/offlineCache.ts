@@ -1,5 +1,5 @@
-const CACHE_PREFIX = 'cuk_cache_';
-const SYNC_TIMESTAMP_KEY = 'cuk_last_sync_timestamp';
+const CACHE_PREFIX = 'acadex_cache_';
+const SYNC_TIMESTAMP_KEY = 'acadex_last_sync_timestamp';
 
 interface CachedData<T> {
   data: T;

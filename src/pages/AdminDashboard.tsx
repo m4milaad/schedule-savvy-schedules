@@ -381,7 +381,7 @@ const AdminDashboard: React.FC = () => {
             holidays: n(holidays.length, "holiday", "holidays"),
             students: n(students.length, "student", "students"),
             seating: n(examDates.length, "exam day", "exam days") + " on the datesheet",
-            assistant: "Answers from CUK and UGC documents, with citations",
+            assistant: "Answers questions about using Acadex",
             generator: `${n(courses.length, "course", "courses")} available to schedule`,
             admins: "Who can sign in to this dashboard, and their approval",
             requests: "Review leave applications from your department",

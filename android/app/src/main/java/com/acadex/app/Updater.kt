@@ -1,4 +1,4 @@
-package com.cukacadex.app
+package com.acadex.app
 
 import android.app.DownloadManager
 import android.content.BroadcastReceiver
@@ -26,7 +26,7 @@ import java.net.URL
 object Updater {
     private const val LATEST_RELEASE = "https://api.github.com/repos/m4milaad/schedule-savvy-schedules/releases/latest"
     private const val APK_TYPE = "application/vnd.android.package-archive"
-    private const val TAG = "CukAcadexUpdater"
+    private const val TAG = "AcadexUpdater"
 
     fun check(activity: AppCompatActivity) {
         val current = activity.packageManager.getPackageInfo(activity.packageName, 0).versionName ?: return
@@ -66,7 +66,7 @@ object Updater {
     private fun offer(activity: AppCompatActivity, current: String, latest: String, apkUrl: String) {
         AlertDialog.Builder(activity)
             .setTitle("Update available")
-            .setMessage("CUK Acadex $latest is available. You have $current.")
+            .setMessage("Acadex $latest is available. You have $current.")
             .setPositiveButton("Update") { _, _ -> download(activity, latest, apkUrl) }
             .setNegativeButton("Later", null)
             .show()
@@ -74,14 +74,14 @@ object Updater {
 
     private fun download(activity: AppCompatActivity, latest: String, apkUrl: String) {
         val app = activity.applicationContext
-        val name = "cuk-acadex-$latest.apk"
+        val name = "acadex-$latest.apk"
         // DownloadManager would save a second copy as "-1.apk" instead of replacing an earlier attempt.
         File(app.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), name).delete()
 
         val downloads = app.getSystemService(DownloadManager::class.java)
         val id = downloads.enqueue(
             DownloadManager.Request(Uri.parse(apkUrl))
-                .setTitle("CUK Acadex $latest")
+                .setTitle("Acadex $latest")
                 .setMimeType(APK_TYPE)
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 .setDestinationInExternalFilesDir(app, Environment.DIRECTORY_DOWNLOADS, name),

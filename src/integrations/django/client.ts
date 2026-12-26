@@ -41,7 +41,7 @@ const base = "/api/v1/";
 
 function publish(session: Session | null) {
   for (const k of Object.keys(localStorage))
-    if (k.startsWith("cuk_cache_") || k === "cuk-assistant-history")
+    if (k.startsWith("acadex_cache_") || k === "acadex-assistant-history")
       localStorage.removeItem(k);
   if (!session) {
     for (const channel of channels) channel.close();

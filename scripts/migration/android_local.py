@@ -42,7 +42,7 @@ def install():
     adb("install", "--no-streaming", "-r", "-g", "/tmp/local.apk")
     adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
     adb("shell", "wm", "dismiss-keyguard")
-    adb("shell", "am", "start", "-W", "-n", "com.cukacadex.campus/.Campus")
+    adb("shell", "am", "start", "-W", "-n", "com.acadex.campus/.Campus")
 
 
 if __name__ == "__main__":

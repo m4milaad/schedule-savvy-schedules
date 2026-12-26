@@ -1,9 +1,9 @@
-// CUK Acadex Service Worker - Offline-First Caching
+// Acadex Service Worker - Offline-First Caching
 // The cache version is injected at build time by vite.config.ts.
 // In development the placeholder remains as-is, but the SW is only registered in production.
 const CACHE_VERSION = '__BUILD_HASH__';
-const STATIC_CACHE = `cuk-static-${CACHE_VERSION}`;
-const IMAGE_CACHE = `cuk-images-${CACHE_VERSION}`;
+const STATIC_CACHE = `acadex-static-${CACHE_VERSION}`;
+const IMAGE_CACHE = `acadex-images-${CACHE_VERSION}`;
 
 // Static assets to precache on install
 const PRECACHE_ASSETS = [
@@ -11,7 +11,10 @@ const PRECACHE_ASSETS = [
   '/index.html',
   '/manifest.json',
   '/favicon.ico',
-  '/CUKLogo.ico',
+  '/brand/acadex-icon-color.svg',
+  '/brand/acadex-icon-on-dark.svg',
+  '/brand/acadex-text-on-light.svg',
+  '/brand/acadex-text-on-dark.svg',
 ];
 
 // ── Install: precache critical assets ──
@@ -35,7 +38,6 @@ self.addEventListener('activate', (event) => {
         cacheNames
           .filter((name) => {
             return (
-              name.startsWith('cuk-') &&
               name !== STATIC_CACHE &&
               name !== IMAGE_CACHE
             );

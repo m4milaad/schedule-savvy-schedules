@@ -39,12 +39,12 @@ type ChatMessage = {
 };
 
 const starterPrompts = [
-  "Latest CUK admission notification",
-  "Contact details for Biotechnology department",
   "How do I apply for leave?",
-  "What are the MBA eligibility & requirements?",
-  "Where can I find exam timetable & seating?",
-  "Scholarships & fee structure details",
+  "Where can I find my exam schedule and seat?",
+  "How do I submit an assignment?",
+  "Where can I see my marks?",
+  "How do I check my attendance?",
+  "I forgot my password",
 ];
 
 const MIN_REQUEST_GAP_MS = 1000;
@@ -225,7 +225,7 @@ const ChatbotAssistant = ({ embedded = false }: ChatbotAssistantProps) => {
 
   useEffect(() => {
     if (embedded) return;
-    const raw = localStorage.getItem("cuk-assistant-history");
+    const raw = localStorage.getItem("acadex-assistant-history");
     if (!raw) return;
     try {
       const parsed = JSON.parse(raw) as ChatMessage[];
@@ -239,7 +239,7 @@ const ChatbotAssistant = ({ embedded = false }: ChatbotAssistantProps) => {
     if (embedded) return;
     // Limit stored history to last 50 messages to prevent localStorage bloat
     const toStore = messages.slice(-50);
-    localStorage.setItem("cuk-assistant-history", JSON.stringify(toStore));
+    localStorage.setItem("acadex-assistant-history", JSON.stringify(toStore));
   }, [embedded, messages]);
 
   // Auto-scroll to bottom on new messages
@@ -280,7 +280,7 @@ const ChatbotAssistant = ({ embedded = false }: ChatbotAssistantProps) => {
           {
             id: `a-${Date.now()}`,
             role: "assistant",
-            content: `Hello ${userDisplayName}! I'm NeMoX, the CUK academic assistant. I can help you with information about Central University of Kashmir, admissions, exams, schedules, departments, faculty, notices, and more. What would you like to know?`,
+            content: `Hello ${userDisplayName}! I'm NeMoX, the Acadex assistant. I can help you use the app: exams, attendance, assignments, marks, leave, the library and your account. What would you like to know?`,
           },
         ]);
         return;
@@ -331,7 +331,7 @@ const ChatbotAssistant = ({ embedded = false }: ChatbotAssistantProps) => {
 
   const clearChat = () => {
     setMessages([]);
-    if (!embedded) localStorage.removeItem("cuk-assistant-history");
+    if (!embedded) localStorage.removeItem("acadex-assistant-history");
   };
 
   const copyMessage = async (message: ChatMessage) => {
@@ -363,7 +363,7 @@ const ChatbotAssistant = ({ embedded = false }: ChatbotAssistantProps) => {
                 Back to dashboard
               </Link>
             </Button>
-            <span className="text-xs text-muted-foreground">Answers from CUK and UGC documents</span>
+            <span className="text-xs text-muted-foreground">Help with using Acadex</span>
           </div>
         )}
 
@@ -384,7 +384,7 @@ const ChatbotAssistant = ({ embedded = false }: ChatbotAssistantProps) => {
                 <div>
                   <h2 className="text-base font-semibold">Ask NeMoX</h2>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    Admissions, exams, departments, scholarships and notices, with the documents it used.
+                    Exams, attendance, assignments, marks, leave, the library and your account.
                   </p>
                   <div className="mt-5 grid gap-2 sm:grid-cols-2">
                     {starterPrompts.map((prompt) => (
@@ -450,7 +450,7 @@ const ChatbotAssistant = ({ embedded = false }: ChatbotAssistantProps) => {
 
               {loading && (
                 <div className="flex flex-col gap-2" aria-live="polite">
-                  <span className="text-xs text-muted-foreground">Searching documents…</span>
+                  <span className="text-xs text-muted-foreground">Searching help…</span>
                   <Skeleton className="h-3.5 w-full" />
                   <Skeleton className="h-3.5 w-11/12" />
                   <Skeleton className="h-3.5 w-3/5" />
@@ -471,7 +471,7 @@ const ChatbotAssistant = ({ embedded = false }: ChatbotAssistantProps) => {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={onKeyDown}
-                placeholder="Ask about admissions, exams, notices…"
+                placeholder="Ask how to use Acadex…"
                 aria-label="Message"
                 disabled={loading}
                 rows={1}

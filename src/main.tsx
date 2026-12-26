@@ -4,6 +4,11 @@ import './index.css'
 import { registerServiceWorker } from './lib/serviceWorkerRegistration'
 import logger from './lib/logger'
 
+// Remove data that earlier versions of the app saved in this browser under other names.
+for (const key of Object.keys(localStorage))
+  if (/^(?!acadex)[a-z]+[_-](cache_|auth_session$|last_sync_timestamp$|push_token$|assistant-history$|exam-theme$|cookie-consent)/.test(key))
+    localStorage.removeItem(key);
+
 const rootEl = document.getElementById("root")
 
 if (!rootEl) {

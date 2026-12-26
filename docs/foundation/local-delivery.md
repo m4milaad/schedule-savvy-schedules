@@ -18,7 +18,7 @@ Omit both flags and the last two commands for a browser-only stack with semantic
 
 ## Implementation and trust boundaries
 
-* The Android 15 test app uses package com.cukacadex.campus, a WebView and the existing React sign-in, dashboards, file selection and JavaScript bridges. ADB reverse and a private Docker network carry loopback traffic. Only the emulator container has access to KVM. The APK depends on this development network.
+* The Android 15 test app uses package com.acadex.campus, a WebView and the existing React sign-in, dashboards, file selection and JavaScript bridges. ADB reverse and a private Docker network carry loopback traffic. Only the emulator container has access to KVM. The APK depends on this development network.
 * The Android feed checks the Django session and device ownership. It returns up to 50 events since registration. The emulator polls every five seconds while the process runs and deduplicates event UUIDs before display. This does not test Firebase routing or wake a terminated app.
 * Celery delivers verification and recovery mail to the private Mailpit inbox. Academic alerts send a generic link to synthetic recipients without grades or names. Identity delivery and alert delivery have separate schedules. A crash after SMTP acceptance can cause a retry.
 * FastAPI chunks the bundled public corpus and embeds it with MiniLM. PostgreSQL stores a 384-dimensional pgvector copy of 264 unique passages. Runtime similarity ranking uses the in-memory matrix. The optional Qwen model selects a sentence constrained to the retrieved text and returns its source passage with a reference. If it times out, the service returns extracts. The AI containers have no production credentials or student database access.
@@ -50,7 +50,7 @@ Supabase, Vercel and the release Android package were untouched. Delivery used M
 | Local deployment | compose.campus.yaml, compose.android.yaml, compose.generation.yaml, deploy/nginx.conf, scripts/migration/start_campus.py |
 | Django | api/campus/portal.py, commands.py, rpc.py, student_life.py, tasks.py, tests.py, management/commands/index_public_help.py, api/foundation/settings.py and worker.py |
 | Original React screens | src/components/student/StudentLibraryTab.tsx, src/components/teacher/MarksTab.tsx, src/utils/seatingAlgorithm.ts and pdfParseUtils.ts |
-| AI | backend/local_inference.py, deploy/inference.Dockerfile and deploy/help.json |
+| AI | backend/local_inference.py, deploy/inference.Dockerfile and src/lib/chatbot/help.json |
 | Android | android/local-emulator and scripts/migration/android_local.py |
 | Test automation | scripts/migration/*smoke.cjs, scripts/migration/local_mail.py and .github/workflows/foundation.yml |
 
