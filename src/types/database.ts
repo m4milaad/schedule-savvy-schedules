@@ -4,7 +4,7 @@ import type { Tables } from '@/integrations/supabase/types';
 export interface Profile {
   id: string;
   user_id: string;
-  user_type: 'student' | 'admin' | 'department_admin' | 'teacher';
+  user_type: 'student' | 'admin' | 'department_admin' | 'teacher' | 'hod';
   dept_id?: string;
   student_enrollment_no?: string;
   full_name: string;

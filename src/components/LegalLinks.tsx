@@ -15,7 +15,7 @@ export const LegalLinks = ({ className }: { className?: string }) => (
 );
 
 // These screens put the links in their sidebar (or their own footer) instead.
-const OWN_LEGAL_LINKS = ["/admin-dashboard", "/student-dashboard", "/teacher-dashboard", "/admin-logs"];
+const OWN_LEGAL_LINKS = ["/admin-dashboard", "/student-dashboard", "/teacher-dashboard", "/hod-dashboard", "/admin-logs"];
 
 /** Site-wide footer line, rendered once in App after the routes. */
 export const LegalFooter = () => {

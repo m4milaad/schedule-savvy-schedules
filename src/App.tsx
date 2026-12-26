@@ -11,6 +11,7 @@ import Auth from "./pages/Auth";
 import StudentDashboard from "./pages/StudentDashboard";
 import AdminDashboard from "./pages/AdminDashboard";
 import TeacherDashboard from "./pages/TeacherDashboard";
+import HodDashboard from "./pages/HodDashboard";
 import MobileSchedule from "./pages/MobileSchedule";
 import NotFound from "./pages/NotFound";
 import ManageAdmins from "./pages/ManageAdmins";
@@ -140,6 +141,9 @@ const App = () => {
                   </ProtectedRoute>
                 } 
               />
+              <Route path="/hod-dashboard" element={
+                <ProtectedRoute allowedRoles={['hod']}><HodDashboard /></ProtectedRoute>
+              } />
               <Route 
                 path="/teacher-dashboard" 
                 element={

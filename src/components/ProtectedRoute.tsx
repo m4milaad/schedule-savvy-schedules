@@ -35,6 +35,8 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
       return <Navigate to="/admin-dashboard" replace />;
     } else if (profile.user_type === 'teacher') {
       return <Navigate to="/teacher-dashboard" replace />;
+    } else if (profile.user_type === 'hod') {
+      return <Navigate to="/hod-dashboard" replace />;
     }
     return <Navigate to="/" replace />;
   }

@@ -209,7 +209,7 @@ export const useAuth = () => {
           .single();
         
         // Check if department_admin or teacher is approved
-        if (['department_admin', 'teacher'].includes(profileData?.user_type ?? '') && !profileData?.is_approved) {
+        if (['department_admin', 'teacher', 'hod'].includes(profileData?.user_type ?? '') && !profileData?.is_approved) {
           // Sign out the unapproved user
           await supabase.auth.signOut();
           throw new Error('Your account is pending approval by an administrator. Please wait for approval before logging in.');
@@ -225,6 +225,8 @@ export const useAuth = () => {
           go('/admin-dashboard');
         } else if (profileData?.user_type === 'teacher') {
           go('/teacher-dashboard');
+        } else if (profileData?.user_type === 'hod') {
+          go('/hod-dashboard');
         } else {
           go('/student-dashboard');
         }

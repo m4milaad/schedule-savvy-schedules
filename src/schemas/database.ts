@@ -90,7 +90,7 @@ export const HolidaySchema = z.object({
 // Admin User schema for ManageAdminsTab
 export const AdminUserSchema = z.object({
   user_id: z.string(),
-  role: z.enum(['admin', 'department_admin', 'student', 'teacher']),
+  role: z.enum(['admin', 'department_admin', 'student', 'teacher', 'hod']),
   email: z.string(),
   full_name: z.string(),
   created_at: z.string(),

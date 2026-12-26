@@ -46,6 +46,8 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
   const [customName, setCustomName] = useState('');
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  // The HOD's decision on these marks; null where the department has no HOD.
+  const [review, setReview] = useState<{ status: string; feedback: string } | null>(null);
   const [courseModalOpen, setCourseModalOpen] = useState(false);
   const [tempSelectedCourse, setTempSelectedCourse] = useState('');
   const { toast } = useToast();
@@ -87,6 +89,14 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
         .eq('teacher_id', teacherId);
 
       if (marksError) throw marksError;
+
+      const { data: reviewed } = await supabase
+        .from('award_roll_reviews')
+        .select('status, feedback')
+        .eq('course_id', selectedCourse)
+        .eq('teacher_id', teacherId)
+        .maybeSingle();
+      setReview(reviewed);
 
       // The course's components are whatever its saved rows use; a course with none yet gets the picker.
       const saved = existingMarks?.[0];
@@ -538,6 +548,13 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
           </div>
         </CardHeader>
         <CardContent className="p-0">
+          {selectedCourse && !loading && review && (
+            <p role="status" className="border-b px-4 py-3 text-sm">
+              {review.status === 'approved' ? 'Approved by the Head of Department. Students can see these marks. If you change them, they need approval again.'
+                : review.status === 'returned' ? <><span className="font-medium">Returned by the Head of Department: </span>{review.feedback} Correct the marks and save to submit them again.</>
+                : 'Waiting for the Head of Department. Students cannot see these marks yet.'}
+            </p>
+          )}
           {!selectedCourse ? (
             <div className="py-14 text-center">
               <div className="text-sm font-medium">Select a course to start the award roll</div>

@@ -49,7 +49,7 @@ export const ManageAdminsTab = () => {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [fullName, setFullName] = useState('');
-    const [role, setRole] = useState<'admin' | 'department_admin' | 'teacher'>('department_admin');
+    const [role, setRole] = useState<'admin' | 'department_admin' | 'teacher' | 'hod'>('department_admin');
     const [deptId, setDeptId] = useState('');
     const [departments, setDepartments] = useState<{ dept_id: string; dept_name: string }[]>([]);
     const [creating, setCreating] = useState(false);
@@ -95,7 +95,7 @@ export const ManageAdminsTab = () => {
             const { data: roleData, error: roleError } = await supabase
                 .from('user_roles')
                 .select('user_id, role')
-                .in('role', ['admin', 'department_admin']);
+                .in('role', ['admin', 'department_admin', 'hod']);
 
             if (roleError) throw roleError;
 
@@ -212,7 +212,7 @@ export const ManageAdminsTab = () => {
             return;
         }
 
-        if ((role === 'department_admin' || role === 'teacher') && !deptId) {
+        if (role !== 'admin' && !deptId) {
             toast({
                 title: "Error",
                 description: "Please select a department",
@@ -253,22 +253,21 @@ export const ManageAdminsTab = () => {
 
             const { error: profileError } = await supabase
                 .from('profiles')
-                .upsert({
-                    user_id: authData.user.id,
+                .update({
                     email: email.trim(),
                     full_name: fullName.trim(),
                     user_type: roleToAssign,
-                    is_approved: roleToAssign === 'admin',
+                    is_approved: roleToAssign === 'admin' || roleToAssign === 'hod',
                     dept_id: roleToAssign === 'admin' ? null : deptId,
-                });
+                })
+                // Sign-up already created this row, so an insert would be refused.
+                .eq('user_id', authData.user.id);
 
-            if (profileError) {
-                logger.error('Profile error:', profileError);
-            }
+            if (profileError) throw profileError;
 
             toast({
                 title: "Success",
-                description: `${roleToAssign === 'teacher' ? 'Teacher' : 'Admin'} user created successfully`,
+                description: `${roleToAssign === 'hod' ? 'HOD' : roleToAssign === 'teacher' ? 'Teacher' : 'Admin'} user created successfully`,
             });
 
             setEmail('');
@@ -346,7 +345,7 @@ export const ManageAdminsTab = () => {
                 .from('user_roles')
                 .delete()
                 .eq('user_id', userId)
-                .eq('role', roleToRemove as 'admin' | 'department_admin' | 'teacher');
+                .eq('role', roleToRemove as 'admin' | 'department_admin' | 'teacher' | 'hod');
 
             if (roleError) throw roleError;
 
@@ -444,10 +443,11 @@ export const ManageAdminsTab = () => {
                                             <SelectItem value="department_admin">Department Admin</SelectItem>
                                             <SelectItem value="admin">Super Admin</SelectItem>
                                             <SelectItem value="teacher">Teacher</SelectItem>
+                                            <SelectItem value="hod">Head of Department</SelectItem>
                                         </SelectContent>
                                     </Select>
                                 </div>
-                                {(role === 'department_admin' || role === 'teacher') && (
+                                {role !== 'admin' && (
                                     <div>
                                         <Label htmlFor="department">Department *</Label>
                                         <Select value={deptId} onValueChange={setDeptId}>
@@ -505,7 +505,7 @@ export const ManageAdminsTab = () => {
                                         </td>
                                         <td className="linear-td hidden md:table-cell">
                                             <Badge variant="secondary">
-                                                {user.role === 'admin' ? 'Super Admin' : user.role === 'department_admin' ? 'Dept Admin' : 'Teacher'}
+                                                {user.role === 'hod' ? 'Head of Department' : user.role === 'admin' ? 'Super Admin' : user.role === 'department_admin' ? 'Dept Admin' : 'Teacher'}
                                             </Badge>
                                         </td>
                                         <td className="linear-td hidden lg:table-cell text-sm text-muted-foreground">
@@ -526,7 +526,7 @@ export const ManageAdminsTab = () => {
                                                     <Button
                                                         variant="ghost"
                                                         size="sm"
-                                                        onClick={() => approveUser(user.user_id, user.full_name, user.role === 'department_admin' ? 'department admin' : 'teacher')}
+                                                        onClick={() => approveUser(user.user_id, user.full_name, user.role === 'hod' ? 'HOD' : user.role === 'department_admin' ? 'department admin' : 'teacher')}
                                                     >
                                                         Approve
                                                     </Button>

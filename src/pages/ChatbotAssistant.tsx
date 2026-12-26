@@ -218,6 +218,7 @@ const ChatbotAssistant = ({ embedded = false }: ChatbotAssistantProps) => {
   const dashboardHome = useMemo(() => {
     const t = profile?.user_type;
     if (t === "teacher") return "/teacher-dashboard";
+    if (t === "hod") return "/hod-dashboard";
     if (t === "admin" || t === "department_admin") return "/admin-dashboard";
     return "/student-dashboard";
   }, [profile?.user_type]);

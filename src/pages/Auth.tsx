@@ -62,6 +62,9 @@ const Auth = () => {
         case 'teacher':
           navigate('/teacher-dashboard', { replace: true });
           break;
+        case 'hod':
+          navigate('/hod-dashboard', { replace: true });
+          break;
         default:
           navigate('/student-dashboard', { replace: true });
       }
