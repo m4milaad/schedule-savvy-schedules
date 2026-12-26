@@ -10,7 +10,7 @@
 > A comprehensive academic management system with exam scheduling, marks management, attendance tracking, assignments, library, and real-time collaboration.
 
 [![Acadex package](https://github.com/m4milaad/schedule-savvy-schedules/actions/workflows/package.yml/badge.svg?branch=acadex-next-gen)](https://github.com/m4milaad/schedule-savvy-schedules/actions/workflows/package.yml)
-[![Version](https://img.shields.io/badge/version-7.0.0-blue)]()
+[![Version](https://img.shields.io/badge/version-7.0.1-blue)]()
 [![License](https://img.shields.io/badge/license-permission%20required-orange)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.5-blue)]()
 [![React](https://img.shields.io/badge/React-18.3-blue)]()
