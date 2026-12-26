@@ -92,7 +92,7 @@ const ManageAdmins = () => {
       const { data: roleData, error: roleError } = await supabase
         .from('user_roles')
         .select('user_id, role')
-        .in('role', ['admin', 'department_admin']);
+        .in('role', ['admin', 'department_admin', 'hod']);
 
       if (roleError) throw roleError;
 
@@ -390,7 +390,7 @@ const ManageAdmins = () => {
               <div className="text-sm text-muted-foreground">{user.email}</div>
               <div className="flex gap-2 mt-2 flex-wrap">
                 <Badge variant="secondary">
-                  {user.role === 'admin' ? 'Super Admin' : user.role === 'department_admin' ? 'Department Admin' : 'Teacher'}
+                  {user.role === 'hod' ? 'Head of Department' : user.role === 'admin' ? 'Super Admin' : user.role === 'department_admin' ? 'Department Admin' : 'Teacher'}
                 </Badge>
                 {user.role !== 'admin' && (
                   <>
@@ -409,7 +409,7 @@ const ManageAdmins = () => {
                 <Button
                   variant="default"
                   size="sm"
-                  onClick={() => approveUser(user.user_id, user.full_name, user.role === 'department_admin' ? 'department admin' : 'teacher')}
+                  onClick={() => approveUser(user.user_id, user.full_name, user.role === 'hod' ? 'HOD' : user.role === 'department_admin' ? 'department admin' : 'teacher')}
                   className="bg-green-600 hover:bg-green-700"
                 >
                   Approve

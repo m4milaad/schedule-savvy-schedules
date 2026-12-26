@@ -73,6 +73,10 @@ This section summarizes major user-visible improvements delivered between v6.0.0
 - **Leave Applications**: Apply for leave and track approval status
 - **Notices**: Stay updated with announcements and important information
 
+### 🏛 Head of Department Dashboard
+- **Marks Review**: Approve a teacher's marks before students see them, or return them with a note
+- **Teacher Leave**: Approve or reject leave requests from the department's teachers
+
 ### 👨‍🏫 Teacher Dashboard
 - **AI Chatbot Assistant**: Quick access to university information and faculty contacts
 - **Marks Management**: Enter and manage student marks with bulk operations
