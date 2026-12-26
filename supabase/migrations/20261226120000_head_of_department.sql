@@ -134,7 +134,7 @@ BEGIN
   END IF;
 
   IF NOT ((OLD.status = 'pending' AND NEW.status IN ('approved', 'rejected'))
-          OR (OLD.status = 'approved' AND NEW.status = 'revoked' AND OLD.reviewed_by = v_me)) THEN
+          OR (OLD.status = 'approved' AND NEW.status = 'revoked')) THEN
     RAISE EXCEPTION 'This request was already decided. Refresh to see the latest status.' USING ERRCODE = '42501';
   END IF;
   -- A reviewer decides; the request itself stays as written.
