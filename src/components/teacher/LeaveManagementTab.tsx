@@ -1,10 +1,11 @@
+import { Status } from '@/components/ui/status';
 import React, { useState, useEffect } from 'react';
 import { TabLoader } from '@/components/ui/loading-screen';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/integrations/supabase/api';
 import { useToast } from '@/hooks/use-toast';
 import { Check, X, Eye } from 'lucide-react';
 import { format } from 'date-fns';
@@ -15,7 +16,7 @@ import { getErrorMessage } from '@/lib/utils';
 interface LeaveManagementTabProps {
   teacherId: string;
   /** Whose requests this person reviews. */
-  applicants?: 'student' | 'teacher';
+  applicants?: ('student' | 'teacher')[];
 }
 
 interface LeaveApplication extends Tables<'leave_applications'> {
@@ -25,8 +26,11 @@ interface LeaveApplication extends Tables<'leave_applications'> {
   };
 }
 
-export const LeaveManagementTab: React.FC<LeaveManagementTabProps> = ({ teacherId, applicants = 'student' }) => {
-  const applicantLabel = applicants === 'teacher' ? 'Teacher' : 'Student';
+const STUDENTS: LeaveManagementTabProps['applicants'] = ['student'];
+
+export const LeaveManagementTab: React.FC<LeaveManagementTabProps> = ({ teacherId, applicants = STUDENTS }) => {
+  const both = applicants.length > 1;
+  const applicantLabel = both ? 'Applicant' : applicants[0] === 'teacher' ? 'Teacher' : 'Student';
   const [applications, setApplications] = useState<LeaveApplication[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('all');
@@ -35,16 +39,19 @@ export const LeaveManagementTab: React.FC<LeaveManagementTabProps> = ({ teacherI
   const { toast } = useToast();
 
   useEffect(() => {
-    loadApplications();
+    const refresh = () => void loadApplications();
+    refresh();
+    window.addEventListener("acadex:leave_request", refresh);
+    return () => window.removeEventListener("acadex:leave_request", refresh);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-      }, []);
+  }, [applicants.join()]);
 
   const loadApplications = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await api
         .from('leave_applications')
         .select('*')
-        .eq('applicant_type', applicants)
+        .in('applicant_type', applicants)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
@@ -54,7 +61,7 @@ export const LeaveManagementTab: React.FC<LeaveManagementTabProps> = ({ teacherI
       // Fetch profile names separately to avoid RLS blocking the join
       if (apps.length > 0) {
         const applicantIds = [...new Set(apps.map(a => a.applicant_id))];
-        const { data: profilesData } = await supabase
+        const { data: profilesData } = await api
           .from('profiles')
           .select('id, full_name, email')
           .in('id', applicantIds);
@@ -78,7 +85,7 @@ export const LeaveManagementTab: React.FC<LeaveManagementTabProps> = ({ teacherI
 
   const updateStatus = async (applicationId: string, newStatus: string, remarks?: string) => {
     try {
-      const { error } = await supabase
+      const { error } = await api
         .from('leave_applications')
         .update({
           status: newStatus,
@@ -117,20 +124,11 @@ export const LeaveManagementTab: React.FC<LeaveManagementTabProps> = ({ teacherI
   const getStudentName = (app: LeaveApplication) =>
     app.profiles?.full_name || 'Unknown applicant';
 
-  const statusDot = (status: string | null) => {
-    const colors: Record<string, string> = {
-      pending: 'bg-yellow-500',
-      approved: 'bg-green-500',
-      rejected: 'bg-red-500',
-      revoked: 'bg-muted-foreground',
-    };
-    return (
-      <div className="flex items-center gap-1.5">
-        <div className={`w-1.5 h-1.5 rounded-full ${colors[status ?? ''] ?? 'bg-muted-foreground'}`} />
-        <span className="text-sm capitalize">{status}</span>
-      </div>
-    );
-  };
+  const leaveStatus = (status: string | null) => (
+    <Status className="capitalize" tone={status === 'approved' ? 'good' : status === 'rejected' ? 'bad' : status === 'pending' ? 'wait' : 'none'}>
+      {status}
+    </Status>
+  );
 
   if (loading) {
     return <TabLoader message="Loading…" />;
@@ -142,7 +140,6 @@ export const LeaveManagementTab: React.FC<LeaveManagementTabProps> = ({ teacherI
         <CardHeader className="linear-toolbar flex flex-col gap-3">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <div className="linear-kicker">Management</div>
               <CardTitle className="text-base font-semibold">Leave Management</CardTitle>
             </div>
             <div className="linear-pill">
@@ -224,7 +221,7 @@ export const LeaveManagementTab: React.FC<LeaveManagementTabProps> = ({ teacherI
                   {filteredApplications.map((application) => (
                     <tr key={application.id} className="linear-tr group">
                       <td className="linear-td">
-                        <div className="font-medium">{getStudentName(application)}</div>
+                        <div className="font-medium">{getStudentName(application)}{both && <span className="ml-2 text-xs text-muted-foreground capitalize">{application.applicant_type}</span>}</div>
                         {application.contact_info && (
                           <div className="text-sm text-muted-foreground mt-1">{application.contact_info}</div>
                         )}
@@ -244,7 +241,7 @@ export const LeaveManagementTab: React.FC<LeaveManagementTabProps> = ({ teacherI
                           {application.reason}
                         </button>
                       </td>
-                      <td className="linear-td">{statusDot(application.status)}</td>
+                      <td className="linear-td">{leaveStatus(application.status)}</td>
                       <td className="linear-td">
                         <div className="flex justify-end gap-2">
                           <Button size="sm" variant="outline" onClick={() => setPreviewApp(application)}>
@@ -253,17 +250,17 @@ export const LeaveManagementTab: React.FC<LeaveManagementTabProps> = ({ teacherI
                           </Button>
                           {application.status === 'pending' && (
                             <>
-                              <Button size="sm" className="bg-green-600 hover:bg-green-700" onClick={() => updateStatus(application.id, 'approved')}>
+                              <Button size="sm" onClick={() => updateStatus(application.id, 'approved')}>
                                 <Check className="h-4 w-4 mr-1" />
                                 Approve
                               </Button>
-                              <Button size="sm" variant="destructive" onClick={() => updateStatus(application.id, 'rejected')}>
+                              <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" onClick={() => updateStatus(application.id, 'rejected')}>
                                 <X className="h-4 w-4 mr-1" />
                                 Reject
                               </Button>
                             </>
                           )}
-                          {application.status === 'approved' && (
+                          {application.status === 'approved' && application.reviewed_by === teacherId && (
                             <Button size="sm" variant="outline" onClick={() => updateStatus(application.id, 'revoked')}>
                               Revoke
                             </Button>
@@ -294,7 +291,7 @@ export const LeaveManagementTab: React.FC<LeaveManagementTabProps> = ({ teacherI
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground mb-0.5">Status</p>
-                  {statusDot(previewApp.status)}
+                  {leaveStatus(previewApp.status)}
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground mb-0.5">Leave Type</p>
@@ -326,17 +323,17 @@ export const LeaveManagementTab: React.FC<LeaveManagementTabProps> = ({ teacherI
             <DialogFooter className="gap-2">
               {previewApp.status === 'pending' && (
                 <>
-                  <Button variant="destructive" onClick={() => updateStatus(previewApp.id, 'rejected')}>
+                  <Button variant="outline" className="text-destructive hover:text-destructive" onClick={() => updateStatus(previewApp.id, 'rejected')}>
                     <X className="h-4 w-4 mr-1" />
                     Reject
                   </Button>
-                  <Button className="bg-green-600 hover:bg-green-700" onClick={() => updateStatus(previewApp.id, 'approved')}>
+                  <Button onClick={() => updateStatus(previewApp.id, 'approved')}>
                     <Check className="h-4 w-4 mr-1" />
                     Approve
                   </Button>
                 </>
               )}
-              {previewApp.status === 'approved' && (
+              {previewApp.status === 'approved' && previewApp.reviewed_by === teacherId && (
                 <Button variant="outline" onClick={() => updateStatus(previewApp.id, 'revoked')}>
                   Revoke
                 </Button>

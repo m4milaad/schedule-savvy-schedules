@@ -1,15 +1,16 @@
-import { supabase } from "@/integrations/supabase/client";
+import { serverRequest } from "@/integrations/supabase/api";
 
-/** One teacher's marks for one course, waiting for or past the HOD's review. */
 export interface Roll {
   id: string;
   revision: number;
+  course_id: string;
   course: string;
   title: string;
   teacher: string;
   count: number;
-  status: "pending" | "approved" | "returned";
-  reviewed_at: string | null;
+  status: "draft" | "pending" | "approved" | "returned" | "published";
+  release_at: string | null;
+  released_at: string | null;
   feedback: string;
   rows: {
     student_id: string;
@@ -21,18 +22,20 @@ export interface Roll {
   }[];
 }
 
-export const statusText = { pending: "To review", approved: "Approved", returned: "Changes requested" };
+export const statusText = {
+  draft: "Private draft", pending: "Awaiting HOD review", approved: "Approved",
+  returned: "Changes requested", published: "Published",
+};
 
-/** All of the department's rolls, or one with its students. */
-export async function loadRolls(id?: string) {
-  const { data, error } = await supabase.rpc("hod_award_rolls", id ? { p_id: id } : {});
-  if (error) throw error;
-  return data as unknown as Roll[];
+export function releaseText(roll: Roll) {
+  if (roll.released_at) return "Published " + new Date(roll.released_at).toLocaleString();
+  if (roll.status === "returned") return "Release paused";
+  if (roll.status === "draft") return "Only you can see this draft.";
+  const when = roll.release_at && new Date(roll.release_at);
+  if (when && when.getTime() > Date.now()) return "Scheduled for " + when.toLocaleString();
+  return roll.status === "approved" ? "Queued for release" : "Release after HOD approval";
 }
 
-export async function reviewRoll(roll: Roll, approve: boolean, feedback = "") {
-  const { error } = await supabase.rpc("review_award_roll", {
-    p_id: roll.id, p_revision: roll.revision, p_approve: approve, p_feedback: feedback,
-  });
-  if (error) throw error;
-}
+export const awardRolls = (query = "", body?: Record<string, unknown>) =>
+  serverRequest("portal/award-rolls/" + query, body) as Promise<{roll: Roll; rolls: Roll[]}>;
+

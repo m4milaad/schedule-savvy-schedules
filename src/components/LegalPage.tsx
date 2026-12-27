@@ -3,7 +3,6 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
-import { useAdminTheme } from "@/components/admin/AdminPanel";
 
 export const SUPPORT_EMAIL = "m4milaad@gmail.com";
 
@@ -17,7 +16,6 @@ export const LegalPage = ({ title, updated, intro, children }: {
   intro: React.ReactNode;
   children: React.ReactNode;
 }) => {
-  useAdminTheme();
   const navigate = useNavigate();
   const location = useLocation();
   // Back returns to wherever the reader came from (e.g. the dashboard tab); a direct visit goes home.

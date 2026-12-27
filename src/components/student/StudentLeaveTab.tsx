@@ -3,6 +3,7 @@ import { TabLoader } from '@/components/ui/loading-screen';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Status } from '@/components/ui/status';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -10,17 +11,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/integrations/supabase/api';
 import { useToast } from '@/hooks/use-toast';
-import { 
-  CalendarDays, Send, Clock, CheckCircle, XCircle, 
-  AlertCircle, FileText, Calendar as CalendarIcon, Edit, Trash2 
+import {
+  CalendarDays, Calendar as CalendarIcon, Trash2
 } from 'lucide-react';
 import { format, differenceInDays } from 'date-fns';
 import { cn, getErrorMessage } from '@/lib/utils';
 import logger from '@/lib/logger';
 import type { Tables } from '@/integrations/supabase/types';
-import { LeaveApplicationSchema } from '@/schemas/database';
 
 
 interface StudentLeaveTabProps {
@@ -30,7 +29,7 @@ interface StudentLeaveTabProps {
 
 type LeaveApplication = Tables<'leave_applications'>;
 
-export const StudentLeaveTab: React.FC<StudentLeaveTabProps> = ({ studentId, profileId }) => {
+export const StudentLeaveTab: React.FC<StudentLeaveTabProps> = ({ profileId }) => {
   const [applications, setApplications] = useState<LeaveApplication[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -43,12 +42,15 @@ export const StudentLeaveTab: React.FC<StudentLeaveTabProps> = ({ studentId, pro
   const [activeTab, setActiveTab] = useState<'apply' | 'applications'>('apply');
 
   useEffect(() => {
-    loadApplications();
+    const reload = () => void loadApplications();
+    reload();
+    window.addEventListener("acadex:leave", reload);
+    return () => window.removeEventListener("acadex:leave", reload);
   }, [profileId]);
 
   const loadApplications = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await api
         .from('leave_applications')
         .select('*')
         .eq('applicant_id', profileId)
@@ -90,7 +92,7 @@ export const StudentLeaveTab: React.FC<StudentLeaveTabProps> = ({ studentId, pro
 
     setSubmitting(true);
     try {
-      const { error } = await supabase
+      const { error } = await api
         .from('leave_applications')
         .insert({
           applicant_id: profileId,
@@ -131,7 +133,7 @@ export const StudentLeaveTab: React.FC<StudentLeaveTabProps> = ({ studentId, pro
 
   const cancelApplication = async (id: string) => {
     try {
-      const { error } = await supabase
+      const { error } = await api
         .from('leave_applications')
         .delete()
         .eq('id', id)
@@ -157,30 +159,18 @@ export const StudentLeaveTab: React.FC<StudentLeaveTabProps> = ({ studentId, pro
   const getStatusBadge = (status: string | null) => {
     switch (status?.toLowerCase()) {
       case 'approved':
-        return <Badge className="bg-green-500"><CheckCircle className="h-3 w-3 mr-1" />Approved</Badge>;
+        return <Status tone="good">Approved</Status>;
       case 'rejected':
-        return <Badge variant="destructive"><XCircle className="h-3 w-3 mr-1" />Rejected</Badge>;
+        return <Status tone="bad">Rejected</Status>;
       default:
-        return <Badge className="bg-yellow-500"><Clock className="h-3 w-3 mr-1" />Pending</Badge>;
+        return <Status tone="wait">Pending</Status>;
     }
   };
 
-  const getLeaveTypeBadge = (type: string) => {
-    switch (type?.toLowerCase()) {
-      case 'sick_leave':
-        return <Badge variant="outline" className="border-red-500 text-red-500">Sick Leave</Badge>;
-      case 'personal':
-        return <Badge variant="outline" className="border-blue-500 text-blue-500">Personal</Badge>;
-      case 'emergency':
-        return <Badge variant="outline" className="border-orange-500 text-orange-500">Emergency</Badge>;
-      case 'medical':
-        return <Badge variant="outline" className="border-purple-500 text-purple-500">Medical</Badge>;
-      default:
-        return <Badge variant="outline">{type}</Badge>;
-    }
-  };
+  const getLeaveTypeBadge = (type: string) => (
+    <Badge variant="outline" className="capitalize">{type?.replace('_', ' ')}</Badge>
+  );
 
-  const pendingCount = applications.filter(a => a.status === 'pending').length;
   const approvedCount = applications.filter(a => a.status === 'approved').length;
   const totalDays = applications
     .filter(a => a.status === 'approved')
@@ -196,7 +186,6 @@ export const StudentLeaveTab: React.FC<StudentLeaveTabProps> = ({ studentId, pro
         <CardHeader className="linear-toolbar flex flex-col gap-3">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <div className="linear-kicker">Leave</div>
               <CardTitle className="text-base font-semibold">
                 Leave Management
               </CardTitle>
@@ -234,16 +223,16 @@ export const StudentLeaveTab: React.FC<StudentLeaveTabProps> = ({ studentId, pro
             className="space-y-4"
           >
             <div className="flex justify-end">
-              <TabsList className="bg-muted/40 rounded-full h-9 px-1 py-1">
+              <TabsList className="bg-muted/40 rounded-md h-9 px-1 py-1">
                 <TabsTrigger
                   value="apply"
-                  className="rounded-full px-3 py-1 text-xs sm:text-sm data-[state=active]:bg-background data-[state=active]:shadow-sm"
+                  className="rounded-md px-3 py-1 text-xs sm:text-sm data-[state=active]:bg-background data-[state=active]:shadow-sm"
                 >
                   Apply for Leave
                 </TabsTrigger>
                 <TabsTrigger
                   value="applications"
-                  className="rounded-full px-3 py-1 text-xs sm:text-sm data-[state=active]:bg-background data-[state=active]:shadow-sm"
+                  className="rounded-md px-3 py-1 text-xs sm:text-sm data-[state=active]:bg-background data-[state=active]:shadow-sm"
                 >
                   My Applications ({applications.length})
                 </TabsTrigger>

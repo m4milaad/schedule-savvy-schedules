@@ -7,9 +7,10 @@
  * - Data rows with enrollment numbers followed by marks
  */
 import * as pdfjsLib from 'pdfjs-dist';
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
 // Configure the worker
-pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.mjs`;
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 export interface EseResultRow {
   enrollmentNo: string;
@@ -172,7 +173,7 @@ export async function parseEseResultPdf(file: File): Promise<ParsedEseResult> {
         
         // Look for the row containing subject codes
         const subjectItems = row.filter(item => isSubjectCode(item.str));
-        if (subjectItems.length >= 2) {
+        if (subjectItems.length >= 2 || (subjectItems.length === 1 && !row.some(item => isEnrollmentNumber(item.str)) && textRows.slice(i + 1, i + 3).some(next => next.some(item => isCiaEseHeader(item.str))))) {
           subjectHeaderRowIdx = i;
           subjectItems.forEach(item => {
             const code = item.str.replace(/\s+/g, ' ').trim();

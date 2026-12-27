@@ -23,14 +23,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/integrations/supabase/api';
 import { useToast } from '@/hooks/use-toast';
-import { usePagination } from '@/hooks/usePagination';
-import { PaginationControls } from '@/components/ui/pagination-controls';
 import { Search } from 'lucide-react';
 import logger from '@/lib/logger';
 import { getErrorMessage } from '@/lib/utils';
-import { CourseSchema } from '@/schemas/database';
 import type { Tables } from '@/integrations/supabase/types';
 
 
@@ -54,13 +51,7 @@ interface AvailableCourse extends Tables<'courses'> {
   teacher_name?: string;
 }
 
-const COURSES_PER_PAGE = 12;
-
-export const StudentCoursesTab: React.FC<StudentCoursesTabProps> = ({ 
-  studentId, 
-  profileDeptId,
-  profileSemester 
-}) => {
+export const StudentCoursesTab: React.FC<StudentCoursesTabProps> = ({ studentId }) => {
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [availableCourses, setAvailableCourses] = useState<AvailableCourse[]>([]);
   const [loading, setLoading] = useState(true);
@@ -98,7 +89,7 @@ export const StudentCoursesTab: React.FC<StudentCoursesTabProps> = ({
   };
 
   const loadEnrollments = async () => {
-    const { data, error } = await supabase
+    const { data, error } = await api
       .from('student_enrollments')
       .select(`
         id,
@@ -130,7 +121,7 @@ export const StudentCoursesTab: React.FC<StudentCoursesTabProps> = ({
   };
 
   const loadAvailableCourses = async () => {
-    const { data, error } = await supabase
+    const { data, error } = await api
       .from('courses')
       .select(`
         *,
@@ -155,13 +146,13 @@ export const StudentCoursesTab: React.FC<StudentCoursesTabProps> = ({
 
   const loadGradesAndAttendance = async () => {
     // Load marks for grades
-    const { data: marks } = await supabase
+    const { data: marks } = await api
       .from('student_marks')
       .select('course_id, grade, total_marks')
       .eq('student_id', studentId);
 
     // Load attendance
-    const { data: attendance } = await supabase
+    const { data: attendance } = await api
       .from('attendance')
       .select('course_id, status')
       .eq('student_id', studentId);
@@ -200,7 +191,7 @@ export const StudentCoursesTab: React.FC<StudentCoursesTabProps> = ({
     setEnrolling(courseId);
     try {
       // Check for existing enrollment
-      const { data: existing } = await supabase
+      const { data: existing } = await api
         .from('student_enrollments')
         .select('id, is_active')
         .eq('student_id', studentId)
@@ -217,14 +208,16 @@ export const StudentCoursesTab: React.FC<StudentCoursesTabProps> = ({
           return;
         }
         // Reactivate
-        await supabase
+        const { error } = await api
           .from('student_enrollments')
           .update({ is_active: true })
           .eq('id', existing.id);
+        if (error) throw error;
       } else {
-        await supabase
+        const { error } = await api
           .from('student_enrollments')
           .insert({ student_id: studentId, course_id: courseId, is_active: true });
+        if (error) throw error;
       }
 
       toast({
@@ -257,7 +250,7 @@ export const StudentCoursesTab: React.FC<StudentCoursesTabProps> = ({
     setUnenrollConfirmOpen(false);
     
     try {
-      const { error } = await supabase
+      const { error } = await api
         .from('student_enrollments')
         .update({ is_active: false })
         .eq('id', pendingUnenrollId);
@@ -291,7 +284,7 @@ export const StudentCoursesTab: React.FC<StudentCoursesTabProps> = ({
       const courseIds = Array.from(selectedAvailableCourses);
       
       // Check for existing enrollments
-      const { data: existing } = await supabase
+      const { data: existing } = await api
         .from('student_enrollments')
         .select('id, course_id, is_active')
         .eq('student_id', studentId)
@@ -316,21 +309,23 @@ export const StudentCoursesTab: React.FC<StudentCoursesTabProps> = ({
 
       // Reactivate existing inactive enrollments
       if (toReactivate.length > 0) {
-        await supabase
+        const { error } = await api
           .from('student_enrollments')
           .update({ is_active: true })
           .in('id', toReactivate);
+        if (error) throw error;
       }
 
       // Insert new enrollments
       if (toInsert.length > 0) {
-        await supabase
+        const { error } = await api
           .from('student_enrollments')
           .insert(toInsert.map(course_id => ({
             student_id: studentId,
             course_id,
             is_active: true
           })));
+        if (error) throw error;
       }
 
       toast({
@@ -365,7 +360,7 @@ export const StudentCoursesTab: React.FC<StudentCoursesTabProps> = ({
     try {
       const enrollmentIds = Array.from(selectedEnrolledCourses);
       
-      const { error } = await supabase
+      const { error } = await api
         .from('student_enrollments')
         .update({ is_active: false })
         .in('id', enrollmentIds);

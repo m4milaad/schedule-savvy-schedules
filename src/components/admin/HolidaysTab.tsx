@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import { useState, useRef } from 'react';
 import { Button } from "@/components/ui/button";
 import { AdminPanel, RowActions } from "./AdminPanel";
 import { Input } from "@/components/ui/input";
@@ -6,8 +6,10 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Plus, Upload, Search } from 'lucide-react';
+import { format, parseISO } from "date-fns";
+import { DatePicker } from "@/components/ui/date-picker";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/supabase/api";
 import { Holiday } from "@/types/examSchedule";
 import BulkUploadModal from "./BulkUploadModal";
 import { useSearchShortcut } from "@/hooks/useSearchShortcut";
@@ -59,7 +61,7 @@ export const HolidaysTab = ({ holidays, onRefresh }: HolidaysTabProps) => {
         }
 
         try {
-            const { error } = await supabase
+            const { error } = await api
                 .from('holidays')
                 .insert({
                     holiday_name: newHolidayName.trim(),
@@ -90,7 +92,7 @@ export const HolidaysTab = ({ holidays, onRefresh }: HolidaysTabProps) => {
         }
 
         try {
-            const { error } = await supabase
+            const { error } = await api
                 .from('holidays')
                 .update({
                     holiday_name: editHolidayName.trim(),
@@ -114,7 +116,7 @@ export const HolidaysTab = ({ holidays, onRefresh }: HolidaysTabProps) => {
 
     const handleDeleteHoliday = async (holidayId: string) => {
         try {
-            const { error } = await supabase
+            const { error } = await api
                 .from('holidays')
                 .delete()
                 .eq('holiday_id', holidayId);
@@ -131,7 +133,7 @@ export const HolidaysTab = ({ holidays, onRefresh }: HolidaysTabProps) => {
 
     const handleBulkUpload = async (data: Record<string, unknown>[]) => {
         try {
-            const { error } = await supabase.from('holidays').insert(data as TablesInsert<'holidays'>[]); // template columns; the database rejects bad rows
+            const { error } = await api.from('holidays').insert(data as TablesInsert<'holidays'>[]); // template columns; the database rejects bad rows
             if (error) throw error;
             onRefresh();
         } catch (error) {
@@ -194,11 +196,10 @@ export const HolidaysTab = ({ holidays, onRefresh }: HolidaysTabProps) => {
                                     </div>
                                     <div>
                                         <Label htmlFor="holiday-date">Date *</Label>
-                                        <Input
+                                        <DatePicker
                                             id="holiday-date"
-                                            type="date"
-                                            value={newHolidayDate}
-                                            onChange={(e) => setNewHolidayDate(e.target.value)}
+                                            date={newHolidayDate ? parseISO(newHolidayDate) : undefined}
+                                            onDateChange={(day) => day && setNewHolidayDate(format(day, "yyyy-MM-dd"))}
                                         />
                                     </div>
                                     <div>
@@ -292,11 +293,10 @@ export const HolidaysTab = ({ holidays, onRefresh }: HolidaysTabProps) => {
                             onChange={(e) => setEditHolidayName(e.target.value)}
                         />
                         <Label htmlFor="edit-holiday-date">Date *</Label>
-                        <Input
+                        <DatePicker
                             id="edit-holiday-date"
-                            type="date"
-                            value={editHolidayDate}
-                            onChange={(e) => setEditHolidayDate(e.target.value)}
+                            date={editHolidayDate ? parseISO(editHolidayDate) : undefined}
+                            onDateChange={(day) => day && setEditHolidayDate(format(day, "yyyy-MM-dd"))}
                         />
                         <Label htmlFor="edit-holiday-description">Description</Label>
                         <Input

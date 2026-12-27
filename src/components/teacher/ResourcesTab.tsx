@@ -1,4 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { FilePreview } from '@/components/FilePreview';
+import { UploadMotion } from '@/components/UploadMotion';
+import { uploadCourseFile, storedFile } from '@/integrations/supabase/api';
+import React,{ useState, useEffect } from 'react';
 import { TabLoader } from '@/components/ui/loading-screen';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -7,10 +10,10 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Progress } from '@/components/ui/progress';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/integrations/supabase/api';
+import { askConfirm } from '@/components/ui/confirm';
 import { useToast } from '@/hooks/use-toast';
-import { Plus, Trash2, Edit, Download, Eye, FileText, Video, Presentation, File, Upload, X, Check } from 'lucide-react';
+import { Plus, Trash2, Edit, Download, Eye, FileText, Video, Presentation, File } from 'lucide-react';
 import logger from '@/lib/logger';
 import { getErrorMessage } from '@/lib/utils';
 import type { TeacherCourse } from '@/types/database';
@@ -32,7 +35,7 @@ export const ResourcesTab: React.FC<ResourcesTabProps> = ({ teacherId, courses }
   const [editingResource, setEditingResource] = useState<Resource | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+
   const { toast } = useToast();
 
   // Form state
@@ -54,11 +57,11 @@ export const ResourcesTab: React.FC<ResourcesTabProps> = ({ teacherId, courses }
 
   const loadResources = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await api
         .from('resources')
         .select(`
           *,
-          courses:course_id (course_code, course_name)
+          course:course_id (course_code, course_name)
         `)
         .eq('teacher_id', teacherId)
         .order('created_at', { ascending: false });
@@ -92,17 +95,11 @@ export const ResourcesTab: React.FC<ResourcesTabProps> = ({ teacherId, courses }
     setShowForm(false);
   };
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 50 * 1024 * 1024) { // 50MB limit for resources
-        toast({
-          title: 'Error',
-          description: 'File size must be less than 50MB',
-          variant: 'destructive',
-        });
-        return;
-      }
+  const chooseFile = (file:File|null) => {
+    setUploadComplete(false);
+    setUploadProgress(0);
+    if(!file){setSelectedFile(null);setFileName("");setFileSize(0);return;}
+    {
       setSelectedFile(file);
       setFileName(file.name);
       setFileSize(file.size);
@@ -125,29 +122,10 @@ export const ResourcesTab: React.FC<ResourcesTabProps> = ({ teacherId, courses }
     setUploadProgress(0);
 
     try {
-      const fileExt = selectedFile.name.split('.').pop();
-      const uniqueFileName = `${teacherId}/${courseId}/${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
-
-      // Simulate progress
-      const progressInterval = setInterval(() => {
-        setUploadProgress((prev) => Math.min(prev + 10, 90));
-      }, 100);
-
-      const { error } = await supabase.storage
-        .from('resources')
-        .upload(uniqueFileName, selectedFile);
-
-      clearInterval(progressInterval);
-
-      if (error) throw error;
-
-      const { data: urlData } = supabase.storage
-        .from('resources')
-        .getPublicUrl(uniqueFileName);
-
-      setUploadProgress(100);
+      const url = await uploadCourseFile(selectedFile, setUploadProgress);
+      setFileUrl(url);
       setUploadComplete(true);
-      return urlData.publicUrl;
+      return url;
     } catch (error: unknown) {
       logger.error('Upload error:', error);
       toast({
@@ -204,7 +182,7 @@ export const ResourcesTab: React.FC<ResourcesTabProps> = ({ teacherId, courses }
       };
 
       if (editingResource) {
-        const { error } = await supabase
+        const { error } = await api
           .from('resources')
           .update(resourceData)
           .eq('id', editingResource.id);
@@ -212,7 +190,7 @@ export const ResourcesTab: React.FC<ResourcesTabProps> = ({ teacherId, courses }
         if (error) throw error;
         toast({ title: 'Success', description: 'Resource updated successfully' });
       } else {
-        const { error } = await supabase
+        const { error } = await api
           .from('resources')
           .insert(resourceData);
 
@@ -245,10 +223,10 @@ export const ResourcesTab: React.FC<ResourcesTabProps> = ({ teacherId, courses }
   };
 
   const handleDelete = async (resourceId: string) => {
-    if (!confirm('Are you sure you want to delete this resource?')) return;
+    if (!await askConfirm({ title: 'Delete this resource?', description: 'Students will no longer be able to open it. This cannot be undone.', action: 'Delete resource' })) return;
 
     try {
-      const { error } = await supabase
+      const { error } = await api
         .from('resources')
         .delete()
         .eq('id', resourceId);
@@ -294,7 +272,6 @@ export const ResourcesTab: React.FC<ResourcesTabProps> = ({ teacherId, courses }
       {showForm && (
         <Card className="linear-surface overflow-hidden">
           <CardHeader className="linear-toolbar flex flex-col gap-3">
-            <div className="linear-kicker">Upload</div>
             <CardTitle className="text-base font-semibold">{editingResource ? 'Edit Resource' : 'Upload New Resource'}</CardTitle>
           </CardHeader>
           <CardContent>
@@ -360,71 +337,8 @@ export const ResourcesTab: React.FC<ResourcesTabProps> = ({ teacherId, courses }
               {/* File Upload Section */}
               <div className="space-y-2">
                 <Label>Upload File</Label>
-                <div
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      if (!uploading) fileInputRef.current?.click();
-                    }
-                  }}
-                  className={`border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors ${
-                    uploading ? 'border-primary bg-primary/5' : uploadComplete ? 'border-green-500 bg-green-50 dark:bg-green-950/20' : 'hover:border-primary'
-                  }`}
-                  onClick={() => !uploading && fileInputRef.current?.click()}
-                >
-                  {uploading ? (
-                    <div className="space-y-2">
-                      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto" />
-                      <p className="text-sm text-muted-foreground">Uploading {fileName}...</p>
-                      <Progress value={uploadProgress} className="h-2" />
-                    </div>
-                  ) : selectedFile || uploadComplete ? (
-                    <div className="flex items-center justify-center gap-2">
-                      {uploadComplete ? (
-                        <Check className="h-8 w-8 text-green-500" />
-                      ) : (
-                        <FileText className="h-8 w-8 text-primary" />
-                      )}
-                      <div className="text-left">
-                        <p className={`font-medium ${uploadComplete ? 'text-green-600' : ''}`}>{fileName}</p>
-                        <p className="text-xs text-muted-foreground">{formatFileSize(fileSize)}</p>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedFile(null);
-                          setFileName('');
-                          setFileSize(0);
-                          setUploadComplete(false);
-                        }}
-                      >
-                        <X className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  ) : (
-                    <>
-                      <Upload className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
-                      <p className="text-sm text-muted-foreground">
-                        Click to upload or drag and drop
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        PDF, DOC, PPT, MP4, etc. (Max 50MB)
-                      </p>
-                    </>
-                  )}
-                </div>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".pdf,.doc,.docx,.ppt,.pptx,.mp4,.mov,.avi,.webm,.txt,.xlsx,.xls"
-                  onChange={handleFileSelect}
-                  className="hidden"
-                />
+                <UploadMotion file={selectedFile} change={chooseFile} progress={uploadProgress} busy={uploading}
+                  limit={20} accept=".pdf,.docx,.pptx,.mp4,.mov,.avi,.webm,.txt,.xlsx"/>
               </div>
 
               {/* Or use external URL */}
@@ -477,7 +391,6 @@ export const ResourcesTab: React.FC<ResourcesTabProps> = ({ teacherId, courses }
         <CardHeader className="linear-toolbar flex flex-col gap-3">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <div className="linear-kicker">Library</div>
               <CardTitle className="text-base font-semibold">Uploaded Resources</CardTitle>
             </div>
             <div className="flex gap-2">
@@ -532,7 +445,7 @@ export const ResourcesTab: React.FC<ResourcesTabProps> = ({ teacherId, courses }
                         </div>
                       </td>
                       <td className="linear-td hidden md:table-cell">
-                        <Badge variant="secondary">
+                        <Badge variant="outline" className="capitalize">
                           {resource.resource_type.replace('_', ' ')}
                         </Badge>
                       </td>
@@ -560,7 +473,8 @@ export const ResourcesTab: React.FC<ResourcesTabProps> = ({ teacherId, courses }
                       <td className="linear-td">
                         <div className="flex justify-end gap-1">
                           {resource.file_url && (
-                            <Button
+                            storedFile(resource.file_url) ? <FilePreview icon url={resource.file_url}/> :
+                                  <Button
                               variant="ghost"
                               size="icon"
                               onClick={() => window.open(resource.file_url, '_blank')}

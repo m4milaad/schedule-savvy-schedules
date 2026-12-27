@@ -6,18 +6,23 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
+import { Count } from '@/components/ui/motion';
+import { Verdict } from '@/components/ui/verdict';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/integrations/supabase/api';
+import { awardRolls, releaseText, statusText, type Roll } from '@/lib/awardRolls';
 import type { Json } from '@/integrations/supabase/types';
+import { DatePicker } from '@/components/ui/date-picker';
+import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
-import { Download, Upload, Save, FileSpreadsheet, Edit, Lock, SlidersHorizontal, Plus } from 'lucide-react';
+import { Download, Upload, FileSpreadsheet, Lock, LockOpen, SlidersHorizontal, Plus } from 'lucide-react';
 import { createWorkbook, addWorksheetFromJson, downloadWorkbook, readExcelSheet } from '@/utils/excelUtils';
 import logger from '@/lib/logger';
 import { getErrorMessage } from '@/lib/utils';
 import type { TeacherCourse } from '@/types/database';
 import {
-  type AwardComponent, type Scores, AWARD_TOTAL, DEFAULT_SCHEME, PRESET_COMPONENTS,
-  columnHeader, gradeOf, readRow, toStored, totalOf,
+  type AwardComponent, type Scores, DEFAULT_SCHEME, PRESET_COMPONENTS,
+  columnHeader, gradeOf, maxOf, passed, readRow, toStored, totalOf,
 } from './awardRoll';
 
 
@@ -37,8 +42,14 @@ interface StudentMark {
 }
 
 export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
+  const [roll, setRoll] = useState<Roll | null>(null);
+  const [scheduled, setScheduled] = useState(false);
+  const [when, setWhen] = useState('');
+  const currentCourse = React.useRef('');
+  const frozen = roll?.status === 'pending' || roll?.status === 'approved';
   const [selectedCourse, setSelectedCourse] = useState('');
   const [marks, setMarks] = useState<StudentMark[]>([]);
+  const [lockedRows, setLockedRows] = useState<Set<string>>(new Set());
   const [scheme, setScheme] = useState<AwardComponent[]>([]);
   // Component picker: null = closed; confirming = showing the summary before it is applied.
   const [draft, setDraft] = useState<AwardComponent[] | null>(null);
@@ -46,8 +57,6 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
   const [customName, setCustomName] = useState('');
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
-  // The HOD's decision on these marks; null where the department has no HOD.
-  const [review, setReview] = useState<{ status: string; feedback: string } | null>(null);
   const [courseModalOpen, setCourseModalOpen] = useState(false);
   const [tempSelectedCourse, setTempSelectedCourse] = useState('');
   const { toast } = useToast();
@@ -56,6 +65,12 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
 
   useEffect(() => {
     if (selectedCourse) {
+      currentCourse.current = selectedCourse;
+      setRoll(null);
+      setMarks([]);
+      setScheme([]);
+      setScheduled(false);
+      setWhen('');
       loadMarks();
     }
   }, [selectedCourse]);
@@ -66,7 +81,7 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
 
     try {
       // Get enrolled students for this course
-      const { data: enrollments, error: enrollError } = await supabase
+      const { data: enrollments, error: enrollError } = await api
         .from('student_enrollments')
         .select(`
           student_id,
@@ -82,21 +97,17 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
       if (enrollError) throw enrollError;
 
       // Get existing marks
-      const { data: existingMarks, error: marksError } = await supabase
+      const { data: published, error: marksError } = await api
         .from('student_marks')
         .select('*')
         .eq('course_id', selectedCourse)
         .eq('teacher_id', teacherId);
 
       if (marksError) throw marksError;
-
-      const { data: reviewed } = await supabase
-        .from('award_roll_reviews')
-        .select('status, feedback')
-        .eq('course_id', selectedCourse)
-        .eq('teacher_id', teacherId)
-        .maybeSingle();
-      setReview(reviewed);
+      const current = (await awardRolls('?course=' + selectedCourse)).roll;
+      if (selectedCourse !== currentCourse.current) return;
+      setRoll(current);
+      const existingMarks = current?.rows ?? published;
 
       // The course's components are whatever its saved rows use; a course with none yet gets the picker.
       const saved = existingMarks?.[0];
@@ -106,7 +117,7 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
         const existing = existingMarks?.find(m => m.student_id === e.student_id);
 
         return {
-          id: existing?.id,
+          id: existing && 'id' in existing ? (existing.id as string) : undefined,
           student_id: e.student_id || '',
           student_name: student?.student_name || 'Unknown',
           enrollment_no: student?.student_enrollment_no || 'N/A',
@@ -131,13 +142,13 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
         variant: 'destructive',
       });
     } finally {
-      setLoading(false);
+      if (selectedCourse === currentCourse.current) setLoading(false);
     }
   };
 
   const withTotals = (mark: StudentMark, components: AwardComponent[]): StudentMark => {
     const total = totalOf(components, mark.scores);
-    return { ...mark, total_marks: total, grade: gradeOf(total) };
+    return { ...mark, total_marks: total, grade: gradeOf(total, maxOf(components)) };
   };
 
   const handleMarkChange = (index: number, component: string, value: string) => {
@@ -155,8 +166,8 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
   };
 
   const draftNames = draft ? [...PRESET_COMPONENTS, ...draft.map(c => c.name).filter(n => !PRESET_COMPONENTS.includes(n))] : [];
-  const draftTotal = (draft ?? []).reduce((sum, c) => sum + (c.max || 0), 0);
-  const draftValid = !!draft && draft.length > 0 && draft.every(c => c.max > 0) && draftTotal === AWARD_TOTAL;
+  const draftTotal = maxOf(draft ?? []);
+  const draftValid = !!draft && draft.length > 0 && draft.every(c => c.max > 0);
 
   const toggleComponent = (name: string, on: boolean) => {
     if (!draft) return;
@@ -192,13 +203,13 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
     ? scheme.filter(c => !draft.some(d => d.name === c.name) && marks.some(m => m.scores[c.name] != null)).map(c => c.name)
     : [];
 
-  const saveMarks = async () => {
+  const saveMarks = async (operation: 'save' | 'submit' | 'withdraw' = 'save') => {
     if (!selectedCourse) return;
     const over = marks.find(m => scheme.some(c => {
       const v = m.scores[c.name];
       return v != null && (Number.isNaN(v) || v < 0 || v > c.max);
     }));
-    if (over) {
+    if (over && operation !== 'withdraw') {
       toast({
         title: 'Marks out of range',
         description: `${over.student_name}: each mark must be between 0 and the component's maximum`,
@@ -209,23 +220,17 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
     setSaving(true);
 
     try {
-      const semester = (course?.semester as number) || 1;
-
-      // One statement, so a failure can't leave some students on the old components and some on the new.
-      const { error } = await supabase.from('student_marks').upsert(marks.map(mark => ({
-        id: mark.id ?? crypto.randomUUID(),
-        student_id: mark.student_id,
-        course_id: selectedCourse,
-        teacher_id: teacherId,
-        semester,
-        component_marks: toStored(scheme, mark.scores) as unknown as Json,
-        total_marks: mark.total_marks,
-        grade: mark.grade,
-      })));
-      if (error) throw error;
-
-      toast({ title: 'Success', description: 'Award roll saved successfully' });
-      loadMarks();
+      if (operation === 'submit' && scheduled && (!when || !(new Date(when).getTime() > Date.now())))
+        throw new Error('Choose a future release time.');
+      const { roll: updated } = await awardRolls('', {
+        operation, course: selectedCourse, revision: roll?.revision ?? 0,
+        release_at: operation === 'submit' && scheduled ? new Date(when).toISOString() : null,
+        rows: marks.map(m => ({ student_id: m.student_id, component_marks: toStored(scheme, m.scores) })),
+      });
+      if (selectedCourse === currentCourse.current) {
+        setRoll(updated);
+        toast({ title: operation === 'save' ? 'Draft saved' : operation === 'submit' ? (updated.status === 'pending' ? 'Submitted to HOD' : updated.status === 'published' ? 'Marks published' : 'Release scheduled') : 'Submission withdrawn' });
+      }
     } catch (error: unknown) {
       logger.error('Error saving marks:', error);
       toast({
@@ -245,7 +250,7 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
       ...Object.fromEntries(scheme.map(c => [columnHeader(c), m.scores[c.name] ?? ''])),
     }));
 
-    const workbook = createWorkbook();
+    const workbook = await createWorkbook();
     addWorksheetFromJson(workbook, 'Award Roll', templateData);
     await downloadWorkbook(workbook, `award_roll_template_${course?.course_code ?? selectedCourse}.xlsx`);
   };
@@ -292,11 +297,11 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
       'Enrollment No': m.enrollment_no,
       'Student Name': m.student_name,
       ...Object.fromEntries(scheme.map(c => [columnHeader(c), m.scores[c.name]])),
-      [`Total (${AWARD_TOTAL})`]: m.total_marks,
+      [`Total (${maxOf(scheme)})`]: m.total_marks,
       'Grade': m.grade,
     }));
 
-    const workbook = createWorkbook();
+    const workbook = await createWorkbook();
     addWorksheetFromJson(workbook, 'Award Roll', exportData);
     await downloadWorkbook(workbook, `award_roll_${course?.course_code ?? selectedCourse}_${new Date().toISOString().split('T')[0]}.xlsx`);
   };
@@ -314,28 +319,8 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
     setTempSelectedCourse('');
   };
 
-  const getGradeBadge = (grade: string | null) => {
-    if (!grade) return null;
-
-    const gradeColors: Record<string, string> = {
-      'A+': 'bg-green-600',
-      'A': 'bg-blue-600',
-      'B+': 'bg-purple-600',
-      'B': 'bg-yellow-600',
-      'C': 'bg-orange-600',
-      'D': 'bg-red-600',
-      'F': 'bg-red-800'
-    };
-
-    return <Badge className={gradeColors[grade] || 'bg-gray-600'}>{grade}</Badge>;
-  };
-
-  const getStatusBadge = (mark: StudentMark) => {
-    const total = mark.total_marks;
-    if (total === null) return <Badge variant="outline">Pending</Badge>;
-    if (total >= 40) return <Badge className="bg-green-600">Pass</Badge>;
-    return <Badge variant="destructive">Fail</Badge>;
-  };
+  const getGrade = (grade: string | null) =>
+    grade && <span className={`text-sm font-semibold ${grade === 'F' ? 'text-destructive' : ''}`}>{grade}</span>;
 
   return (
     <div className="space-y-6">
@@ -383,7 +368,7 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
               {course?.program_type ? ` · ${course.program_type}` : ''}
               {confirming
                 ? ' · These columns will be used for the template, upload and marks entry.'
-                : ` · Tick what this course is assessed on and give each its marks. Weightage must total ${AWARD_TOTAL}.`}
+                : ' · Tick what this course is assessed on and give each part its marks.'}
             </DialogDescription>
           </DialogHeader>
 
@@ -424,8 +409,9 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
                   <Plus className="mr-1 h-4 w-4" /> Add
                 </Button>
               </div>
-              <div className={draftTotal === AWARD_TOTAL ? 'text-sm text-muted-foreground' : 'text-sm text-destructive'}>
-                Total weightage: <span className="font-semibold">{draftTotal}</span> / {AWARD_TOTAL}
+              <div className="flex justify-between border-t pt-3 text-sm tabular-nums">
+                <span>Subject total <strong className="font-semibold">{draftTotal}</strong></span>
+                <span>Marks to pass <strong className="font-semibold">{draftTotal / 2}</strong></span>
               </div>
             </div>
           )}
@@ -449,6 +435,10 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
                   <tr className="linear-tr font-semibold">
                     <td className="linear-td">Total</td>
                     <td className="linear-td text-right">{draftTotal}</td>
+                  </tr>
+                  <tr className="linear-tr">
+                    <td className="linear-td">Marks to pass</td>
+                    <td className="linear-td text-right">{draftTotal / 2}</td>
                   </tr>
                 </tbody>
               </table>
@@ -481,7 +471,6 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
         <CardHeader className="linear-toolbar flex flex-col gap-3">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <div className="linear-kicker">Academics</div>
               <CardTitle className="text-base font-semibold">
                 Award Roll
               </CardTitle>
@@ -504,7 +493,7 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
                   variant="outline"
                   size="sm"
                   onClick={() => openPicker(scheme.length ? scheme : DEFAULT_SCHEME)}
-                  disabled={loading}
+                  disabled={loading || frozen || saving}
                 >
                   <SlidersHorizontal className="w-4 h-4 mr-2" />
                   Components
@@ -519,7 +508,7 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
                   Template
                 </Button>
                 <Label htmlFor="marks-upload" className="cursor-pointer">
-                  <Button variant="outline" size="sm" asChild disabled={scheme.length === 0}>
+                  <Button variant="outline" size="sm" asChild disabled={scheme.length === 0 || frozen || saving}>
                     <span>
                       <Upload className="w-4 h-4 mr-2" />
                       Upload
@@ -529,9 +518,9 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
                 <Input
                   id="marks-upload"
                   type="file"
-                  accept=".xlsx,.xls"
+                  accept=".xlsx"
                   onChange={handleFileUpload}
-                  disabled={scheme.length === 0}
+                  disabled={scheme.length === 0 || frozen || saving}
                   className="hidden"
                 />
                 <Button
@@ -547,14 +536,43 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
             )}
           </div>
         </CardHeader>
+        {selectedCourse && !loading && marks.length > 0 && scheme.length > 0 && (
+          <section className="space-y-3 border-y bg-muted/30 p-4" aria-label="Release marks">
+            <div className="flex flex-wrap items-center gap-3">
+              <Badge variant="secondary">{statusText[roll?.status ?? 'draft']}</Badge>
+              <span className="text-sm">{roll ? releaseText(roll) : 'Save privately or submit the entire roll for review.'}</span>
+              {frozen && <Button variant="outline" size="sm" disabled={saving} onClick={loadMarks}>Refresh status</Button>}
+            </div>
+            {roll?.feedback && <p className="text-sm font-medium">Review note: {roll.feedback}</p>}
+            {frozen ? (
+              <Button variant="outline" disabled={saving} onClick={() => saveMarks('withdraw')}>Withdraw to edit</Button>
+            ) : (
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="grid gap-1 text-sm">Release
+                  <Select value={scheduled ? 'later' : 'approval'} onValueChange={v => setScheduled(v === 'later')}>
+                    <SelectTrigger aria-label="Release" className="w-56"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="approval">After HOD approval</SelectItem>
+                      <SelectItem value="later">Schedule after approval</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                {scheduled && <div className="grid gap-1 text-sm">Release time ({Intl.DateTimeFormat().resolvedOptions().timeZone})
+                  <div className="flex gap-2">
+                    <DatePicker className="w-52" disablePastDates date={when ? new Date(when) : undefined}
+                      onDateChange={day => day && setWhen(`${format(day, 'yyyy-MM-dd')}T${when.slice(11) || '09:00'}`)} />
+                    <Input type="time" aria-label="Release time" className="w-28" disabled={!when} value={when.slice(11, 16)}
+                      onChange={e => e.target.value && setWhen(`${when.slice(0, 10)}T${e.target.value}`)} />
+                  </div>
+                </div>}
+                <Button variant="outline" disabled={saving} onClick={() => saveMarks()}>Save draft</Button>
+                <Button disabled={saving} onClick={() => saveMarks('submit')}>Submit to HOD</Button>
+              </div>
+            )}
+            <p className="text-xs text-muted-foreground">Each student sees only their own released marks. Late approval releases marks after approval. Corrections need a new review.</p>
+          </section>
+        )}
         <CardContent className="p-0">
-          {selectedCourse && !loading && review && (
-            <p role="status" className="border-b px-4 py-3 text-sm">
-              {review.status === 'approved' ? 'Approved by the Head of Department. Students can see these marks. If you change them, they need approval again.'
-                : review.status === 'returned' ? <><span className="font-medium">Returned by the Head of Department: </span>{review.feedback} Correct the marks and save to submit them again.</>
-                : 'Waiting for the Head of Department. Students cannot see these marks yet.'}
-            </p>
-          )}
           {!selectedCourse ? (
             <div className="py-14 text-center">
               <div className="text-sm font-medium">Select a course to start the award roll</div>
@@ -594,10 +612,10 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
                     {scheme.map(c => (
                       <th key={c.name} className="linear-th whitespace-nowrap">{columnHeader(c)}</th>
                     ))}
-                    <th className="linear-th">Total</th>
+                    <th className="linear-th whitespace-nowrap">Total ({maxOf(scheme)})</th>
                     <th className="linear-th">Grade</th>
-                    <th className="linear-th">Status</th>
-                    <th className="linear-th text-right">Actions</th>
+                    <th className="linear-th">Result</th>
+                    <th className="linear-th"><span className="sr-only">Lock row</span></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -618,6 +636,7 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
                             type="number"
                             min="0"
                             max={c.max}
+                            readOnly={frozen || saving || lockedRows.has(selectedCourse + mark.student_id)}
                             aria-label={`${mark.student_name} ${c.name}`}
                             value={mark.scores[c.name] ?? ''}
                             onChange={(e) => handleMarkChange(index, c.name, e.target.value)}
@@ -626,40 +645,32 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
                           />
                         </td>
                       ))}
-                      <td className="linear-td text-sm font-semibold">
-                        {mark.total_marks ?? '-'}
+                      <td className="linear-td text-sm font-semibold tabular-nums">
+                        {mark.total_marks === null ? '-' : <Count value={mark.total_marks} />}
                       </td>
                       <td className="linear-td">
-                        {getGradeBadge(mark.grade)}
+                        {getGrade(mark.grade)}
                       </td>
                       <td className="linear-td">
-                        {getStatusBadge(mark)}
+                        <Verdict pass={mark.total_marks === null ? null : passed(mark.total_marks, maxOf(scheme))} />
                       </td>
                       <td className="linear-td">
-                        <div className="flex justify-end gap-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={saveMarks}
-                            disabled={saving}
-                          >
-                            <Save className="w-4 h-4" />
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {}}
-                          >
-                            <Edit className="w-4 h-4" />
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {}}
-                          >
-                            <Lock className="w-4 h-4" />
-                          </Button>
-                        </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className={lockedRows.has(selectedCourse + mark.student_id) ? '' : 'text-muted-foreground'}
+                          aria-label={`Lock ${mark.student_name}'s marks`}
+                          aria-pressed={lockedRows.has(selectedCourse + mark.student_id)}
+                          title={lockedRows.has(selectedCourse + mark.student_id) ? 'Unlock to edit' : 'Lock to avoid accidental edits'}
+                          disabled={frozen}
+                          onClick={() => {
+                            const next = new Set(lockedRows);
+                            if (!next.delete(selectedCourse + mark.student_id)) next.add(selectedCourse + mark.student_id);
+                            setLockedRows(next);
+                          }}
+                        >
+                          {lockedRows.has(selectedCourse + mark.student_id) ? <Lock className="h-4 w-4" /> : <LockOpen className="h-4 w-4" />}
+                        </Button>
                       </td>
                     </tr>
                   ))}
@@ -675,13 +686,12 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
         <Card className="linear-surface overflow-hidden">
           <CardHeader className="linear-toolbar flex flex-col gap-3">
             <div>
-              <div className="linear-kicker">Reference</div>
               <CardTitle className="text-base font-semibold">Assessment Guide</CardTitle>
             </div>
           </CardHeader>
           <CardContent>
             <div className="text-sm text-muted-foreground space-y-2">
-              <div>Total: {AWARD_TOTAL} marks</div>
+              <div>Total: {maxOf(scheme)} marks. A student passes with {maxOf(scheme) / 2} or more in total.</div>
               <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mt-4">
                 {scheme.map(c => (
                   <div key={c.name} className="text-center">

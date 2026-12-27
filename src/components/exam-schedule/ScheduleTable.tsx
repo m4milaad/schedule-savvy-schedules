@@ -1,6 +1,7 @@
-
-import { CardDescription } from "@/components/ui/card";
+import { useRef } from "react";
+import { useArrival } from "@/components/ui/motion";
 import { Badge } from "@/components/ui/badge";
+import { Status } from "@/components/ui/status";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   Table,
@@ -13,17 +14,23 @@ import {
 import { DragDropContext, Droppable, Draggable, DropResult } from "react-beautiful-dnd";
 import { GripVertical } from "lucide-react";
 import { ExamScheduleItem } from "@/types/examSchedule";
-import { getExamTimeSlot } from "@/utils/scheduleUtils";
+import { timeRange } from "@/lib/clock";
 
 interface ScheduleTableProps {
   generatedSchedule: ExamScheduleItem[];
   onDragEnd: (result: DropResult) => void;
+  /** Changes each time a new date sheet is generated, so its days drop into place. */
+  run: number;
 }
 
 export const ScheduleTable = ({
   generatedSchedule,
   onDragEnd,
+  run,
 }: ScheduleTableProps) => {
+  const table = useRef<HTMLDivElement>(null);
+  useArrival(table, "tbody tr", run);
+
   const scheduleByDate = generatedSchedule.reduce((acc, exam) => {
     const dateKey = exam.date.toDateString();
     if (!acc[dateKey]) acc[dateKey] = [];
@@ -40,18 +47,12 @@ export const ScheduleTable = ({
       {/* Legend */}
       <div className="px-4 py-3 border-b text-xs text-muted-foreground flex flex-wrap items-center gap-4">
         <span>Drag &amp; drop to reschedule · Max 4 exams/day · No student overlaps</span>
-        <div className="flex items-center gap-1">
-          <div className="w-3 h-3 bg-green-100 border border-green-300 rounded" />
-          <span>First Paper</span>
-        </div>
-        <div className="flex items-center gap-1">
-          <div className="w-3 h-3 bg-blue-100 border border-blue-300 rounded" />
-          <span>Custom gap</span>
-        </div>
+        <Status tone="good" className="text-xs">First Paper</Status>
+        <Status tone="info" className="text-xs">Custom gap</Status>
       </div>
 
       <DragDropContext onDragEnd={onDragEnd}>
-        <div className="overflow-x-auto">
+        <div ref={table} className="overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
@@ -73,7 +74,7 @@ export const ScheduleTable = ({
                       {date.toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric" }).replace(/\//g, "-")}
                     </TableCell>
                     <TableCell>{date.toLocaleDateString("en-US", { weekday: "long" })}</TableCell>
-                    <TableCell>{getExamTimeSlot(date)}</TableCell>
+                    <TableCell>{[...new Set(examsOnDate.map((e) => timeRange(e.start_time, e.end_time)))].join(", ")}</TableCell>
                     <TableCell>
                       <Droppable droppableId={`date-${dateString}`} direction="horizontal">
                         {(provided, snapshot) => (
@@ -81,7 +82,7 @@ export const ScheduleTable = ({
                             ref={provided.innerRef}
                             {...provided.droppableProps}
                             className={`flex gap-2 flex-wrap min-h-[40px] p-2 rounded transition-colors ${
-                              snapshot.isDraggingOver ? "bg-blue-50 border-2 border-blue-300 border-dashed" : ""
+                              snapshot.isDraggingOver ? "border-2 border-dashed border-foreground/30 bg-muted/60" : ""
                             } ${examCount >= 4 ? "bg-red-50/50" : ""}`}
                           >
                             {(examsOnDate || []).map((exam, index) => (
@@ -97,18 +98,13 @@ export const ScheduleTable = ({
                                       <TooltipTrigger asChild>
                                         <Badge
                                           variant="outline"
-                                          className={`cursor-move flex items-center gap-1 ${
-                                            exam.is_first_paper ? "bg-green-50 text-green-700 border-green-200" :
-                                            exam.gap_days !== 2 ? "bg-blue-50 text-blue-700 border-blue-200" :
-                                            exam.semester <= 2 ? "bg-red-50 text-red-700 border-red-200" :
-                                            exam.semester <= 4 ? "bg-blue-50 text-blue-700 border-blue-200" :
-                                            exam.semester <= 6 ? "bg-green-50 text-green-700 border-green-200" :
-                                            exam.semester <= 8 ? "bg-purple-50 text-purple-700 border-purple-200" :
-                                            "bg-orange-50 text-orange-700 border-orange-200"
-                                          } ${snapshot.isDragging ? "rotate-3" : ""}`}
+                                          className={`cursor-move gap-1 py-1 text-foreground ${snapshot.isDragging ? "rotate-3" : ""}`}
                                         >
-                                          <GripVertical className="h-3 w-3" />
-                                          S{exam.semester}: {exam.courseCode}
+                                          <GripVertical className="h-3 w-3 text-muted-foreground" />
+                                          {/* Same dots as the legend. Two days is the normal gap. */}
+                                          {exam.is_first_paper || exam.gap_days !== 2
+                                            ? <Status tone={exam.is_first_paper ? "good" : "info"} className="text-xs">S{exam.semester}: {exam.courseCode}</Status>
+                                            : <>S{exam.semester}: {exam.courseCode}</>}
                                         </Badge>
                                       </TooltipTrigger>
                                       <TooltipContent>
@@ -117,7 +113,7 @@ export const ScheduleTable = ({
                                           <div>Semester {exam.semester} ({exam.program_type})</div>
                                           <div>Gap: {exam.gap_days} days</div>
                                           {exam.is_first_paper && <div className="text-green-600">First Paper</div>}
-                                          {exam.gap_days !== 2 && <div className="text-blue-600">Custom Gap</div>}
+                                          {exam.gap_days !== 2 && <div className="text-muted-foreground">Custom Gap</div>}
                                         </div>
                                       </TooltipContent>
                                     </Tooltip>

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
 
 type QueryResult = { data: unknown; error: unknown };
 
-interface SupabaseChain {
+interface ApiChain {
   table: string;
   select: Mock;
   insert: Mock;
@@ -15,12 +15,12 @@ interface SupabaseChain {
   ) => Promise<unknown>;
 }
 
-const mockSupabaseQuery = vi.fn<(chain: SupabaseChain) => QueryResult>();
+const mockApiQuery = vi.fn<(chain: ApiChain) => QueryResult>();
 const mockRpc = vi.fn<(fn: string, args: unknown) => QueryResult>();
 
-vi.mock("@/integrations/supabase/client", () => {
+vi.mock("@/integrations/supabase/api", () => {
   return {
-    supabase: {
+    api: {
       rpc: (fn: string, args: unknown) => Promise.resolve(mockRpc(fn, args)),
       from: (table: string) => {
         const chain = {
@@ -31,7 +31,7 @@ vi.mock("@/integrations/supabase/client", () => {
           eq: vi.fn(),
           in: vi.fn(),
           order: vi.fn(),
-        } as SupabaseChain;
+        } as ApiChain;
         chain.select.mockReturnValue(chain);
         chain.insert.mockReturnValue(chain);
         chain.delete.mockReturnValue(chain);
@@ -39,7 +39,7 @@ vi.mock("@/integrations/supabase/client", () => {
         chain.in.mockReturnValue(chain);
         chain.order.mockReturnValue(chain);
         chain.then = (resolve) =>
-          Promise.resolve(resolve(mockSupabaseQuery(chain)));
+          Promise.resolve(resolve(mockApiQuery(chain)));
         return chain;
       },
     },
@@ -97,22 +97,41 @@ describe("seatingAlgorithm.ts", () => {
   });
 
   describe("generateSeatingArrangement", () => {
+    it("uses the rectangular grid even with joined rows and reports overflow", async () => {
+      mockApiQuery.mockImplementation(({ table }) => {
+        if (table === "datesheets") return { error: null, data: [
+          { course_id: "c", courses: { course_id: "c", course_code: "CS", dept_id: "a" } }
+        ] };
+        if (table === "student_enrollments") return { error: null, data: ["1", "2", "3"].map(id => ({
+          course_id: "c", students: { student_id: id, student_name: id, student_enrollment_no: id, dept_id: "a" }
+        })) };
+        return { error: null, data: [{ venue_id: "v", dept_id: "a", rows_count: 1,
+          columns_count: 2, joined_rows: [1], total_capacity: 9 }] };
+      });
+      const result = await generateSeatingArrangement("2026-06-01");
+      const hall = result.venues[0];
+      expect(hall?.total_capacity).toBe(2);
+      expect(result.unassigned).toHaveLength(1);
+      const seated = hall?.seats.flat().map(seat => seat?.student_id) ?? [];
+      expect([...seated, result.unassigned[0]?.student_id].sort()).toEqual(["1", "2", "3"]);
+    });
+
     it("should return early if no datesheets are found", async () => {
-      mockSupabaseQuery.mockReturnValue({ data: [], error: null });
+      mockApiQuery.mockReturnValue({ data: [], error: null });
       const res = await generateSeatingArrangement("2024-01-01");
       expect(res.success).toBe(false);
       expect(res.error).toBe("No exams scheduled for this date");
     });
 
-    it("should handle supabase errors gracefully", async () => {
-      mockSupabaseQuery.mockReturnValue({ data: null, error: new Error("DB Error") });
+    it("should handle API errors gracefully", async () => {
+      mockApiQuery.mockReturnValue({ data: null, error: new Error("DB Error") });
       const res = await generateSeatingArrangement("2024-01-01");
       expect(res.success).toBe(false);
       expect(res.error).toBe("DB Error");
     });
 
     it("should return early if no students enrolled", async () => {
-      mockSupabaseQuery.mockImplementation((chain) => {
+      mockApiQuery.mockImplementation((chain) => {
         if (chain.table === "datesheets") return { data: [{ course_id: "c1", courses: { course_id: "c1", course_code: "MATH", dept_id: "d1" } }], error: null };
         if (chain.table === "student_enrollments") return { data: [], error: null };
         return { data: [], error: null };
@@ -123,7 +142,7 @@ describe("seatingAlgorithm.ts", () => {
     });
 
     it("should return early if no venues available", async () => {
-      mockSupabaseQuery.mockImplementation((chain) => {
+      mockApiQuery.mockImplementation((chain) => {
         if (chain.table === "datesheets") return { data: [{ course_id: "c1", courses: { course_id: "c1", course_code: "MATH", dept_id: "d1" } }], error: null };
         if (chain.table === "student_enrollments") return { data: [{ course_id: "c1", students: { student_id: "s1", student_name: "John", student_enrollment_no: "123", dept_id: "d1" } }], error: null };
         if (chain.table === "venues") return { data: [], error: null };
@@ -135,7 +154,7 @@ describe("seatingAlgorithm.ts", () => {
     });
 
     it("should generate full seating arrangement", async () => {
-      mockSupabaseQuery.mockImplementation((chain) => {
+      mockApiQuery.mockImplementation((chain) => {
         if (chain.table === "datesheets") {
           return { data: [{ course_id: "c1", courses: { course_id: "c1", course_code: "MATH", dept_id: "d1" } }], error: null };
         }
@@ -155,7 +174,7 @@ describe("seatingAlgorithm.ts", () => {
     });
 
     it("should handle missing department venues by pushing to unassigned", async () => {
-      mockSupabaseQuery.mockImplementation((chain) => {
+      mockApiQuery.mockImplementation((chain) => {
         if (chain.table === "datesheets") {
           return { data: [{ course_id: "c1", courses: { course_id: "c1", course_code: "MATH", dept_id: "d1" } }], error: null };
         }
@@ -205,7 +224,7 @@ describe("seatingAlgorithm.ts", () => {
 
   describe("getSavedSeatingArrangement", () => {
     it("should fetch saved arrangements", async () => {
-      mockSupabaseQuery.mockReturnValue({
+      mockApiQuery.mockReturnValue({
         data: [{
           row_number: 1,
           column_number: 1,
@@ -223,7 +242,7 @@ describe("seatingAlgorithm.ts", () => {
     });
 
     it("should handle error in fetch", async () => {
-      mockSupabaseQuery.mockImplementation((_chain) => {
+      mockApiQuery.mockImplementation((_chain) => {
         throw new Error("DB Fetch Error");
       });
       const res = await getSavedSeatingArrangement("2024-01-01");

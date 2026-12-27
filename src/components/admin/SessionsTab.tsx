@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Button } from "@/components/ui/button";
 import { AdminPanel, RowActions } from "./AdminPanel";
 import { Input } from "@/components/ui/input";
@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Plus, Upload } from 'lucide-react';
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/supabase/api";
 import { Session } from "@/types/examSchedule";
 import BulkUploadModal from "./BulkUploadModal";
 import logger from '@/lib/logger';
@@ -35,7 +35,7 @@ export const SessionsTab = ({ sessions, onRefresh }: SessionsTabProps) => {
         }
 
         try {
-            const { error } = await supabase
+            const { error } = await api
                 .from('sessions')
                 .insert({
                     session_name: newSessionName.trim(),
@@ -62,7 +62,7 @@ export const SessionsTab = ({ sessions, onRefresh }: SessionsTabProps) => {
         }
 
         try {
-            const { error } = await supabase
+            const { error } = await api
                 .from('sessions')
                 .update({
                     session_name: editSessionName.trim(),
@@ -84,7 +84,7 @@ export const SessionsTab = ({ sessions, onRefresh }: SessionsTabProps) => {
 
     const handleDeleteSession = async (sessionId: string) => {
         try {
-            const { error } = await supabase
+            const { error } = await api
                 .from('sessions')
                 .delete()
                 .eq('session_id', sessionId);
@@ -101,7 +101,7 @@ export const SessionsTab = ({ sessions, onRefresh }: SessionsTabProps) => {
 
     const handleBulkUpload = async (data: Record<string, unknown>[]) => {
         try {
-            const { error } = await supabase.from('sessions').insert(data as TablesInsert<'sessions'>[]); // template columns; the database rejects bad rows
+            const { error } = await api.from('sessions').insert(data as TablesInsert<'sessions'>[]); // template columns; the database rejects bad rows
             if (error) throw error;
             onRefresh();
         } catch (error) {

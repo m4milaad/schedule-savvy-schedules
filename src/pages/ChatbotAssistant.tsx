@@ -39,11 +39,12 @@ type ChatMessage = {
 };
 
 const starterPrompts = [
+  "When is my next exam?",
+  "What classes do I have tomorrow?",
+  "What is my attendance?",
+  "Which assignments are due?",
+  "How do I get my hall ticket?",
   "How do I apply for leave?",
-  "Where can I find my exam schedule and seat?",
-  "How do I submit an assignment?",
-  "Where can I see my marks?",
-  "How do I check my attendance?",
   "I forgot my password",
 ];
 
@@ -213,12 +214,10 @@ const ChatbotAssistant = ({ embedded = false }: ChatbotAssistantProps) => {
     () => getDisplayName(profile?.full_name, user?.email),
     [profile?.full_name, user?.email]
   );
-  const userInitial = useMemo(() => userDisplayName.charAt(0).toUpperCase() || "U", [userDisplayName]);
 
   const dashboardHome = useMemo(() => {
     const t = profile?.user_type;
     if (t === "teacher") return "/teacher-dashboard";
-    if (t === "hod") return "/hod-dashboard";
     if (t === "admin" || t === "department_admin") return "/admin-dashboard";
     return "/student-dashboard";
   }, [profile?.user_type]);
@@ -282,7 +281,7 @@ const ChatbotAssistant = ({ embedded = false }: ChatbotAssistantProps) => {
           {
             id: `a-${Date.now()}`,
             role: "assistant",
-            content: `Hello ${userDisplayName}! I'm NeMoX, the Acadex assistant. I can help you use the app: exams, attendance, assignments, marks, leave, the library and your account. What would you like to know?`,
+            content: `Hello ${userDisplayName}! I'm NeMoX, the Acadex assistant. Ask me about your own exams, classes, attendance, assignments, marks, books and leave, or how to use the app. What would you like to know?`,
           },
         ]);
         return;
@@ -386,7 +385,7 @@ const ChatbotAssistant = ({ embedded = false }: ChatbotAssistantProps) => {
                 <div>
                   <h2 className="text-base font-semibold">Ask NeMoX</h2>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    Exams, attendance, assignments, marks, leave, the library and your account.
+                    Ask about your own exams, classes, attendance, assignments, marks, books and leave, or how to use Acadex.
                   </p>
                   <div className="mt-5 grid gap-2 sm:grid-cols-2">
                     {starterPrompts.map((prompt) => (
@@ -452,7 +451,7 @@ const ChatbotAssistant = ({ embedded = false }: ChatbotAssistantProps) => {
 
               {loading && (
                 <div className="flex flex-col gap-2" aria-live="polite">
-                  <span className="text-xs text-muted-foreground">Searching help…</span>
+                  <span className="text-xs text-muted-foreground">Looking it up…</span>
                   <Skeleton className="h-3.5 w-full" />
                   <Skeleton className="h-3.5 w-11/12" />
                   <Skeleton className="h-3.5 w-3/5" />
@@ -473,7 +472,7 @@ const ChatbotAssistant = ({ embedded = false }: ChatbotAssistantProps) => {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={onKeyDown}
-                placeholder="Ask how to use Acadex…"
+                placeholder="Ask about your exams, classes or attendance…"
                 aria-label="Message"
                 disabled={loading}
                 rows={1}

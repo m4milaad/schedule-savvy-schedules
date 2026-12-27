@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import { useState, useRef } from 'react';
 import { Button } from "@/components/ui/button";
 import { AdminPanel, RowActions } from "./AdminPanel";
 import { Input } from "@/components/ui/input";
@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Checkbox } from "@/components/ui/checkbox";
 import { Plus, Upload, Search } from 'lucide-react';
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/supabase/api";
 import { Course, Department } from "@/types/examSchedule";
 import BulkUploadModal from "./BulkUploadModal";
 import { useSearchShortcut } from "@/hooks/useSearchShortcut";
@@ -72,7 +72,7 @@ export const CoursesTab = ({ courses, departments, onRefresh }: CoursesTabProps)
         
         try {
             const selectedIds = Array.from(selectedItems);
-            const { error } = await supabase
+            const { error } = await api
                 .from('courses')
                 .delete()
                 .in('course_id', selectedIds);
@@ -112,7 +112,7 @@ export const CoursesTab = ({ courses, departments, onRefresh }: CoursesTabProps)
         }
 
         try {
-            const { error } = await supabase
+            const { error } = await api
                 .from('courses')
                 .insert({
                     course_name: newCourseName.trim(),
@@ -145,7 +145,7 @@ export const CoursesTab = ({ courses, departments, onRefresh }: CoursesTabProps)
         }
 
         try {
-            const { error } = await supabase
+            const { error } = await api
                 .from('courses')
                 .update({
                     course_name: editCourseName.trim(),
@@ -170,7 +170,7 @@ export const CoursesTab = ({ courses, departments, onRefresh }: CoursesTabProps)
 
     const handleDeleteCourse = async (courseId: string) => {
         try {
-            const { error } = await supabase
+            const { error } = await api
                 .from('courses')
                 .delete()
                 .eq('course_id', courseId);
@@ -187,7 +187,7 @@ export const CoursesTab = ({ courses, departments, onRefresh }: CoursesTabProps)
 
     const handleBulkUpload = async (data: Record<string, unknown>[]) => {
         try {
-            const { error } = await supabase.from('courses').insert(data as TablesInsert<'courses'>[]); // template columns; the database rejects bad rows
+            const { error } = await api.from('courses').insert(data as TablesInsert<'courses'>[]); // template columns; the database rejects bad rows
             if (error) throw error;
             onRefresh();
         } catch (error) {

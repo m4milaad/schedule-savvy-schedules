@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React, { lazy, Suspense, useEffect, useState } from "react";
 import { motion, MotionConfig } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/supabase/api";
 import type { Tables } from "@/integrations/supabase/types";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { School, Department, Course, Teacher, Venue, Session, Holiday, Student } from "@/types/examSchedule";
@@ -13,11 +13,20 @@ import { VenuesTab } from "@/components/admin/VenuesTab";
 import { SessionsTab } from "@/components/admin/SessionsTab";
 import { HolidaysTab } from "@/components/admin/HolidaysTab";
 import { StudentsTab } from "@/components/admin/StudentsTab";
-import { SeatingArrangement } from "@/components/admin/SeatingArrangement";
+import { LibraryTab } from "@/components/admin/LibraryTab";
+import { ApprovalsTab } from "@/components/admin/ApprovalsTab";
+import { TimetableTab } from "@/components/admin/TimetableTab";
+import { DutiesTab } from "@/components/admin/DutiesTab";
+import { AttendanceReport } from "@/components/shared/AttendanceReport";
+import { DepartmentOverview } from "@/components/hod/DepartmentOverview";
+import { NoticesTab } from "@/components/teacher/NoticesTab";
+import { portal } from "@/lib/portal";
+import { LeaveManagementTab } from "@/components/teacher/LeaveManagementTab";
 import { AuditLogsTab } from "@/components/admin/AuditLogsTab";
 import { ManageAdminsTab } from "@/components/admin/ManageAdminsTab";
 import { AdminProfileTab } from "@/components/admin/AdminProfileTab";
-import { AdminShellSkeleton, useAdminTheme } from "@/components/admin/AdminPanel";
+import { AdminShellSkeleton, useBackgroundTint } from "@/components/admin/AdminPanel";
+import { TabLoader } from "@/components/ui/loading-screen";
 import { customBackground } from "@/lib/adminBackground";
 import { AdminSidebar } from "@/components/admin/layout/AdminSidebar";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -25,10 +34,13 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { AdminTopbar } from "@/components/admin/layout/AdminTopbar";
 import { formatDay, relativeDays, summariseExamDates } from "@/lib/examDates";
 import { OverviewTab } from "@/components/admin/OverviewTab";
-import Index from "@/pages/Index";
-import ChatbotAssistant from "@/pages/ChatbotAssistant";
 import { cn } from "@/lib/utils";
 import logger from '@/lib/logger';
+
+// Large tabs load when they are opened.
+const Index = lazy(() => import("@/pages/Index"));
+const ChatbotAssistant = lazy(() => import("@/pages/ChatbotAssistant"));
+const SeatingArrangement = lazy(() => import("@/components/admin/SeatingArrangement").then((m) => ({ default: m.SeatingArrangement })));
 
 
 // Partial: the profile tab may set theme_color before the profile has loaded
@@ -55,6 +67,12 @@ const AdminDashboard: React.FC = () => {
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
     // The open tab lives in the URL, so reload and Back return to it. Replace, so tabs don't fill history.
+    useEffect(() => {
+        if (userRole !== "department_admin") return;
+        const open = (event: Event) => setSearchParams({ tab: (event as CustomEvent).detail === "library_request" ? "library" : "requests" });
+        window.addEventListener("acadex:open-request", open);
+        return () => window.removeEventListener("acadex:open-request", open);
+    }, [userRole, setSearchParams]);
     const activeTab = searchParams.get("tab") || "overview";
     const setActiveTab = (tab: string) => setSearchParams({ tab }, { replace: true });
     const { toast } = useToast();
@@ -66,12 +84,12 @@ const AdminDashboard: React.FC = () => {
     }, []);
 
     const background = customBackground(profileData?.theme_color);
-    useAdminTheme(background);
+    useBackgroundTint(background);
 
     const checkUserRole = async () => {
         try {
             // Local session read (the route guard already checked it); RLS guards the data.
-            const { data } = await supabase.auth.getSession();
+            const { data } = await api.auth.getSession();
             const user = data?.session?.user;
             if (!user) {
                 navigate("/");
@@ -79,17 +97,16 @@ const AdminDashboard: React.FC = () => {
             }
 
             const [{ data: roles }, { data: profile }] = await Promise.all([
-                supabase.from("user_roles").select("role").eq("user_id", user.id),
-                supabase.from("profiles").select("*").eq("user_id", user.id).single(),
+                api.from("user_roles").select("role").eq("user_id", user.id),
+                api.from("profiles").select("*").eq("user_id", user.id).single(),
             ]);
 
             setProfileData(profile || null);
             setAuthUserId(user.id);
 
             if (roles && roles.length > 0) {
-                const roleObj = roles[0];
-                if (!roleObj) return;
-                const role = roleObj.role as "admin" | "department_admin";
+                // An account can hold several roles; the highest one decides the menu.
+                const role = roles.some(r => r.role === "admin") ? "admin" : "department_admin";
                 setUserRole(role);
 
                 if (role === "department_admin" && profile && !profile.is_approved) {
@@ -98,14 +115,14 @@ const AdminDashboard: React.FC = () => {
                         description: "Your account is pending approval by a super administrator.",
                         variant: "destructive",
                     });
-                    await supabase.auth.signOut();
+                    await api.auth.signOut();
                     navigate("/");
                     return;
                 }
 
                 await loadAllData(role, profile);
             } else {
-                await supabase.auth.signOut();
+                await api.auth.signOut();
                 navigate("/");
                 return;
             }
@@ -120,15 +137,9 @@ const AdminDashboard: React.FC = () => {
         }
     };
 
-    // Department admins and teachers wait for a super admin; surfaced in the bell.
+    // New sign-ups wait for an administrator; surfaced in the bell.
     const loadPendingApprovals = async () => {
-        const { count, error } = await supabase
-            .from("profiles")
-            .select("user_id", { count: "exact", head: true })
-            .eq("is_approved", false)
-            .in("user_type", ["department_admin", "teacher"]);
-        if (error) throw error;
-        setPendingApprovals(count ?? 0);
+        setPendingApprovals((await portal<{ data: unknown[] }>("approvals/")).data.length);
     };
 
     const loadAllData = async (role?: "admin" | "department_admin" | null, profile?: AdminProfile | null) => {
@@ -147,7 +158,7 @@ const AdminDashboard: React.FC = () => {
                 loadHolidays(),
                 loadStudents(currentRole, currentProfile),
                 loadExamDates(),
-                currentRole === "admin" ? loadPendingApprovals() : Promise.resolve(),
+                loadPendingApprovals(),
             ]);
         } catch (err) {
             logger.error("Error loading data:", err);
@@ -162,25 +173,25 @@ const AdminDashboard: React.FC = () => {
     };
 
     const handleLogout = async () => {
-        await supabase.auth.signOut();
+        await api.auth.signOut();
         toast({ title: "Success", description: "Logged out successfully" });
         navigate("/");
     };
 
     const loadSchools = async () => {
-        const { data, error } = await supabase.from("schools").select("*").order("school_name");
+        const { data, error } = await api.from("schools").select("*").order("school_name");
         if (error) throw error;
         setSchools((data as School[]) || []);
     };
     const loadDepartments = async () => {
-        const { data, error } = await supabase.from("departments").select("*").order("dept_name");
+        const { data, error } = await api.from("departments").select("*").order("dept_name");
         if (error) throw error;
         setDepartments(data || []);
     };
     const loadCourses = async (role?: "admin" | "department_admin" | null, profile?: AdminProfile | null) => {
         const currentRole = role ?? userRole;
         const currentProfile = profile ?? profileData;
-        let q = supabase.from("courses").select("*");
+        let q = api.from("courses").select("*");
         if (currentRole === "department_admin" && currentProfile?.dept_id) {
             q = q.eq("dept_id", currentProfile.dept_id);
         }
@@ -191,7 +202,7 @@ const AdminDashboard: React.FC = () => {
     const loadTeachers = async (role?: "admin" | "department_admin" | null, profile?: AdminProfile | null) => {
         const currentRole = role ?? userRole;
         const currentProfile = profile ?? profileData;
-        let q = supabase.from("teachers").select("*");
+        let q = api.from("teachers").select("*");
         if (currentRole === "department_admin" && currentProfile?.dept_id) {
             q = q.eq("dept_id", currentProfile.dept_id);
         }
@@ -200,17 +211,17 @@ const AdminDashboard: React.FC = () => {
         setTeachers((data as Teacher[]) || []);
     };
     const loadVenues = async () => {
-        const { data, error } = await supabase.from("venues").select("*").order("venue_name");
+        const { data, error } = await api.from("venues").select("*").order("venue_name");
         if (error) throw error;
         setVenues((data as Venue[]) || []);
     };
     const loadSessions = async () => {
-        const { data, error } = await supabase.from("sessions").select("*").order("session_year", { ascending: false });
+        const { data, error } = await api.from("sessions").select("*").order("session_year", { ascending: false });
         if (error) throw error;
         setSessions((data as Session[]) || []);
     };
     const loadHolidays = async () => {
-        const { data, error } = await supabase.from("holidays").select("*").order("holiday_date");
+        const { data, error } = await api.from("holidays").select("*").order("holiday_date");
         if (error) throw error;
         const transformed = (data || []).map((h) => ({
             id: h.holiday_id,
@@ -225,8 +236,8 @@ const AdminDashboard: React.FC = () => {
         const currentRole = role ?? userRole;
         const currentProfile = profile ?? profileData;
         try {
-            let studentsQuery = supabase.from('students').select('*');
-            let profilesQuery = supabase.from('profiles').select('*').eq('user_type', 'student');
+            let studentsQuery = api.from('students').select('*');
+            let profilesQuery = api.from('profiles').select('*').eq('user_type', 'student');
 
             if (currentRole === 'department_admin' && currentProfile?.dept_id) {
                 studentsQuery = studentsQuery.eq('dept_id', currentProfile.dept_id);
@@ -272,7 +283,7 @@ const AdminDashboard: React.FC = () => {
     };
 
     const loadExamDates = async () => {
-        const { data } = await supabase
+        const { data } = await api
             .from('datesheets')
             .select('exam_date')
             .order('exam_date');
@@ -289,7 +300,7 @@ const AdminDashboard: React.FC = () => {
     const renderContent = () => {
         switch (activeTab) {
             case "overview":
-                return (
+                return (<>
                     <OverviewTab
                         role={userRole}
                         adminName={profileData?.full_name}
@@ -307,7 +318,8 @@ const AdminDashboard: React.FC = () => {
                             examDates: examDates.length,
                         }}
                     />
-                );
+                    {userRole === "department_admin" && <div className="mt-4"><DepartmentOverview /></div>}
+                </>);
             case "schools": return <SchoolsTab schools={schools} onRefresh={loadSchools} />;
             case "departments": return <DepartmentsTab departments={departments} schools={schools} onRefresh={loadDepartments} />;
             case "courses": return <CoursesTab courses={courses} departments={departments} onRefresh={loadCourses} />;
@@ -319,7 +331,16 @@ const AdminDashboard: React.FC = () => {
             case "seating": return <SeatingArrangement examDates={examDates} userDeptId={profileData?.dept_id} />;
             case "generator": return <Index embedded />;
             case "assistant": return <ChatbotAssistant embedded />;
-            case "logs": return <AuditLogsTab />;
+            case "requests": return userRole === "department_admin" && profileData?.id
+                ? <LeaveManagementTab teacherId={profileData.id} applicants={['student', 'teacher']} /> : null;
+            case "library": return <LibraryTab requests={userRole === "department_admin"} />;
+            case "approvals": return <ApprovalsTab onCount={setPendingApprovals} />;
+            case "timetable": return <TimetableTab courses={courses} departments={departments} deptId={profileData?.dept_id} />;
+            case "duties": return <DutiesTab examDates={examDates} venues={venues} teachers={teachers} />;
+            case "attendance": return <AttendanceReport courses={courses} />;
+            case "notices": return profileData?.id
+                ? <NoticesTab teacherId={profileData.id} courses={[]} deptId={profileData.dept_id ?? undefined} office departments={userRole === "admin" ? departments : undefined} /> : null;
+            case "logs": return userRole === "admin" ? <AuditLogsTab /> : null;
             case "admins": return <ManageAdminsTab />;
             case "profile": return <AdminProfileTab onBackgroundChange={(theme_color) => setProfileData((p) => ({ ...(p ?? {}), theme_color }))} />;
             default: return null;
@@ -340,6 +361,13 @@ const AdminDashboard: React.FC = () => {
             seating: "Seating",
             generator: "Datesheet generator",
             assistant: "Assistant",
+            requests: "Leave requests",
+            library: "Library",
+            approvals: "Approvals",
+            timetable: "Timetable",
+            duties: "Exam duties",
+            attendance: "Attendance report",
+            notices: "Notices",
             logs: "Audit log",
             admins: "Administrators",
             profile: "Profile",
@@ -369,8 +397,15 @@ const AdminDashboard: React.FC = () => {
             assistant: "Answers questions about using Acadex",
             generator: `${n(courses.length, "course", "courses")} available to schedule`,
             admins: "Who can sign in to this dashboard, and their approval",
+            requests: "Review leave applications from your department",
             logs: "Every change made from this dashboard",
             profile: "Your account details and password",
+            approvals: "People who signed up and cannot log in yet",
+            timetable: "Weekly classes by semester",
+            duties: "Which teacher watches which exam room",
+            attendance: "One course and one month at a time",
+            library: "Books, loans, returns and late fees",
+            notices: "Messages to students and teachers",
         };
         return descs[activeTab];
     };
@@ -437,8 +472,8 @@ const AdminDashboard: React.FC = () => {
                     notificationsPinned={pendingApprovals > 0 ? [{
                         id: "pending-approvals",
                         title: `${pendingApprovals} ${pendingApprovals === 1 ? "account is" : "accounts are"} waiting for approval`,
-                        message: "Review them in Administrators.",
-                        onSelect: () => setActiveTab("admins"),
+                        message: "Review them in Approvals.",
+                        onSelect: () => setActiveTab("approvals"),
                     }] : undefined}
                 />
 
@@ -454,7 +489,7 @@ const AdminDashboard: React.FC = () => {
                                 animate={{ opacity: 1, y: 0 }}
                                 transition={{ duration: 0.18, ease: "easeOut" }}
                             >
-                                {renderContent()}
+                                <Suspense fallback={<TabLoader message="Loading…" />}>{renderContent()}</Suspense>
                             </motion.div>
                         </MotionConfig>
                     </div>

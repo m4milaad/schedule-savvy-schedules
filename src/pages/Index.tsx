@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { format, parseISO } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -12,10 +13,13 @@ import { createWorkbook, addWorksheetFromJson, downloadWorkbook } from "@/utils/
 import { normalizeCourseCode } from "@/utils/courseUtils";
 import { useExamData } from "@/hooks/useExamData";
 import { CourseTeacher, Holiday } from "@/types/examSchedule";
-import { getExamTimeSlot } from "@/utils/scheduleUtils";
+import { EXAM_HOURS, examHours, type ExamHours } from "@/utils/scheduleUtils";
+import { timeRange } from "@/lib/clock";
+import { Input } from "@/components/ui/input";
 import { ScheduleTable } from "@/components/exam-schedule/ScheduleTable";
 import { ScheduleSettings } from "@/components/exam-schedule/ScheduleSettings";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/supabase/api";
+import { fetchAllPages } from "@/lib/fetchAllPages";
 import type { Tables } from "@/integrations/supabase/types";
 import { CourseEnrollmentCard } from "@/components/exam-schedule/CourseEnrollmentCard";
 import { AdminSidebar } from "@/components/admin/layout/AdminSidebar";
@@ -50,9 +54,9 @@ export default function Index({ embedded = false }: IndexProps) {
 
   useEffect(() => {
     const loadProfile = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await api.auth.getUser();
       if (user) {
-        const { data: profile } = await supabase
+        const { data: profile } = await api
           .from("profiles")
           .select("*")
           .eq("user_id", user.id)
@@ -76,6 +80,23 @@ export default function Index({ embedded = false }: IndexProps) {
     updateCourseGap,
     saveScheduleToDatabase,
   } = useExamData();
+  const [run, setRun] = useState(0);
+
+  // What was typed here, else what the loaded datesheet uses, else the usual hours.
+  const [typedHours, setTypedHours] = useState<Partial<ExamHours>>({});
+  const savedHours = (friday: boolean): [string, string] | undefined => {
+    const exam = generatedSchedule.find(e => (e.date.getDay() === 5) === friday && e.start_time && e.end_time);
+    return exam && [exam.start_time!, exam.end_time!];
+  };
+  const hours: ExamHours = {
+    normal: typedHours.normal ?? savedHours(false) ?? EXAM_HOURS.normal,
+    friday: typedHours.friday ?? savedHours(true) ?? EXAM_HOURS.friday,
+  };
+  const changeHours = (kind: keyof ExamHours, end: 0 | 1, time: string) => {
+    const next = { ...hours, [kind]: hours[kind].map((t, i) => (i === end ? time : t)) as [string, string] };
+    setTypedHours(next);
+    setGeneratedSchedule(generatedSchedule.map(exam => ({ ...exam, ...examHours(exam.date, next) })));
+  };
 
   useEffect(() => {
     if (courseTeachers.length > 0) void loadEnrollmentCounts();
@@ -97,7 +118,7 @@ export default function Index({ embedded = false }: IndexProps) {
       return acc;
     }, {} as Record<number, CourseTeacher[]>);
     const reqs = Object.values(bySem).map(cs => {
-      const maxGap = Math.max(...cs.map(c => c.gap_days || 2));
+      const maxGap = Math.max(...cs.map(c => c.gap_days ?? 2));
       return Math.max(cs.length, (cs.length - 1) * maxGap + 1);
     });
     return Math.max(...reqs);
@@ -113,15 +134,14 @@ export default function Index({ embedded = false }: IndexProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startDate, selectedCourseTeachers]);
 
+  const loadEnrollments = () => fetchAllPages((from, to) => api
+    .from("student_enrollments").select("student_id, course_id").eq("is_active", true).order("id").range(from, to));
+
   const loadEnrollmentCounts = async () => {
     try {
-      const { data, error } = await supabase
-        .from("student_enrollments")
-        .select("course_id, student_id")
-        .eq("is_active", true);
-      if (error) throw error;
+      const data = await loadEnrollments();
       const counts: Record<string, Set<string>> = {};
-      data?.forEach((e: Record<string, unknown>) => {
+      data.forEach(e => {
         if (typeof e.course_id === 'string' && typeof e.student_id === 'string') {
           if (!counts[e.course_id]) counts[e.course_id] = new Set();
           counts[e.course_id]?.add(e.student_id);
@@ -167,7 +187,7 @@ export default function Index({ embedded = false }: IndexProps) {
     });
     const merged = Array.from(unique.values());
     const totalCourses = merged.length;
-    const avgGap = merged.reduce((s, c) => s + (c.gap_days || 2), 0) / totalCourses;
+    const avgGap = merged.reduce((s, c) => s + (c.gap_days ?? 2), 0) / totalCourses;
     const minimumDays = totalCourses === 1 ? 1 : Math.ceil(totalCourses + (avgGap * (totalCourses - 1)) / 2);
     return {
       totalCourses,
@@ -175,7 +195,7 @@ export default function Index({ embedded = false }: IndexProps) {
       studentBreakdown: merged.map(c => ({
         courseCode: c.course_code,
         studentCount: courseEnrollmentCounts[c.course_id] || 0,
-        gapDays: c.gap_days || 2,
+        gapDays: c.gap_days ?? 2,
       })),
     };
   };
@@ -231,12 +251,10 @@ export default function Index({ embedded = false }: IndexProps) {
     }
     try {
       setLoading(true);
-      const { data: enrollments, error: enrollErr } = await supabase
-        .from("student_enrollments").select("student_id, course_id").eq("is_active", true);
-      if (enrollErr) logger.error("Enrollment load error:", enrollErr);
+      const enrollments = await loadEnrollments();
       const codeById = new Map(courseTeachers.map(ct => [ct.course_id, ct.course_code]));
       const newMap: Record<string, string[]> = {};
-      enrollments?.forEach((e: Record<string, unknown>) => {
+      enrollments.forEach(e => {
         if (typeof e.course_id !== 'string') return;
         const code = codeById.get(e.course_id);
         if (typeof e.student_id === 'string' && code) {
@@ -247,7 +265,8 @@ export default function Index({ embedded = false }: IndexProps) {
       setStudentCourseMap(newMap);
       const { generateEnhancedSchedule } = await import("@/utils/scheduleAlgorithm");
       const schedule = generateEnhancedSchedule(allSelected, startDate, endDate, holidays, newMap);
-      setGeneratedSchedule(schedule);
+      setGeneratedSchedule(schedule.map(exam => ({ ...exam, ...examHours(exam.date, hours) })));
+      setRun(n => n + 1);
       setIsScheduleGenerated(true);
       setActiveTab("schedule");
       toast({ title: "Success", description: `Generated schedule for ${schedule.length} exams` });
@@ -265,11 +284,10 @@ export default function Index({ embedded = false }: IndexProps) {
         ? {
             ...exam,
             date: targetDate,
-            exam_date: targetDate.toISOString().split("T")[0] ?? '',
+            exam_date: format(targetDate, "yyyy-MM-dd"),
             dayOfWeek: targetDate.toLocaleDateString("en-US", { weekday: "long" }),
             day_of_week: targetDate.toLocaleDateString("en-US", { weekday: "long" }),
-            timeSlot: getExamTimeSlot(targetDate),
-            time_slot: getExamTimeSlot(targetDate),
+            ...examHours(targetDate, hours),
           }
         : exam
     );
@@ -329,7 +347,7 @@ export default function Index({ embedded = false }: IndexProps) {
         );
         const shared = draggedStu.filter(sid => examStu.includes(sid));
         if (shared.length > 0) {
-          const diff = Math.abs(Math.floor((targetDate.getTime() - new Date(exam.exam_date).getTime()) / 86400000));
+          const diff = Math.abs(Math.floor((targetDate.getTime() - parseISO(exam.exam_date).getTime()) / 86400000));
           if (diff < dragged.gap_days) {
             toast({
               title: "Gap Requirement Not Met",
@@ -372,7 +390,7 @@ export default function Index({ embedded = false }: IndexProps) {
         .map(exam => ({
           Date: new Date(exam.exam_date).toLocaleDateString(),
           Day: exam.day_of_week,
-          Time: exam.time_slot,
+          Time: timeRange(exam.start_time, exam.end_time),
           "Course Code": exam.course_code,
           "Teacher Name": exam.teacher_name,
           Semester: exam.semester,
@@ -393,7 +411,7 @@ export default function Index({ embedded = false }: IndexProps) {
         { key: "First Paper", label: "First Paper", width: 12 },
         { key: "Venue", label: "Venue", width: 15 },
       ];
-      const workbook = createWorkbook();
+      const workbook = await createWorkbook();
       addWorksheetFromJson(workbook, "Exam Schedule", excelData, columns);
       await downloadWorkbook(workbook, `exam-schedule-${new Date().toISOString().split("T")[0]}.xlsx`);
       toast({ title: "Success", description: "Excel file downloaded successfully!" });
@@ -412,7 +430,7 @@ export default function Index({ embedded = false }: IndexProps) {
     setSelectedCourseTeachers(courseTeachers.filter(ct => (courseEnrollmentCounts[ct.course_id] || 0) > 0).map(ct => ct.id));
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    await api.auth.signOut();
     navigate("/");
   };
 
@@ -535,8 +553,7 @@ export default function Index({ embedded = false }: IndexProps) {
           <CardHeader className="linear-toolbar">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <div className="linear-kicker">Output</div>
-                <CardTitle className="text-base font-semibold">Generated Date Sheet</CardTitle>
+                <CardTitle className="text-base font-semibold">Date sheet</CardTitle>
               </div>
               <div className="flex items-center gap-2">
                 <Button
@@ -565,7 +582,18 @@ export default function Index({ embedded = false }: IndexProps) {
             </div>
           </CardHeader>
           <CardContent className="p-0">
-            <ScheduleTable generatedSchedule={generatedSchedule} onDragEnd={onDragEnd} />
+            <div className="flex flex-wrap items-center gap-x-8 gap-y-3 border-b px-5 py-3 text-sm">
+              {([["normal", "Exam time"], ["friday", "On Fridays"]] as const).map(([kind, label]) => (
+                <div key={kind} className="flex flex-wrap items-center gap-2">
+                  <span className="w-20 text-muted-foreground">{label}</span>
+                  <Input type="time" aria-label={`${label}, start`} className="h-9 w-32" value={hours[kind][0]} onChange={(e) => changeHours(kind, 0, e.target.value)} />
+                  <span className="text-muted-foreground">to</span>
+                  <Input type="time" aria-label={`${label}, end`} className="h-9 w-32" value={hours[kind][1]} onChange={(e) => changeHours(kind, 1, e.target.value)} />
+                </div>
+              ))}
+              <p className="text-muted-foreground">Save the date sheet to show these times to everyone.</p>
+            </div>
+            <ScheduleTable generatedSchedule={generatedSchedule} onDragEnd={onDragEnd} run={run} />
           </CardContent>
         </Card>
       </TabsContent>
@@ -588,7 +616,7 @@ export default function Index({ embedded = false }: IndexProps) {
       <div
         className={cn(
           "flex min-h-screen overflow-hidden transition-colors duration-300",
-          !profileData?.theme_color && "bg-gradient-to-b from-background to-muted/30"
+          !profileData?.theme_color && "bg-background"
         )}
         style={{ backgroundColor: profileData?.theme_color || undefined }}
       >

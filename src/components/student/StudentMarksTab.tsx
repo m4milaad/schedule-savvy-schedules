@@ -1,13 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/integrations/supabase/api';
 import { useToast } from '@/hooks/use-toast';
 import { BookOpen, TrendingUp } from 'lucide-react';
 import { TabLoader } from '@/components/ui/loading-screen';
+import { MarkQuestions } from '@/components/shared/MarkQuestions';
 import logger from '@/lib/logger';
-import { readRow } from '@/components/teacher/awardRoll';
+import { maxOf, readRow } from '@/components/teacher/awardRoll';
 
 
 interface StudentMarksTabProps {
@@ -32,12 +33,21 @@ export const StudentMarksTab: React.FC<StudentMarksTabProps> = ({ studentId }) =
   const { toast } = useToast();
 
   useEffect(() => {
-    loadMarks();
+    void loadMarks();
+    const refresh = () => { if (!document.hidden) void loadMarks(); };
+    window.addEventListener("acadex:marks", refresh);
+    const timer = window.setInterval(() => { refresh(); }, 60000 + Math.random() * 30000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.removeEventListener("acadex:marks", refresh);
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
   }, [studentId]);
 
   const loadMarks = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await api
         .from('student_marks')
         .select(`
           *,
@@ -60,16 +70,6 @@ export const StudentMarksTab: React.FC<StudentMarksTabProps> = ({ studentId }) =
     }
   };
 
-  const getGradeColor = (grade: string | null) => {
-    if (!grade) return 'bg-muted';
-    const g = grade.toUpperCase();
-    if (g === 'A' || g === 'A+') return 'bg-green-500 text-white';
-    if (g === 'B' || g === 'B+') return 'bg-blue-500 text-white';
-    if (g === 'C' || g === 'C+') return 'bg-yellow-500 text-white';
-    if (g === 'D') return 'bg-orange-500 text-white';
-    return 'bg-red-500 text-white';
-  };
-
   if (loading) {
     return <TabLoader message="Loading marks..." />;
   }
@@ -78,8 +78,8 @@ export const StudentMarksTab: React.FC<StudentMarksTabProps> = ({ studentId }) =
     if (marks.length === 0) return 0;
     const validMarks = marks.filter(m => m.total_marks !== null);
     if (validMarks.length === 0) return 0;
-    const total = validMarks.reduce((sum, m) => sum + (m.total_marks || 0), 0);
-    return (total / validMarks.length).toFixed(1);
+    const percent = (m: Mark) => (m.total_marks! * 100) / maxOf(readRow(m as unknown as Record<string, unknown>).scheme);
+    return (validMarks.reduce((sum, m) => sum + percent(m), 0) / validMarks.length).toFixed(1);
   };
 
   return (
@@ -88,7 +88,6 @@ export const StudentMarksTab: React.FC<StudentMarksTabProps> = ({ studentId }) =
         <CardHeader className="linear-toolbar flex flex-col gap-3">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <div className="linear-kicker">Assessment</div>
               <CardTitle className="text-base font-semibold">
                 Subject-wise Marks
               </CardTitle>
@@ -107,7 +106,7 @@ export const StudentMarksTab: React.FC<StudentMarksTabProps> = ({ studentId }) =
             <div className="text-center py-8 text-muted-foreground">
               <BookOpen className="h-12 w-12 mx-auto mb-4 opacity-50" />
               <p>No marks available yet</p>
-              <p className="text-sm">Your marks will appear here once teachers submit them</p>
+              <p className="text-sm">Your marks will appear here after approval and release.</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -116,9 +115,9 @@ export const StudentMarksTab: React.FC<StudentMarksTabProps> = ({ studentId }) =
                   <TableRow>
                     <TableHead>Subject</TableHead>
                     <TableHead className="text-center">Sem</TableHead>
-                    <TableHead>Components</TableHead>
                     <TableHead className="text-center">Total</TableHead>
                     <TableHead className="text-center">Grade</TableHead>
+                    <TableHead>Components</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -133,6 +132,13 @@ export const StudentMarksTab: React.FC<StudentMarksTabProps> = ({ studentId }) =
                       <TableCell className="text-center">
                         <Badge variant="outline">{mark.semester}</Badge>
                       </TableCell>
+                      <TableCell className="text-center font-semibold">
+                        {mark.total_marks ?? '-'}
+                        <span className="font-normal text-muted-foreground"> / {maxOf(readRow(mark as unknown as Record<string, unknown>).scheme)}</span>
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <span className={`font-semibold ${mark.grade === 'F' ? 'text-destructive' : ''}`}>{mark.grade || '-'}</span>
+                      </TableCell>
                       <TableCell>
                         {/* Each course has its own components, so they're listed per row */}
                         <div className="flex flex-wrap gap-1.5">
@@ -143,14 +149,6 @@ export const StudentMarksTab: React.FC<StudentMarksTabProps> = ({ studentId }) =
                           )))(readRow(mark as unknown as Record<string, unknown>))}
                         </div>
                       </TableCell>
-                      <TableCell className="text-center font-semibold">
-                        {mark.total_marks ?? '-'}
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <Badge className={getGradeColor(mark.grade)}>
-                          {mark.grade || 'N/A'}
-                        </Badge>
-                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -159,6 +157,8 @@ export const StudentMarksTab: React.FC<StudentMarksTabProps> = ({ studentId }) =
           )}
         </CardContent>
       </Card>
+      {marks.length > 0 && <MarkQuestions courses={marks.filter(m => m.grade).map(m => ({
+        course_id: m.course_id, course_code: m.course?.course_code ?? '', course_name: m.course?.course_name ?? '' }))} />}
     </div>
   );
 };

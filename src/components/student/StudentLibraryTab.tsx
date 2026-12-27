@@ -3,15 +3,16 @@ import { TabLoader } from '@/components/ui/loading-screen';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Status } from '@/components/ui/status';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { supabase } from '@/integrations/supabase/client';
+import { api, serverRequest } from '@/integrations/supabase/api';
 import { useToast } from '@/hooks/use-toast';
-import { Library, Search, BookOpen, Calendar, AlertCircle, RefreshCw, RotateCcw, Clock } from 'lucide-react';
-import { format, differenceInDays, addDays } from 'date-fns';
+import { Library, Search, BookOpen, RefreshCw, RotateCcw, } from 'lucide-react';
+import { format, differenceInDays } from 'date-fns';
+import { usePortal } from '@/lib/portal';
 import logger from '@/lib/logger';
 import type { Tables } from '@/integrations/supabase/types';
-import { LibraryBookSchema } from '@/schemas/database';
 
 
 interface StudentLibraryTabProps {
@@ -37,7 +38,10 @@ export const StudentLibraryTab: React.FC<StudentLibraryTabProps> = ({ studentId 
   const { toast } = useToast();
 
   useEffect(() => {
-    loadData();
+    const refresh = () => void loadData();
+    refresh();
+    window.addEventListener("acadex:library", refresh);
+    return () => window.removeEventListener("acadex:library", refresh);
   }, [studentId]);
 
   const loadData = async () => {
@@ -48,8 +52,21 @@ export const StudentLibraryTab: React.FC<StudentLibraryTabProps> = ({ studentId 
     }
   };
 
+  const requestService = async (operation: 'Request' | 'Renew' | 'Return', id: string) => {
+    try {
+      await serverRequest('portal/library/', { operation, id });
+      toast({ title: 'Request sent', description: 'Your department will confirm the library transaction.' });
+    } catch {
+      toast({ title: 'Request unavailable', description: 'Check your loans or contact your department.', variant: 'destructive' });
+    }
+  };
+
+  // The server works out late fees, from the due date to today or the day of return.
+  const fees = usePortal<{ fees: Record<string, number> }>('library-desk/', 'acadex:library').data?.fees;
+  const feeOf = (loan: string) => fees?.[loan] ?? 0;
+
   const loadBookIssues = async () => {
-    const { data, error } = await supabase
+    const { data, error } = await api
       .from('book_issues')
       .select(`
         *,
@@ -72,7 +89,7 @@ export const StudentLibraryTab: React.FC<StudentLibraryTabProps> = ({ studentId 
   };
 
   const loadAvailableBooks = async () => {
-    const { data, error } = await supabase
+    const { data, error } = await api
       .from('library_books')
       .select('*')
       .gt('available_copies', 0)
@@ -95,7 +112,7 @@ export const StudentLibraryTab: React.FC<StudentLibraryTabProps> = ({ studentId 
 
   const activeIssues = bookIssues.filter(b => b.status === 'active');
   const returnedIssues = bookIssues.filter(b => b.status === 'returned');
-  const totalFees = bookIssues.reduce((sum, b) => sum + (b.late_fee || 0), 0);
+  const totalFees = bookIssues.reduce((sum, b) => sum + feeOf(b.id), 0);
   const nextDue = activeIssues.length > 0 
     ? activeIssues.reduce((earliest, b) => 
         new Date(b.due_date) < new Date(earliest.due_date) ? b : earliest
@@ -118,7 +135,6 @@ export const StudentLibraryTab: React.FC<StudentLibraryTabProps> = ({ studentId 
         <CardHeader className="linear-toolbar flex flex-col gap-4">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <div className="linear-kicker">Library</div>
               <CardTitle className="text-base font-semibold">
                 Library Overview
               </CardTitle>
@@ -164,7 +180,7 @@ export const StudentLibraryTab: React.FC<StudentLibraryTabProps> = ({ studentId 
                 placeholder="Search by title, author, or ISBN..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="bg-background/80 border-border pl-10 backdrop-blur-sm"
+                className="bg-background/80 border-border pl-10"
               />
             </div>
           </div>
@@ -220,20 +236,15 @@ export const StudentLibraryTab: React.FC<StudentLibraryTabProps> = ({ studentId 
                           </Badge>
                         </TableCell>
                         <TableCell className="text-center">
-                          <Badge
-                            className={
-                              (book.available_copies ?? 0) > 0
-                                ? 'bg-green-500'
-                                : 'bg-red-500'
-                            }
-                          >
+                          <Status tone={(book.available_copies ?? 0) > 0 ? 'good' : 'bad'} className="tabular-nums">
                             {book.available_copies}/{book.total_copies}
-                          </Badge>
+                          </Status>
                         </TableCell>
                         <TableCell>{book.location || 'Main Library'}</TableCell>
                         <TableCell className="text-right">
                           <Button
                             size="sm"
+                            onClick={() => void requestService('Request', book.id)}
                             disabled={book.available_copies === 0}
                           >
                             Request
@@ -302,9 +313,9 @@ export const StudentLibraryTab: React.FC<StudentLibraryTabProps> = ({ studentId 
                                   </Badge>
                                 </div>
                               )}
-                              {overdue && (issue.late_fee ?? 0) > 0 && (
+                              {feeOf(issue.id) > 0 && (
                                 <div className="mt-1 text-xs text-red-500">
-                                  Late fee: ₹{issue.late_fee}
+                                  Late fee: ₹{feeOf(issue.id)}
                                 </div>
                               )}
                             </td>
@@ -334,18 +345,11 @@ export const StudentLibraryTab: React.FC<StudentLibraryTabProps> = ({ studentId 
                             </td>
                             <td className="linear-td hidden lg:table-cell">
                               {overdue ? (
-                                <Badge
-                                  variant="destructive"
-                                  className="flex items-center gap-1"
-                                >
-                                  <AlertCircle className="h-3 w-3" />
-                                  Overdue
-                                </Badge>
+                                <Status tone="bad">Overdue</Status>
                               ) : (
-                                <Badge className="flex items-center gap-1 bg-green-500">
-                                  <Clock className="h-3 w-3" />
+                                <Status tone="good">
                                   {daysRemaining} days left
-                                </Badge>
+                                </Status>
                               )}
                             </td>
                             <td className="linear-td">
@@ -353,12 +357,13 @@ export const StudentLibraryTab: React.FC<StudentLibraryTabProps> = ({ studentId 
                                 <Button
                                   size="sm"
                                   variant="outline"
+                                  onClick={() => void requestService('Renew', issue.id)}
                                   disabled={(issue.renewed_count ?? 0) >= 2}
                                 >
                                   <RefreshCw className="mr-1 h-4 w-4" />
                                   Renew
                                 </Button>
-                                <Button size="sm">
+                                <Button size="sm" onClick={() => void requestService('Return', issue.id)}>
                                   <RotateCcw className="mr-1 h-4 w-4" />
                                   Return
                                 </Button>

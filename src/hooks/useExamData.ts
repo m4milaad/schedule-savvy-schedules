@@ -1,10 +1,12 @@
 
 import { useState, useEffect } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/supabase/api";
 import { useToast } from "@/hooks/use-toast";
 import { CourseTeacher, ExamScheduleItem, Holiday } from "@/types/examSchedule";
+import { fetchAllPages } from "@/lib/fetchAllPages";
 import { getCachedData, isOnline, setCachedData, DEFAULT_TTL } from "@/lib/offlineCache";
 import logger from '@/lib/logger';
+import { getErrorMessage } from '@/lib/utils';
 
 export const useExamData = () => {
   const [courseTeachers, setCourseTeachers] = useState<CourseTeacher[]>([]);
@@ -35,7 +37,7 @@ export const useExamData = () => {
 
     try {
       // Get courses data - courses are independent, teachers are optional
-      const { data: coursesData, error: coursesError } = await supabase
+      const { data: coursesData, error: coursesError } = await api
         .from('courses')
         .select(`
           course_id,
@@ -61,7 +63,7 @@ export const useExamData = () => {
         dept_name: course.departments?.dept_name || 'Unknown',
         semester: course.semester || 1,
         program_type: course.program_type || 'B.Tech',
-        gap_days: course.gap_days || 2,
+        gap_days: course.gap_days ?? 2,
         course_id: course.course_id,
         teacher_id: '' // No teacher assigned yet
       }));
@@ -74,7 +76,7 @@ export const useExamData = () => {
       if (cached) {
         setCourseTeachers(cached.data);
         toast({
-          title: 'Offline Mode',
+          variant: 'info', title: 'Offline Mode',
           description: 'Showing last synced course data',
         });
         return cached.data;
@@ -102,7 +104,7 @@ export const useExamData = () => {
     }
 
     try {
-      const { data, error } = await supabase
+      const { data, error } = await api
         .from('holidays')
         .select('*')
         .order('holiday_date', { ascending: true });
@@ -128,7 +130,7 @@ export const useExamData = () => {
         setHolidaysData(cached.data);
         setHolidays(cached.data.map((holiday) => new Date(holiday.holiday_date)));
         toast({
-          title: 'Offline Mode',
+          variant: 'info', title: 'Offline Mode',
           description: 'Showing last synced holiday data',
         });
         return cached.data;
@@ -158,7 +160,9 @@ export const useExamData = () => {
         }
       }
 
-      const { data, error } = await supabase.rpc('get_exam_schedule_data');
+      const { data, error } = await api.rpc('get_exam_schedule_data') as {
+        data: { course_code: string; exam_date: string; venue_name: string; start_time: string | null; end_time: string | null }[] | null; error: Error | null;
+      };
 
       if (error) throw error;
 
@@ -167,7 +171,7 @@ export const useExamData = () => {
         const courseCodes = data.map(item => item.course_code);
         
         // Fetch courses with their IDs
-        const { data: coursesData } = await supabase
+        const { data: coursesData } = await api
           .from('courses')
           .select('course_id, course_code')
           .in('course_code', courseCodes);
@@ -180,21 +184,13 @@ export const useExamData = () => {
         // Get all course IDs
         const courseIds = Array.from(courseCodeToId.values());
 
-        // Enrollments with their students, in pages: the API returns at most 1000 rows per request.
-        const PAGE = 1000;
-        const enrollmentsData = [];
-        for (let from = 0; ; from += PAGE) {
-          const { data: page, error: pageError } = await supabase
-            .from('student_enrollments')
-            .select('course_id, students(student_id, student_name, student_enrollment_no, abc_id)')
-            .in('course_id', courseIds)
-            .eq('is_active', true)
-            .order('id')
-            .range(from, from + PAGE - 1);
-          if (pageError) throw pageError;
-          enrollmentsData.push(...page);
-          if (page.length < PAGE) break;
-        }
+        const enrollmentsData = await fetchAllPages((from, to) => api
+          .from('student_enrollments')
+          .select('course_id, students(student_id, student_name, student_enrollment_no, abc_id)')
+          .in('course_id', courseIds)
+          .eq('is_active', true)
+          .order('id')
+          .range(from, to));
 
         // Group enrollments by course_id with student details
         const enrollmentsByCourse = new Map<string, { student_id: string; student_name: string; student_enrollment_no: string; abc_id?: string }[]>();
@@ -229,13 +225,13 @@ export const useExamData = () => {
             teacher_name: "TBD",
             exam_date: item.exam_date,
             day_of_week: new Date(item.exam_date).toLocaleDateString("en-US", { weekday: "long" }),
-            time_slot: "9:00 AM - 12:00 PM",
+            start_time: item.start_time?.slice(0, 5),
+            end_time: item.end_time?.slice(0, 5),
             semester: 1,
             program_type: "B.Tech",
             date: new Date(item.exam_date),
             courseCode: item.course_code,
             dayOfWeek: new Date(item.exam_date).toLocaleDateString("en-US", { weekday: "long" }),
-            timeSlot: "9:00 AM - 12:00 PM",
             gap_days: 2,
             is_first_paper: false,
             venue_name: item.venue_name,
@@ -258,11 +254,6 @@ export const useExamData = () => {
         setIsScheduleGenerated(true);
         await setCachedData(LAST_SCHEDULE_CACHE_KEY, scheduleItems);
 
-        toast({
-          title: "Schedule Loaded",
-          description: `Loaded last generated schedule with ${scheduleItems.length} exams`,
-        });
-
         return scheduleItems;
       }
     } catch (error) {
@@ -272,7 +263,7 @@ export const useExamData = () => {
         setGeneratedSchedule(hydrated);
         setIsScheduleGenerated(hydrated.length > 0);
         toast({
-          title: 'Offline Mode',
+          variant: 'info', title: 'Offline Mode',
           description: 'Showing last synced exam schedule',
         });
         return hydrated;
@@ -284,10 +275,13 @@ export const useExamData = () => {
     }
   };
 
-  const updateCourseGap = (courseId: string, newGap: number) => {
+  const updateCourseGap = async (courseId: string, newGap: number) => {
     try {
-      // For now, we'll just update the local state
-      // In a real implementation, you'd want to store gap days in the database
+      const { data, error } = await api.from('courses')
+        .update({ gap_days: newGap }).eq('course_id', courseId).select('course_id');
+      if (error) throw error;
+      // Row rules can match nothing without reporting an error.
+      if (!data.length) throw new Error('Course was not updated');
       setCourseTeachers(prev =>
         prev.map(ct => ct.id === courseId ? { ...ct, gap_days: newGap } : ct)
       );
@@ -308,7 +302,7 @@ export const useExamData = () => {
 
   const saveScheduleToDatabase = async (schedule: ExamScheduleItem[]) => {
     try {
-      const sessionResult = await supabase
+      const sessionResult = await api
         .from('sessions')
         .select('session_id')
         .eq('session_name', 'Current Session')
@@ -319,7 +313,7 @@ export const useExamData = () => {
       if (sessionError) throw sessionError;
 
       if (!sessionData) {
-        const { data: newSession, error: newSessionError } = await supabase
+        const { data: newSession, error: newSessionError } = await api
           .from('sessions')
           .insert({
             session_name: 'Current Session',
@@ -332,7 +326,7 @@ export const useExamData = () => {
         sessionData = newSession;
       }
 
-      const venueResult = await supabase
+      const venueResult = await api
         .from('venues')
         .select('venue_id')
         .eq('venue_name', 'Main Hall')
@@ -343,7 +337,7 @@ export const useExamData = () => {
       if (venueError) throw venueError;
 
       if (!venueData) {
-        const { data: newVenue, error: newVenueError } = await supabase
+        const { data: newVenue, error: newVenueError } = await api
           .from('venues')
           .insert({
             venue_name: 'Main Hall',
@@ -357,10 +351,10 @@ export const useExamData = () => {
       }
 
       // One transaction that only touches exams that changed, so students are notified only about real changes.
-      const { data: skippedCourses, error: saveError } = await supabase.rpc('save_datesheet', {
+      const { data: skippedCourses, error: saveError } = await api.rpc('save_datesheet', {
         p_session_id: sessionData.session_id,
         p_venue_id: venueData.venue_id,
-        p_exams: schedule.map(({ course_code, exam_date }) => ({ course_code, exam_date })),
+        p_exams: schedule.map(({ course_code, exam_date, start_time, end_time }) => ({ course_code, exam_date, start_time, end_time })),
       });
       if (saveError) throw saveError;
 
@@ -381,7 +375,7 @@ export const useExamData = () => {
       logger.error("Error saving schedule:", error);
       toast({
         title: "Error",
-        description: "Failed to save exam schedule",
+        description: getErrorMessage(error) || "Failed to save exam schedule",
         variant: "destructive",
       });
     }

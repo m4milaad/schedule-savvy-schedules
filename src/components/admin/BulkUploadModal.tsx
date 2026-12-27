@@ -65,7 +65,7 @@ const BulkUploadModal = ({ isOpen, onClose, type, onUpload }: BulkUploadModalPro
 
   const downloadTemplate = async () => {
     const template = getTemplate();
-    const workbook = createWorkbook();
+    const workbook = await createWorkbook();
     addWorksheetFromJson<Record<string, unknown>>(workbook, type, template);
     await downloadWorkbook(workbook, `${type}_template.xlsx`);
   };
@@ -105,7 +105,7 @@ const BulkUploadModal = ({ isOpen, onClose, type, onUpload }: BulkUploadModalPro
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[100] backdrop-blur-sm">
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[100]">
       <Card className="w-full max-w-md mx-4">
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle>Bulk Upload {type.charAt(0).toUpperCase() + type.slice(1)}</CardTitle>
@@ -131,14 +131,14 @@ const BulkUploadModal = ({ isOpen, onClose, type, onUpload }: BulkUploadModalPro
             <Input
               id="file-upload"
               type="file"
-              accept=".xlsx,.xls,.csv"
+              accept=".xlsx"
               onChange={handleFileChange}
               className="mt-2"
             />
           </div>
 
           {file && (
-            <div className="text-sm text-gray-600">
+            <div className="text-sm text-muted-foreground">
               Selected: {file.name}
             </div>
           )}

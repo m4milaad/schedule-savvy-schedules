@@ -5,9 +5,12 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/supabase/api";
 import { Eye, EyeOff } from 'lucide-react';
 import { customBackground, isHexColor } from '@/lib/adminBackground';
+import { PASSWORD_MINIMUM } from '@/lib/passwordPolicy';
+import { MyData } from '@/components/MyData';
+import { useAuth } from "@/hooks/useAuth";
 import { PasswordStrengthChecker } from '@/components/PasswordStrengthChecker';
 import { BackgroundSwatches } from './BackgroundSwatches';
 import { cn } from '@/lib/utils';
@@ -74,7 +77,7 @@ export const Field = ({ id, label, className, children }: { id: string; label: R
 export const optional = <span className="font-normal text-muted-foreground">(optional)</span>;
 
 const isPasswordStrong = (password: string) =>
-  password.length >= 8 &&
+  password.length >= PASSWORD_MINIMUM &&
   /[A-Z]/.test(password) &&
   /[a-z]/.test(password) &&
   /[0-9]/.test(password) &&
@@ -117,7 +120,7 @@ export const BackgroundPicker = ({ value, onChange, disabled }: {
 };
 
 /** Changes the signed-in user's password after checking the current one. */
-export const PasswordSection = () => {
+export const PasswordSection = ({ canClose = false }: { canClose?: boolean }) => {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -135,14 +138,14 @@ export const PasswordSection = () => {
 
     setPasswordLoading(true);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await api.auth.getUser();
       if (!user?.email) throw new Error('User not found');
 
       // Verify the current password before changing it.
-      const { error: signInError } = await supabase.auth.signInWithPassword({ email: user.email, password: currentPassword });
+      const { error: signInError } = await api.auth.signInWithPassword({ email: user.email, password: currentPassword });
       if (signInError) return fail("Current password is incorrect");
 
-      const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
+      const { error: updateError } = await api.auth.updateUser({ password: newPassword });
       if (updateError) throw updateError;
 
       toast({ title: "Saved", description: "Password updated" });
@@ -158,6 +161,7 @@ export const PasswordSection = () => {
   };
 
   return (
+    <>
     <Section title="Password" description="You'll need your current password to set a new one.">
       <form onSubmit={handlePasswordSubmit} className="flex flex-col gap-4">
         <PasswordInput id="currentPassword" label="Current password" value={currentPassword} onChange={setCurrentPassword} />
@@ -181,6 +185,10 @@ export const PasswordSection = () => {
         </Button>
       </form>
     </Section>
+    <Section title="Your data" description="Download a copy of what Acadex holds about you.">
+      <MyData canClose={canClose} />
+    </Section>
+    </>
   );
 };
 
@@ -204,7 +212,7 @@ export const AdminProfileTab: React.FC<{ onBackgroundChange?: (color: string | n
 
   const loadDepartments = async () => {
     try {
-      const { data, error } = await supabase.from('departments').select('*').order('dept_name');
+      const { data, error } = await api.from('departments').select('*').order('dept_name');
       if (error) throw error;
       setDepartments(data || []);
     } catch (error) {
@@ -214,10 +222,10 @@ export const AdminProfileTab: React.FC<{ onBackgroundChange?: (color: string | n
 
   const loadProfile = async () => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await api.auth.getUser();
       if (!user) return;
 
-      const { data: profileData, error } = await supabase
+      const { data: profileData, error } = await api
         .from('profiles')
         .select('*')
         .eq('user_id', user.id)
@@ -247,16 +255,15 @@ export const AdminProfileTab: React.FC<{ onBackgroundChange?: (color: string | n
     setSaving(true);
 
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await api.auth.getUser();
       if (!user) return;
 
-      const { error } = await supabase
+      const { error } = await api
         .from('profiles')
         .update({
           full_name: formData.full_name,
           email: formData.email,
           contact_no: formData.contact_no || null,
-          updated_at: new Date().toISOString(),
         })
         .eq('user_id', user.id);
 
@@ -281,11 +288,11 @@ export const AdminProfileTab: React.FC<{ onBackgroundChange?: (color: string | n
     onBackgroundChange?.(color);
     setSavingBackground(true);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await api.auth.getUser();
       if (!user) throw new Error('Not signed in');
-      const { error } = await supabase
+      const { error } = await api
         .from('profiles')
-        .update({ theme_color: color, updated_at: new Date().toISOString() })
+        .update({ theme_color: color })
         .eq('user_id', user.id);
       if (error) throw error;
     } catch (error: unknown) {

@@ -1,3 +1,4 @@
+import { FilePreview } from '@/components/FilePreview';
 import React, { useState, useEffect } from 'react';
 import { TabLoader } from '@/components/ui/loading-screen';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -6,7 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { supabase } from '@/integrations/supabase/client';
+import { api, storedFile } from '@/integrations/supabase/api';
 import { useToast } from '@/hooks/use-toast';
 import { Search, Download, Eye, Bookmark, BookmarkCheck, FileText, Video, Presentation, File } from 'lucide-react';
 import { format } from 'date-fns';
@@ -39,13 +40,16 @@ export const StudentResourcesTab: React.FC<StudentResourcesTabProps> = ({ studen
 
   useEffect(() => {
     loadData();
+    const sync=()=>void loadData();
+    window.addEventListener("acadex:Resource", sync);
+    return ()=>window.removeEventListener("acadex:Resource",sync);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [studentId]);
 
   const loadData = async () => {
     try {
       // Get enrolled courses
-      const { data: enrollments } = await supabase
+      const { data: enrollments } = await api
         .from('student_enrollments')
         .select('course_id, courses:course_id (course_code)')
         .eq('student_id', studentId)
@@ -66,7 +70,7 @@ export const StudentResourcesTab: React.FC<StudentResourcesTabProps> = ({ studen
       }
 
       // Get resources for enrolled courses
-      const { data: resourcesData, error } = await supabase
+      const { data: resourcesData, error } = await api
         .from('resources')
         .select(`
           *,
@@ -79,7 +83,7 @@ export const StudentResourcesTab: React.FC<StudentResourcesTabProps> = ({ studen
       if (error) throw error;
 
       // Get bookmarks
-      const { data: bookmarks } = await supabase
+      const { data: bookmarks } = await api
         .from('resource_bookmarks')
         .select('resource_id')
         .eq('student_id', studentId);
@@ -111,7 +115,7 @@ export const StudentResourcesTab: React.FC<StudentResourcesTabProps> = ({ studen
 
     try {
       if (isCurrentlyBookmarked) {
-        await supabase
+        await api
           .from('resource_bookmarks')
           .delete()
           .eq('student_id', studentId)
@@ -123,7 +127,7 @@ export const StudentResourcesTab: React.FC<StudentResourcesTabProps> = ({ studen
           return newSet;
         });
       } else {
-        await supabase
+        await api
           .from('resource_bookmarks')
           .insert({ student_id: studentId, resource_id: resourceId });
 
@@ -149,16 +153,6 @@ export const StudentResourcesTab: React.FC<StudentResourcesTabProps> = ({ studen
       case 'presentation': return <Presentation className="h-4 w-4" />;
       case 'document': return <FileText className="h-4 w-4" />;
       default: return <File className="h-4 w-4" />;
-    }
-  };
-
-  const getTypeBadgeColor = (type: string) => {
-    switch (type?.toLowerCase()) {
-      case 'video': return 'bg-red-500';
-      case 'presentation': return 'bg-orange-500';
-      case 'document': return 'bg-blue-500';
-      case 'lecture_notes': return 'bg-green-500';
-      default: return 'bg-muted';
     }
   };
 
@@ -196,7 +190,6 @@ export const StudentResourcesTab: React.FC<StudentResourcesTabProps> = ({ studen
           <CardHeader className="linear-toolbar flex flex-col gap-3">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <div className="linear-kicker">Resources</div>
                 <CardTitle className="text-base font-semibold">
                   Study Materials
                 </CardTitle>
@@ -230,16 +223,16 @@ export const StudentResourcesTab: React.FC<StudentResourcesTabProps> = ({ studen
                   </span>
                 </span>
               </div>
-              <TabsList className="bg-muted/40 rounded-full h-9 px-1 py-1 w-full sm:w-auto">
+              <TabsList className="bg-muted/40 rounded-md h-9 px-1 py-1 w-full sm:w-auto">
                 <TabsTrigger
                   value="all"
-                  className="rounded-full px-3 py-1 text-xs sm:text-sm data-[state=active]:bg-background data-[state=active]:shadow-sm flex-1 sm:flex-none"
+                  className="rounded-md px-3 py-1 text-xs sm:text-sm data-[state=active]:bg-background data-[state=active]:shadow-sm flex-1 sm:flex-none"
                 >
                   All Resources ({resources.length})
                 </TabsTrigger>
                 <TabsTrigger
                   value="bookmarked"
-                  className="rounded-full px-3 py-1 text-xs sm:text-sm data-[state=active]:bg-background data-[state=active]:shadow-sm flex-1 sm:flex-none"
+                  className="rounded-md px-3 py-1 text-xs sm:text-sm data-[state=active]:bg-background data-[state=active]:shadow-sm flex-1 sm:flex-none"
                 >
                   Bookmarked ({bookmarkedResources.length})
                 </TabsTrigger>
@@ -323,8 +316,8 @@ export const StudentResourcesTab: React.FC<StudentResourcesTabProps> = ({ studen
                             </div>
                           </td>
                           <td className="linear-td hidden md:table-cell">
-                            <Badge className={getTypeBadgeColor(resource.resource_type)}>
-                              {resource.resource_type}
+                            <Badge variant="outline" className="capitalize">
+                              {resource.resource_type?.replace('_', ' ')}
                             </Badge>
                           </td>
                           <td className="linear-td hidden lg:table-cell">
@@ -351,13 +344,14 @@ export const StudentResourcesTab: React.FC<StudentResourcesTabProps> = ({ studen
                               </Button>
                               {resource.file_url && (
                                 <>
+                                  {storedFile(resource.file_url) ? <FilePreview icon url={resource.file_url}/> :
                                   <Button 
                                     variant="ghost" 
                                     size="icon"
                                     onClick={() => window.open(resource.file_url ?? undefined, '_blank')}
                                   >
                                     <Eye className="h-4 w-4" />
-                                  </Button>
+                                  </Button>}
                                   <Button 
                                     variant="ghost" 
                                     size="icon"
@@ -417,8 +411,8 @@ export const StudentResourcesTab: React.FC<StudentResourcesTabProps> = ({ studen
                             </div>
                           </td>
                           <td className="linear-td hidden md:table-cell">
-                            <Badge className={getTypeBadgeColor(resource.resource_type)}>
-                              {resource.resource_type}
+                            <Badge variant="outline" className="capitalize">
+                              {resource.resource_type?.replace('_', ' ')}
                             </Badge>
                           </td>
                           <td className="linear-td hidden lg:table-cell">
@@ -445,13 +439,14 @@ export const StudentResourcesTab: React.FC<StudentResourcesTabProps> = ({ studen
                               </Button>
                               {resource.file_url && (
                                 <>
+                                  {storedFile(resource.file_url) ? <FilePreview icon url={resource.file_url}/> :
                                   <Button 
                                     variant="ghost" 
                                     size="icon"
                                     onClick={() => window.open(resource.file_url ?? undefined, '_blank')}
                                   >
                                     <Eye className="h-4 w-4" />
-                                  </Button>
+                                  </Button>}
                                   <Button 
                                     variant="ghost" 
                                     size="icon"

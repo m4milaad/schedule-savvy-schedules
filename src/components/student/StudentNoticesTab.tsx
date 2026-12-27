@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { Status } from '@/components/ui/status';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { supabase } from '@/integrations/supabase/client';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { api } from '@/integrations/supabase/api';
 import { useToast } from '@/hooks/use-toast';
-import { Bell, Search, Eye, Download, AlertCircle, AlertTriangle, Info, CheckCircle } from 'lucide-react';
+import { Search, Eye, AlertCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import { TabLoader } from '@/components/ui/loading-screen';
 import logger from '@/lib/logger';
@@ -53,12 +53,15 @@ export const StudentNoticesTab: React.FC<StudentNoticesTabProps> = ({ studentId,
 
   useEffect(() => {
     loadNotices();
+    const sync=()=>void loadNotices();
+    window.addEventListener("acadex:Notice", sync);
+    return ()=>window.removeEventListener("acadex:Notice",sync);
   }, [studentId, studentDeptId]);
 
   const loadNotices = async () => {
     try {
       // First get student's enrolled courses
-      const { data: enrollments } = await supabase
+      const { data: enrollments } = await api
         .from('student_enrollments')
         .select('course_id')
         .eq('student_id', studentId)
@@ -67,7 +70,7 @@ export const StudentNoticesTab: React.FC<StudentNoticesTabProps> = ({ studentId,
       const enrolledCourseIds = (enrollments || []).map(e => e.course_id);
 
       // Load notices with filtering
-      const { data: noticesData, error } = await supabase
+      const { data: noticesData, error } = await api
         .from('notices')
         .select(`
           *,
@@ -110,7 +113,7 @@ export const StudentNoticesTab: React.FC<StudentNoticesTabProps> = ({ studentId,
       });
 
       // Load read status
-      const { data: readsData } = await supabase
+      const { data: readsData } = await api
         .from('student_notice_reads')
         .select('notice_id')
         .eq('student_id', studentId);
@@ -122,7 +125,7 @@ export const StudentNoticesTab: React.FC<StudentNoticesTabProps> = ({ studentId,
       const teacherIds = [...new Set(filteredNotices.map(n => n.teacher_id).filter((id): id is string => !!id))];
       const teacherCourseMap = new Map<string, string>();
       if (teacherIds.length > 0) {
-        const { data: tcData } = await supabase
+        const { data: tcData } = await api
           .from('teacher_courses')
           .select('teacher_id, courses:course_id (course_code)')
           .in('teacher_id', teacherIds);
@@ -161,12 +164,12 @@ export const StudentNoticesTab: React.FC<StudentNoticesTabProps> = ({ studentId,
     if (readNotices.has(noticeId)) return;
 
     try {
-      await supabase
+      await api
         .from('student_notice_reads')
         .insert({ student_id: studentId, notice_id: noticeId });
 
       // Update views count
-      await supabase
+      await api
         .from('notices')
         .update({ views_count: notices.find(n => n.id === noticeId)?.views_count || 0 + 1 })
         .eq('id', noticeId);
@@ -186,11 +189,11 @@ export const StudentNoticesTab: React.FC<StudentNoticesTabProps> = ({ studentId,
   const getPriorityBadge = (priority: string) => {
     switch (priority?.toLowerCase()) {
       case 'urgent':
-        return <Badge variant="destructive" className="flex items-center gap-1"><AlertCircle className="h-3 w-3" /> Urgent</Badge>;
+        return <Status tone="bad">Urgent</Status>;
       case 'important':
-        return <Badge className="bg-yellow-500 flex items-center gap-1"><AlertTriangle className="h-3 w-3" /> Important</Badge>;
+        return <Status tone="wait">Important</Status>;
       default:
-        return <Badge variant="outline" className="flex items-center gap-1"><Info className="h-3 w-3" /> Normal</Badge>;
+        return <Status tone="none">Normal</Status>;
     }
   };
 
@@ -217,7 +220,6 @@ export const StudentNoticesTab: React.FC<StudentNoticesTabProps> = ({ studentId,
         <CardHeader className="linear-toolbar flex flex-col gap-3">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <div className="linear-kicker">Announcements</div>
               <CardTitle className="text-base font-semibold">
                 Notices
               </CardTitle>
@@ -346,18 +348,15 @@ export const StudentNoticesTab: React.FC<StudentNoticesTabProps> = ({ studentId,
 
       {/* Notice Detail Dialog */}
       <Dialog open={!!selectedNotice} onOpenChange={() => setSelectedNotice(null)}>
-        <DialogContent className="max-w-3xl p-0 gap-0 overflow-hidden rounded-2xl border-white/10 bg-gradient-to-br from-white/10 to-white/5 dark:from-black/40 dark:to-black/20 backdrop-blur-3xl shadow-[0_8px_32px_0_rgba(0,0,0,0.37)]">
+        <DialogContent className="max-w-3xl p-0 gap-0 overflow-hidden">
           {/* Header Section with Glass Effect */}
-          <div className="relative px-6 py-5 border-b border-white/10 bg-gradient-to-b from-white/5 to-transparent backdrop-blur-xl">
+          <div className="relative px-6 py-5 border-b">
             <div className="flex items-start justify-between gap-4">
               <div className="flex-1 space-y-3">
                 <div className="flex items-center gap-2">
                   {selectedNotice && getPriorityBadge(selectedNotice.priority)}
                   {selectedNotice?.isRead && (
-                    <Badge variant="outline" className="bg-green-500/20 text-green-400 border-green-500/30 backdrop-blur-sm">
-                      <CheckCircle className="h-3 w-3 mr-1" />
-                      Read
-                    </Badge>
+                    <Status tone="good">Read</Status>
                   )}
                 </div>
                 <h2 className="text-xl font-semibold leading-tight pr-8 text-foreground">
@@ -365,7 +364,7 @@ export const StudentNoticesTab: React.FC<StudentNoticesTabProps> = ({ studentId,
                 </h2>
                 <div className="flex items-center gap-3 text-sm">
                     <div className="flex items-center gap-2">
-                      <div className="h-8 w-8 rounded-full bg-primary/20 backdrop-blur-sm flex items-center justify-center ring-1 ring-white/20">
+                      <div className="h-8 w-8 rounded-full bg-primary/20 flex items-center justify-center">
                         <span className="text-xs font-medium text-primary">
                           {(selectedNotice?.teacher?.full_name || 'Admin').charAt(0).toUpperCase()}
                         </span>
@@ -390,7 +389,7 @@ export const StudentNoticesTab: React.FC<StudentNoticesTabProps> = ({ studentId,
           </div>
 
           {/* Content Section with Glass Background */}
-          <div className="px-6 py-6 bg-white/5 dark:bg-black/10 backdrop-blur-sm">
+          <div className="px-6 py-6">
             <div className="prose prose-sm dark:prose-invert max-w-none">
               <div className="text-[15px] leading-relaxed whitespace-pre-wrap text-foreground/90">
                 {selectedNotice?.content}
@@ -400,7 +399,7 @@ export const StudentNoticesTab: React.FC<StudentNoticesTabProps> = ({ studentId,
 
           {/* Footer Section with Glass Effect */}
           {selectedNotice?.expiry_date && (
-            <div className="px-6 py-4 bg-white/5 dark:bg-black/10 backdrop-blur-md border-t border-white/10">
+            <div className="border-t px-6 py-4">
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <AlertCircle className="h-4 w-4" />
                 <span>

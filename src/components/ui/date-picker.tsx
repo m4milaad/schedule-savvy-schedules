@@ -6,6 +6,9 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 interface DatePickerProps {
+  id?: string;
+  /** Earliest day that can be picked. */
+  min?: Date;
   date?: Date;
   onDateChange?: (date: Date | undefined) => void;
   placeholder?: string;
@@ -15,6 +18,8 @@ interface DatePickerProps {
 }
 
 export function DatePicker({
+  id,
+  min,
   date,
   onDateChange,
   placeholder = "Pick a date",
@@ -29,15 +34,16 @@ export function DatePicker({
     <Popover>
       <PopoverTrigger asChild>
         <Button
+          id={id}
           variant="outline"
           disabled={disabled}
           className={cn(
             // Match <Input> exactly
-            "flex h-10 w-full rounded-md border border-border/50",
-            "bg-white/60 dark:bg-black/40 backdrop-blur-sm",
+            "flex h-10 w-full rounded-md border border-input",
+            "bg-card",
             "px-3 py-2 text-sm font-normal",
             "justify-start text-left",
-            "hover:border-ring/50 hover:bg-white/60 dark:hover:bg-black/40",
+            "hover:border-ring/50 hover:bg-card",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
             "transition-all duration-200",
             !date && "text-muted-foreground",
@@ -54,7 +60,7 @@ export function DatePicker({
           selected={date}
           onSelect={onDateChange}
           initialFocus
-          disabled={(d) => disablePastDates ? d < today : d < new Date("1900-01-01")}
+          disabled={(d) => d < (min ?? (disablePastDates ? today : new Date("1900-01-01")))}
         />
       </PopoverContent>
     </Popover>

@@ -8,16 +8,8 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { useTheme } from "@/components/ThemeProvider"
 
-export function ThemeToggle({ minimal = false }: { minimal?: boolean }) {
-  const { setTheme, theme } = useTheme()
-
-  const buttonClass = minimal 
-    ? "h-9 w-9 border-border/40 hover:bg-muted/50 bg-transparent"
-    : "relative overflow-hidden bg-white/20 border-white/30 backdrop-blur-sm hover:bg-white/30 group";
-
-  const iconClass = minimal
-    ? "h-4 w-4"
-    : "h-[1.2rem] w-[1.2rem]";
+export function ThemeToggle() {
+  const { setTheme } = useTheme()
 
   return (
     <DropdownMenu>
@@ -25,10 +17,10 @@ export function ThemeToggle({ minimal = false }: { minimal?: boolean }) {
         <Button 
           variant="outline" 
           size="icon"
-          className={buttonClass}
+          className="h-9 w-9 border-border/40 bg-transparent hover:bg-muted/50"
         >
-          <Sun className={`${iconClass} rotate-0 scale-100 transition-all duration-500 dark:-rotate-90 dark:scale-0 ${!minimal && 'group-hover:rotate-12'}`} />
-          <Moon className={`absolute ${iconClass} rotate-90 scale-0 transition-all duration-500 dark:rotate-0 dark:scale-100 ${!minimal && 'group-hover:-rotate-12'}`} />
+          <Sun className="h-4 w-4 rotate-0 scale-100 transition-all duration-500 dark:-rotate-90 dark:scale-0" />
+          <Moon className="absolute h-4 w-4 rotate-90 scale-0 transition-all duration-500 dark:rotate-0 dark:scale-100" />
           <span className="sr-only">Toggle theme</span>
         </Button>
       </DropdownMenuTrigger>

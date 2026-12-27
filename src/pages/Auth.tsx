@@ -1,3 +1,4 @@
+import { PASSWORD_MINIMUM } from '@/lib/passwordPolicy';
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { Link, useNavigate } from "react-router-dom";
 import { LegalLinks } from "@/components/LegalLinks";
@@ -9,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/integrations/supabase/api';
 import { useToast } from '@/hooks/use-toast';
 import { PasswordStrengthChecker } from '@/components/PasswordStrengthChecker';
 import logger from '@/lib/logger';
@@ -70,11 +71,11 @@ const Auth = () => {
         case 'department_admin':
           navigate('/admin-dashboard', { replace: true });
           break;
-        case 'teacher':
-          navigate('/teacher-dashboard', { replace: true });
-          break;
         case 'hod':
           navigate('/hod-dashboard', { replace: true });
+          break;
+        case 'teacher':
+          navigate('/teacher-dashboard', { replace: true });
           break;
         default:
           navigate('/student-dashboard', { replace: true });
@@ -85,7 +86,7 @@ const Auth = () => {
   const loadDepartments = async () => {
     setLoadingDepartments(true);
     try {
-      const { data, error } = await supabase
+      const { data, error } = await api
         .from('departments')
         .select('dept_id, dept_name')
         .order('dept_name');
@@ -113,7 +114,7 @@ const Auth = () => {
     }
     setLoading(true);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(resetEmail, {
+      const { error } = await api.auth.resetPasswordForEmail(resetEmail, {
         redirectTo: `${getAppBaseUrl()}/reset-password`,
       });
       if (error) throw error;
@@ -140,8 +141,8 @@ const Auth = () => {
           toast({ title: "Error", description: "Passwords do not match", variant: "destructive" });
           return;
         }
-        if (password.length < 8) {
-          toast({ title: "Error", description: "Password must be at least 8 characters long", variant: "destructive" });
+        if (password.length < PASSWORD_MINIMUM) {
+          toast({ title: "Error", description: `Password must be at least ${PASSWORD_MINIMUM} characters long`, variant: "destructive" });
           return;
         }
         const hasUpperCase = /[A-Z]/.test(password);

@@ -41,6 +41,7 @@ BEGIN
   ASSERT NOT EXISTS (SELECT 1 FROM students WHERE student_id = p[3]), 'an HOD must not stay in the student list';
   INSERT INTO courses (course_code, course_name, dept_id) VALUES ('ZZ-1', 'Test', a) RETURNING course_id INTO c;
   INSERT INTO student_enrollments (student_id, course_id, is_active) VALUES (p[2], c, true);
+  INSERT INTO teacher_courses (teacher_id, course_id) VALUES (p[1], c);
 
   -- Leave: a teacher cannot approve their own, even while applying.
   PERFORM pg_temp.act(u[1]);

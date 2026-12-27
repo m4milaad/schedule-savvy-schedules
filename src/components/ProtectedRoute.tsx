@@ -29,14 +29,13 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
 
   if (allowedRoles.length > 0 && profile && !allowedRoles.includes(profile.user_type)) {
     // Redirect based on user role
+    if (profile.user_type === 'hod') return <Navigate to="/hod-dashboard" replace />;
     if (profile.user_type === 'student') {
       return <Navigate to="/student-dashboard" replace />;
     } else if (['admin', 'department_admin'].includes(profile.user_type)) {
       return <Navigate to="/admin-dashboard" replace />;
     } else if (profile.user_type === 'teacher') {
       return <Navigate to="/teacher-dashboard" replace />;
-    } else if (profile.user_type === 'hod') {
-      return <Navigate to="/hod-dashboard" replace />;
     }
     return <Navigate to="/" replace />;
   }

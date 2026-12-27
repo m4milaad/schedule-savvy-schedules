@@ -6,10 +6,11 @@ import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { UserProfile } from "@/hooks/useAuth";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/supabase/api";
 import { customBackground } from '@/lib/adminBackground';
 import { BackgroundPicker, Field, PasswordSection, Section, optional } from '@/components/admin/AdminProfileTab';
 import type { ProfileUpdateInput } from '@/lib/validation';
+import { PhotoSection } from './PhotoSection';
 import logger from '@/lib/logger';
 
 
@@ -38,6 +39,7 @@ export const StudentProfileTab: React.FC<StudentProfileTabProps> = ({ profile, d
     address: ''
   });
   const [background, setBackground] = useState(customBackground(profile.theme_color));
+  const [photo, setPhoto] = useState<string | null>(null);
   const [savingBackground, setSavingBackground] = useState(false);
 
   // Load student data and populate enrollment number from signup if available
@@ -54,9 +56,9 @@ export const StudentProfileTab: React.FC<StudentProfileTabProps> = ({ profile, d
 
   const loadStudentData = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await api
         .from('students')
-        .select('student_enrollment_no, abc_id, student_address, student_email, contact_no')
+        .select('student_enrollment_no, abc_id, student_address, student_email, contact_no, photo_url')
         .eq('student_id', profile.id)
         .maybeSingle();
 
@@ -66,6 +68,7 @@ export const StudentProfileTab: React.FC<StudentProfileTabProps> = ({ profile, d
       }
 
       if (data) {
+        setPhoto(data.photo_url);
         setFormData(prev => ({
           ...prev,
           student_enrollment_no: data.student_enrollment_no || '',
@@ -105,18 +108,9 @@ export const StudentProfileTab: React.FC<StudentProfileTabProps> = ({ profile, d
 
     setLoading(true);
     try {
-      // updateProfile toasts its own errors.
-      const { error } = await onUpdate({
-        full_name: formData.full_name,
-        email: formData.email,
-        dept_id: formData.dept_id || null,
-        semester: formData.semester,
-      });
-      if (error) return;
-
-      // If student, also update students table
+      // The student record goes first: saving the profile makes the dashboard read both again.
       if (profile.user_type === 'student' && profile.id) {
-        const { error: studentError } = await supabase
+        const { error: studentError } = await api
           .from('students')
           .update({
             student_enrollment_no: formData.student_enrollment_no,
@@ -129,13 +123,18 @@ export const StudentProfileTab: React.FC<StudentProfileTabProps> = ({ profile, d
 
         if (studentError) {
           logger.error('Error updating student data:', studentError);
-          toast({
-            title: "Warning",
-            description: "Profile updated but student details may not have saved",
-            variant: "destructive",
-          });
+          toast({ title: "Not saved", description: studentError.message, variant: "destructive" });
+          return;
         }
       }
+
+      // updateProfile toasts its own errors.
+      await onUpdate({
+        full_name: formData.full_name,
+        email: formData.email,
+        dept_id: formData.dept_id || null,
+        semester: formData.semester,
+      });
     } catch (error) {
       logger.error('Error updating profile:', error);
     } finally {
@@ -268,13 +267,15 @@ export const StudentProfileTab: React.FC<StudentProfileTabProps> = ({ profile, d
 
       <Separator />
 
+      {isStudent && <><PhotoSection studentId={profile.id} photo={photo} onChange={setPhoto} /><Separator /></>}
+
       <Section title="Background" description="The colour behind your dashboard. Only you see it.">
         <BackgroundPicker value={background} onChange={(c) => void saveBackground(c)} disabled={savingBackground} />
       </Section>
 
       <Separator />
 
-      <PasswordSection />
+      <PasswordSection canClose={isStudent} />
     </>
   );
 };

@@ -12,9 +12,6 @@ type StoredComponent = AwardComponent & { marks: number | null };
 
 export const PRESET_COMPONENTS = ['Test-1', 'Test-2', 'Assignment', 'Presentation', 'Attendance', 'Project', 'Field Trip', 'Viva', 'Quiz', 'Others'];
 
-/** Weightages must add up to this, so totals stay a percentage everywhere else in the app. */
-export const AWARD_TOTAL = 100;
-
 // The fixed scheme rows used before component_marks existed (and the default for a new course).
 const LEGACY: { name: string; column: string }[] = [
   { name: 'Test-1', column: 'test_1_marks' },
@@ -50,14 +47,20 @@ export function totalOf(scheme: AwardComponent[], scores: Scores): number | null
   return values.every((v): v is number => v != null) ? values.reduce((a: number, b) => a + (b ?? 0), 0) : null;
 }
 
-export function gradeOf(total: number | null): string | null {
+/** What the whole subject is out of, e.g. 80 or 100. */
+export const maxOf = (scheme: AwardComponent[]) => scheme.reduce((sum, c) => sum + (c.max || 0), 0);
+
+/** A student passes with at least half of the subject's total marks, however the parts went. */
+export const passed = (total: number, max: number) => total * 2 >= max;
+
+export function gradeOf(total: number | null, max: number): string | null {
   if (total == null) return null;
-  if (total >= 90) return 'A+';
-  if (total >= 80) return 'A';
-  if (total >= 70) return 'B+';
-  if (total >= 60) return 'B';
-  if (total >= 50) return 'C';
-  if (total >= 40) return 'D';
+  const percent = (total * 100) / max;
+  if (percent >= 90) return 'A+';
+  if (percent >= 80) return 'A';
+  if (percent >= 70) return 'B+';
+  if (percent >= 60) return 'B';
+  if (passed(total, max)) return 'C';
   return 'F';
 }
 

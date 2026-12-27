@@ -1,35 +1,37 @@
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/react";
-import { Toaster } from "@/components/ui/toaster";
-import { Toaster as Sonner } from "@/components/ui/sonner";
+import { Toaster } from "@/components/ui/sonner";
+import { ConfirmHost } from "@/components/ui/confirm";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import Auth from "./pages/Auth";
-import StudentDashboard from "./pages/StudentDashboard";
-import AdminDashboard from "./pages/AdminDashboard";
-import TeacherDashboard from "./pages/TeacherDashboard";
-import HodDashboard from "./pages/HodDashboard";
-import MobileSchedule from "./pages/MobileSchedule";
-import NotFound from "./pages/NotFound";
-import ManageAdmins from "./pages/ManageAdmins";
-import EmailVerified from "./pages/EmailVerified";
-import ResetPassword from "./pages/ResetPassword";
-import DepartmentAdminProfile from "./pages/DepartmentAdminProfile";
-import UpdatePassword from "./pages/UpdatePassword";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { AdminProtectedRoute } from "./components/AdminProtectedRoute";
-import { AuditLogsPage } from "@/pages/AuditLogsPage";
 import { OfflineIndicator } from "@/components/OfflineIndicator";
 import { SplashScreen } from "@/components/mobile/SplashScreen";
-import ChatbotAssistant from "@/pages/ChatbotAssistant";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { CookieConsentBanner, CONSENT_STORAGE_KEY } from "@/components/CookieConsentBanner";
+import { AdminShellSkeleton } from "@/components/admin/AdminPanel";
 import { LegalFooter } from "@/components/LegalLinks";
-import PrivacyPolicy from "./pages/PrivacyPolicy";
-import TermsAndConditions from "./pages/TermsAndConditions";
+
+// Sign-in loads at once; every other page loads when it is opened.
+const StudentDashboard = lazy(() => import("./pages/StudentDashboard"));
+const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
+const HodDashboard = lazy(() => import("./pages/HodDashboard"));
+const TeacherDashboard = lazy(() => import("./pages/TeacherDashboard"));
+const MobileSchedule = lazy(() => import("./pages/MobileSchedule"));
+const NotFound = lazy(() => import("./pages/NotFound"));
+const EmailVerified = lazy(() => import("./pages/EmailVerified"));
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
+const ChatbotAssistant = lazy(() => import("./pages/ChatbotAssistant"));
+const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
+const TermsAndConditions = lazy(() => import("./pages/TermsAndConditions"));
+
+/** While a page's own code arrives: a dashboard shows its placeholders, any other page just its background. */
+const PageWait = () => <div data-opening-wait>{/-dashboard/.test(window.location.pathname) && <AdminShellSkeleton />}</div>;
 
 // Check if running in Android WebView
 const isNativeApp = /Android.*wv/.test(navigator.userAgent);
@@ -88,8 +90,9 @@ const App = () => {
         <QueryClientProvider client={queryClient}>
           <TooltipProvider>
             <Toaster />
-            <Sonner />
+            <ConfirmHost />
             <BrowserRouter basename={routerBasename()}>
+            <Suspense fallback={<PageWait />}>
             <Routes>
               <Route path="/" element={<Auth />} />
               <Route path="/auth" element={<Navigate to="/" replace />} />
@@ -121,40 +124,13 @@ const App = () => {
                   </AdminProtectedRoute>
                 }
               />
-              <Route
-                path="/manage-admins"
-                element={
-                  <AdminProtectedRoute>
-                    <ManageAdmins />
-                  </AdminProtectedRoute>
-                }
-              />
-              <Route
-                path="/department-admin-profile"
-                element={
-                  <AdminProtectedRoute>
-                    <DepartmentAdminProfile />
-                  </AdminProtectedRoute>
-                }
-              />
-              <Route path="/admin-logs" element={
-                <AdminProtectedRoute>
-                  <AuditLogsPage />
-                </AdminProtectedRoute>
-              }
-              />
-              <Route 
-                path="/update-password" 
-                element={
-                  <ProtectedRoute allowedRoles={['student', 'admin', 'department_admin']}>
-                    <UpdatePassword />
-                  </ProtectedRoute>
-                } 
-              />
+              <Route path="/manage-admins" element={<Navigate to="/admin-dashboard?tab=admins" replace />} />
+              <Route path="/department-admin-profile" element={<Navigate to="/admin-dashboard?tab=profile" replace />} />
+              <Route path="/admin-logs" element={<Navigate to="/admin-dashboard?tab=logs" replace />} />
               <Route path="/hod-dashboard" element={
                 <ProtectedRoute allowedRoles={['hod']}><HodDashboard /></ProtectedRoute>
               } />
-              <Route 
+              <Route
                 path="/teacher-dashboard" 
                 element={
                   <ProtectedRoute allowedRoles={['teacher']}>
@@ -177,6 +153,7 @@ const App = () => {
               />
               <Route path="*" element={<NotFound />} />
               </Routes>
+            </Suspense>
               <LegalFooter />
               <OfflineIndicator />
               <CookieConsentBanner onChoice={(c) => setAnalyticsAllowed(c === "accepted")} />

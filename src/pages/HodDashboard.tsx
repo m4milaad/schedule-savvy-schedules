@@ -1,11 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
-import { Calendar, ClipboardCheck, Keyboard } from "lucide-react";
-import { AdminShellSkeleton, useAdminTheme } from "@/components/admin/AdminPanel";
+import { Calendar, ClipboardCheck, Keyboard, LayoutDashboard, Megaphone } from "lucide-react";
+import { AdminShellSkeleton, useBackgroundTint } from "@/components/admin/AdminPanel";
 import { AdminProfileTab } from "@/components/admin/AdminProfileTab";
 import { AdminSidebar, type NavGroup } from "@/components/admin/layout/AdminSidebar";
 import { AdminTopbar } from "@/components/admin/layout/AdminTopbar";
+import { DepartmentOverview } from "@/components/hod/DepartmentOverview";
+import { NoticesTab } from "@/components/teacher/NoticesTab";
 import { MarksReviewTab } from "@/components/hod/MarksReviewTab";
 import { KeyboardShortcutsHelp } from "@/components/KeyboardShortcutsHelp";
 import { PageTransition } from "@/components/layout/PageTransition";
@@ -20,6 +22,8 @@ import { customBackground } from "@/lib/adminBackground";
 import { cn } from "@/lib/utils";
 
 const TABS = {
+  overview: ["Overview", "Attendance and results in your department"],
+  notices: ["Notices", "Messages to your students and teachers"],
   marks: ["Marks review", "Check submitted marks before students see them"],
   leave: ["Leave requests", "Approve or reject leave for teachers in your department"],
   profile: ["Profile", "Your account details and password"],
@@ -27,14 +31,20 @@ const TABS = {
 type Tab = keyof typeof TABS;
 
 const HOD_NAV: NavGroup[] = [
-  { label: "Teaching", items: [{ id: "marks", label: "Marks review", icon: ClipboardCheck }] },
+  { items: [{ id: "overview", label: "Overview", icon: LayoutDashboard }] },
+  { label: "Teaching", items: [
+    { id: "marks", label: "Marks review", icon: ClipboardCheck },
+    { id: "notices", label: "Notices", icon: Megaphone },
+  ] },
   { label: "Leave", items: [{ id: "leave", label: "Leave requests", icon: Calendar }] },
 ];
 
 const SHORTCUTS = [
   { title: "Navigation", shortcuts: [
-    { keys: ["1"], description: "Go to Marks review" },
-    { keys: ["2"], description: "Go to Leave requests" },
+    { keys: ["1"], description: "Go to Overview" },
+    { keys: ["2"], description: "Go to Marks review" },
+    { keys: ["3"], description: "Go to Notices" },
+    { keys: ["4"], description: "Go to Leave requests" },
   ] },
   { title: "Actions", shortcuts: [
     { keys: ["E"], description: "Edit profile" },
@@ -47,19 +57,35 @@ export default function HodDashboard() {
   const { user, profile, signOut } = useAuth();
   const navigate = useNavigate();
   const isMobile = useIsMobile();
-  const [tab, setTab] = useState<Tab>("marks");
+  const [tab, setTab] = useState<Tab>("overview");
   const [version, setVersion] = useState(0);
   const [collapsed, setCollapsed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [help, setHelp] = useState(false);
   const saved = (profile as Record<string, unknown> | null)?.theme_color;
   const [background, setBackground] = useState<unknown>();
-  useAdminTheme(customBackground(background === undefined ? saved : background));
+  useBackgroundTint(customBackground(background === undefined ? saved : background));
   useRealtimeNotifications({ userId: user?.id });
 
+  useEffect(() => {
+    const show = (next: Tab) => () => {
+      setTab(next);
+      setVersion(v => v + 1);
+    };
+    const marks = show("marks"), leave = show("leave");
+    window.addEventListener("acadex:open-update", marks);
+    window.addEventListener("acadex:open-request", leave);
+    return () => {
+      window.removeEventListener("acadex:open-update", marks);
+      window.removeEventListener("acadex:open-request", leave);
+    };
+  }, []);
+
   useKeyboardShortcuts([
-    { shortcut: { key: "1" }, callback: () => setTab("marks") },
-    { shortcut: { key: "2" }, callback: () => setTab("leave") },
+    { shortcut: { key: "1" }, callback: () => setTab("overview") },
+    { shortcut: { key: "2" }, callback: () => setTab("marks") },
+    { shortcut: { key: "3" }, callback: () => setTab("notices") },
+    { shortcut: { key: "4" }, callback: () => setTab("leave") },
     { shortcut: { key: "e" }, callback: () => setTab("profile") },
     { shortcut: { key: "?" }, callback: () => setHelp(open => !open) },
     { shortcut: { key: "Escape" }, callback: () => setHelp(false) },
@@ -121,9 +147,11 @@ export default function HodDashboard() {
           <div className="mx-auto w-full max-w-[1440px] px-4 py-4 md:px-8 md:pb-8 md:pt-0">
             <AnimatePresence mode="wait">
               <PageTransition key={tab + version}>
-                {tab === "profile" ? <AdminProfileTab onBackgroundChange={setBackground} /> : (
+                {tab === "profile" ? <AdminProfileTab onBackgroundChange={setBackground} />
+                  : tab === "overview" ? <DepartmentOverview onOpenMarks={() => setTab("marks")} />
+                  : tab === "notices" ? <NoticesTab teacherId={profile.id} courses={[]} deptId={profile.dept_id ?? undefined} office /> : (
                   <div className="overflow-hidden rounded-lg border bg-card">
-                    {tab === "marks" ? <MarksReviewTab /> : <LeaveManagementTab teacherId={profile.id} applicants="teacher" />}
+                    {tab === "marks" ? <MarksReviewTab /> : <LeaveManagementTab teacherId={profile.id} applicants={["teacher"]} />}
                   </div>
                 )}
               </PageTransition>

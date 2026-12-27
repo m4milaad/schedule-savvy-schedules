@@ -4,10 +4,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { ChevronDown, Users, Clock, User, Building2, Edit2, Check, X } from "lucide-react";
+import { ChevronDown, Users, Clock, User, Edit2, Check, X } from "lucide-react";
 import { CourseTeacher } from "@/types/examSchedule";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/supabase/api";
 import logger from '@/lib/logger';
 
 
@@ -55,7 +54,7 @@ export const CourseEnrollmentCard = ({
     setLoading(true);
     try {
       // Step 1: Fetch enrollments for this course using actual course_id (not composite id)
-      const { data: enrollments, error: enrollErr } = await supabase
+      const { data: enrollments, error: enrollErr } = await api
         .from('student_enrollments')
         .select('student_id')
         .eq('course_id', courseTeacher.course_id)
@@ -77,7 +76,7 @@ export const CourseEnrollmentCard = ({
       }
 
       // Step 2: Fetch student details for the enrolled student ids
-      const { data: studentsData, error: studentsErr } = await supabase
+      const { data: studentsData, error: studentsErr } = await api
         .from('students')
         .select('student_id, student_name, student_enrollment_no, abc_id')
         .in('student_id', studentIds);
@@ -257,7 +256,7 @@ export const CourseEnrollmentCard = ({
                 {enrolledStudents.map((student, index) => (
                   <div
                     key={student.student_id}
-                    className="group p-3 bg-gradient-to-r from-muted/30 to-muted/10 hover:from-muted/50 hover:to-muted/30 rounded-lg border border-border/50 hover:border-primary/30 transition-all duration-200 hover:shadow-sm"
+                    className="group p-3 bg-muted/40 hover:bg-muted/60 rounded-lg border border-border/50 hover:border-primary/30 transition-all duration-200 hover:shadow-sm"
                     role="article"
                     aria-label={`Student ${index + 1} of ${enrolledStudents.length}`}
                   >

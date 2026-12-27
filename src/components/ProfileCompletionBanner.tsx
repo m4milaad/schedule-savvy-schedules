@@ -1,66 +1,64 @@
-import React from 'react';
-import { Card, CardContent } from "@/components/ui/card";
+import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { AlertTriangle, X } from 'lucide-react';
-import { Badge } from "@/components/ui/badge";
+import { Count } from "@/components/ui/motion";
+import { cn } from "@/lib/utils";
+
+/** Each id is also the id of its field on the profile page. */
+const DETAILS = [
+  ["student_enrollment_no", "Enrollment no."],
+  ["dept_id", "Department"],
+  ["semester", "Semester"],
+  ["contact_no", "Contact no."],
+  ["address", "Address"],
+  ["abc_id", "ABC ID"],
+] as const;
+export type ProfileDetail = (typeof DETAILS)[number][0];
 
 interface ProfileCompletionBannerProps {
-  missingFields: string[];
-  onComplete: () => void;
+  missing: ProfileDetail[];
+  onPick: (detail: ProfileDetail) => void;
   onDismiss: () => void;
 }
 
-export const ProfileCompletionBanner: React.FC<ProfileCompletionBannerProps> = ({
-  missingFields,
-  onComplete,
-  onDismiss
-}) => {
-  if (missingFields.length === 0) return null;
+/** One seat for each detail: green when it is filled, a button when it is still empty. */
+export const ProfileCompletionBanner = ({ missing, onPick, onDismiss }: ProfileCompletionBannerProps) => {
+  if (missing.length === 0) return null;
 
   return (
-    <Card className="mb-6 border-orange-200 bg-orange-50 dark:bg-orange-900/20 dark:border-orange-800 animate-fade-in">
-      <CardContent className="pt-4">
-        <div className="flex items-start justify-between">
-          <div className="flex items-start gap-3">
-            <AlertTriangle className="w-5 h-5 text-orange-600 dark:text-orange-400 mt-0.5 animate-pulse" />
-            <div>
-              <h3 className="font-semibold text-orange-800 dark:text-orange-200 mb-2">
-                Complete Your Profile
-              </h3>
-              <p className="text-sm text-orange-700 dark:text-orange-300 mb-3">
-                Please complete your profile to enroll in courses and access all features.
-              </p>
-              <div className="flex flex-wrap gap-2 mb-3">
-                {missingFields.map((field, index) => (
-                  <Badge 
-                    key={field} 
-                    variant="outline" 
-                    className="bg-orange-100 text-orange-800 border-orange-300 dark:bg-orange-800/30 dark:text-orange-200 dark:border-orange-600 animate-scale-in"
-                    style={{ animationDelay: `${index * 0.1}s` }}
-                  >
-                    {field}
-                  </Badge>
-                ))}
-              </div>
-              <Button 
-                onClick={onComplete}
-                size="sm"
-                className="bg-orange-600 hover:bg-orange-700 text-white"
-              >
-                Complete Profile
-              </Button>
-            </div>
-          </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onDismiss}
-            className="text-orange-600 hover:text-orange-700 dark:text-orange-400 dark:hover:text-orange-300"
-          >
-            <X className="w-4 h-4" />
-          </Button>
+    <section aria-labelledby="finish-profile" className="overflow-hidden rounded-lg border bg-card">
+      <div className="flex items-start gap-3 p-4 sm:px-5">
+        <div className="min-w-0 flex-1">
+          <h2 id="finish-profile" className="font-semibold">Finish your profile</h2>
+          <p className="mt-0.5 text-sm text-muted-foreground">Choose an empty one to fill it in.</p>
         </div>
-      </CardContent>
-    </Card>
+        <p className="shrink-0 pt-0.5 text-sm tabular-nums text-muted-foreground">
+          <span className="font-semibold text-foreground"><Count value={DETAILS.length - missing.length} from={0} /></span> of {DETAILS.length}
+        </p>
+        <Button variant="ghost" size="icon" className="-mr-2 -mt-1 h-8 w-8 shrink-0" onClick={onDismiss} aria-label="Hide this message">
+          <X className="h-4 w-4" />
+        </Button>
+      </div>
+      <ul className="-mb-px -mr-px grid grid-cols-2 border-t sm:grid-cols-3 xl:grid-cols-6">
+        {DETAILS.map(([id, label]) => {
+          const empty = missing.includes(id);
+          const seat = <span aria-hidden className={cn("h-3 w-3 shrink-0 rounded-[3px] border transition-colors duration-500",
+            empty ? "border-muted-foreground/50" : "border-[#22c55e] bg-[#22c55e]")} />;
+          const cell = "flex min-h-12 w-full items-center gap-2.5 px-4 py-3 text-left text-sm sm:px-5";
+          return (
+            <li key={id} className="border-b border-r">
+              {empty ? (
+                <button type="button" onClick={() => onPick(id)} aria-label={`Add ${label}`}
+                  className={cn(cell, "group font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring")}>
+                  {seat}<span className="flex-1">{label}</span>
+                  <Plus aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
+                </button>
+              ) : (
+                <div className={cn(cell, "text-muted-foreground")}>{seat}<span>{label}<span className="sr-only">, done</span></span></div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 };

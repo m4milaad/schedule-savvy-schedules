@@ -5,10 +5,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { Status } from "@/components/ui/status";
 
 
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/supabase/api";
 import { Trash2, UserPlus, Search } from 'lucide-react';
 import {
     AlertDialog,
@@ -70,7 +71,7 @@ export const ManageAdminsTab = () => {
     };
 
     const loadCurrentUser = async () => {
-        const { data: { user } } = await supabase.auth.getUser();
+        const { data: { user } } = await api.auth.getUser();
         if (user) {
             setCurrentUserId(user.id);
         }
@@ -78,7 +79,7 @@ export const ManageAdminsTab = () => {
 
     const loadDepartments = async () => {
         try {
-            const { data, error } = await supabase
+            const { data, error } = await api
                 .from('departments')
                 .select('dept_id, dept_name')
                 .order('dept_name');
@@ -92,7 +93,7 @@ export const ManageAdminsTab = () => {
 
     const loadAdmins = async () => {
         try {
-            const { data: roleData, error: roleError } = await supabase
+            const { data: roleData, error: roleError } = await api
                 .from('user_roles')
                 .select('user_id, role')
                 .in('role', ['admin', 'department_admin', 'hod']);
@@ -104,7 +105,7 @@ export const ManageAdminsTab = () => {
                 return;
             }
 
-            const { data: profileData, error: profileError } = await supabase
+            const { data: profileData, error: profileError } = await api
                 .from('profiles')
                 .select(`
           user_id, 
@@ -145,7 +146,7 @@ export const ManageAdminsTab = () => {
 
     const loadTeachers = async () => {
         try {
-            const { data: roleData, error: roleError } = await supabase
+            const { data: roleData, error: roleError } = await api
                 .from('user_roles')
                 .select('user_id, role')
                 .eq('role', 'teacher');
@@ -157,7 +158,7 @@ export const ManageAdminsTab = () => {
                 return;
             }
 
-            const { data: profileData, error: profileError } = await supabase
+            const { data: profileData, error: profileError } = await api
                 .from('profiles')
                 .select(`
           user_id, 
@@ -224,7 +225,7 @@ export const ManageAdminsTab = () => {
         try {
             setCreating(true);
 
-            const { data: authData, error: authError } = await supabase.auth.signUp({
+            const { data: authData, error: authError } = await api.auth.signUp({
                 email: email.trim(),
                 password: password,
                 options: {
@@ -242,7 +243,7 @@ export const ManageAdminsTab = () => {
 
             const roleToAssign = role;
 
-            const { error: roleError } = await supabase
+            const { error: roleError } = await api
                 .from('user_roles')
                 .insert({
                     user_id: authData.user.id,
@@ -251,7 +252,7 @@ export const ManageAdminsTab = () => {
 
             if (roleError) throw roleError;
 
-            const { error: profileError } = await supabase
+            const { error: profileError } = await api
                 .from('profiles')
                 .update({
                     email: email.trim(),
@@ -291,7 +292,7 @@ export const ManageAdminsTab = () => {
 
     const approveUser = async (userId: string, full_name: string, userType: string) => {
         try {
-            const { error } = await supabase
+            const { error } = await api
                 .from('profiles')
                 .update({ is_approved: true })
                 .eq('user_id', userId);
@@ -316,7 +317,7 @@ export const ManageAdminsTab = () => {
 
     const revokeUser = async (userId: string, full_name: string) => {
         try {
-            const { error } = await supabase
+            const { error } = await api
                 .from('profiles')
                 .update({ is_approved: false })
                 .eq('user_id', userId);
@@ -341,7 +342,7 @@ export const ManageAdminsTab = () => {
 
     const removeUser = async (userId: string, email: string, roleToRemove: string) => {
         try {
-            const { error: roleError } = await supabase
+            const { error: roleError } = await api
                 .from('user_roles')
                 .delete()
                 .eq('user_id', userId)
@@ -513,11 +514,11 @@ export const ManageAdminsTab = () => {
                                         </td>
                                         <td className="linear-td hidden lg:table-cell">
                                             {user.role === 'admin' ? (
-                                                <Badge variant="outline" className="font-normal">Active</Badge>
+                                                <Status tone="good">Active</Status>
                                             ) : user.is_approved ? (
-                                                <Badge variant="outline" className="font-normal">Approved</Badge>
+                                                <Status tone="good">Approved</Status>
                                             ) : (
-                                                <Badge variant="secondary" className="font-normal">Pending</Badge>
+                                                <Status tone="wait">Pending</Status>
                                             )}
                                         </td>
                                         <td className="linear-td">

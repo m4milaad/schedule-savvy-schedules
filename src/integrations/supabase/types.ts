@@ -295,6 +295,23 @@ export type Database = {
           },
         ]
       }
+      class_slots: {
+        Row: { id: string; course_id: string; weekday: number; start_time: string; end_time: string; room: string; created_at: string | null }
+        Insert: { id?: string; course_id: string; weekday: number; start_time: string; end_time: string; room: string }
+        Update: { course_id?: string; weekday?: number; start_time?: string; end_time?: string; room?: string }
+        Relationships: [
+          { foreignKeyName: "class_slots_course_id_fkey"; columns: ["course_id"]; isOneToOne: false; referencedRelation: "courses"; referencedColumns: ["course_id"] },
+        ]
+      }
+      exam_duties: {
+        Row: { id: string; exam_date: string; teacher_id: string; venue_id: string; created_at: string | null }
+        Insert: { id?: string; exam_date: string; teacher_id: string; venue_id: string }
+        Update: { exam_date?: string; teacher_id?: string; venue_id?: string }
+        Relationships: [
+          { foreignKeyName: "exam_duties_teacher_id_fkey"; columns: ["teacher_id"]; isOneToOne: false; referencedRelation: "teachers"; referencedColumns: ["teacher_id"] },
+          { foreignKeyName: "exam_duties_venue_id_fkey"; columns: ["venue_id"]; isOneToOne: false; referencedRelation: "venues"; referencedColumns: ["venue_id"] },
+        ]
+      }
       courses: {
         Row: {
           course_code: string
@@ -347,6 +364,8 @@ export type Database = {
       }
       datesheets: {
         Row: {
+          start_time: string | null
+          end_time: string | null
           course_id: string
           created_at: string | null
           exam_date: string
@@ -355,6 +374,8 @@ export type Database = {
           venue_assigned: string | null
         }
         Insert: {
+          start_time?: string | null
+          end_time?: string | null
           course_id: string
           created_at?: string | null
           exam_date: string
@@ -363,6 +384,8 @@ export type Database = {
           venue_assigned?: string | null
         }
         Update: {
+          start_time?: string | null
+          end_time?: string | null
           course_id?: string
           created_at?: string | null
           exam_date?: string
@@ -784,6 +807,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          rejected_at: string | null
           contact_no: string | null
           created_at: string | null
           dept_id: string | null
@@ -798,6 +822,7 @@ export type Database = {
           user_type: string
         }
         Insert: {
+          rejected_at?: string | null
           contact_no?: string | null
           created_at?: string | null
           dept_id?: string | null
@@ -812,6 +837,7 @@ export type Database = {
           user_type: string
         }
         Update: {
+          rejected_at?: string | null
           contact_no?: string | null
           created_at?: string | null
           dept_id?: string | null
@@ -1307,6 +1333,7 @@ export type Database = {
       }
       students: {
         Row: {
+          photo_url: string | null
           abc_id: string | null
           contact_no: string | null
           created_at: string | null
@@ -1321,6 +1348,7 @@ export type Database = {
           updated_at: string | null
         }
         Insert: {
+          photo_url?: string | null
           abc_id?: string | null
           contact_no?: string | null
           created_at?: string | null
@@ -1335,6 +1363,7 @@ export type Database = {
           updated_at?: string | null
         }
         Update: {
+          photo_url?: string | null
           abc_id?: string | null
           contact_no?: string | null
           created_at?: string | null
@@ -1601,6 +1630,8 @@ export type Database = {
           course_code: string
           course_name: string
           exam_date: string
+          start_time: string | null
+          end_time: string | null
           session_name: string
           venue_name: string
         }[]

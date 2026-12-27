@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { User, Session } from '@supabase/supabase-js';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/integrations/supabase/api';
 import { useToast } from '@/hooks/use-toast';
 import { Profile } from '@/types/database';
 import { signUpSchema, signInSchema, profileUpdateSchema, type ProfileUpdateInput } from '@/lib/validation';
@@ -28,7 +28,7 @@ export const useAuth = () => {
 
   useEffect(() => {
     // Get initial session
-    void supabase.auth.getSession().then(({ data: { session } }) => {
+    void api.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       setUser(session?.user ?? null);
       currentUserId.current = session?.user?.id ?? null;
@@ -42,7 +42,7 @@ export const useAuth = () => {
     });
 
     // Listen for auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+    const { data: { subscription } } = api.auth.onAuthStateChange(
       (_event, session) => {
         setSession(session);
 
@@ -86,7 +86,7 @@ export const useAuth = () => {
 
   const loadUserProfile = async (userId: string) => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await api
         .from('profiles')
         .select('*')
         .eq('user_id', userId)
@@ -144,7 +144,7 @@ export const useAuth = () => {
         throw validationError;
       }
 
-      const { data, error } = await supabase.auth.signUp({
+      const { data, error } = await api.auth.signUp({
         email,
         password,
         options: {
@@ -193,7 +193,7 @@ export const useAuth = () => {
       // which could timeout on slow/mobile networks and was not necessary.
       // Stale local auth state is now cleaned up only on explicit signOut.
 
-      const { data, error } = await supabase.auth.signInWithPassword({
+      const { data, error } = await api.auth.signInWithPassword({
         email,
         password,
       });
@@ -202,7 +202,7 @@ export const useAuth = () => {
 
       if (data.user) {
         // Load profile to determine redirect
-        const { data: profileData } = await supabase
+        const { data: profileData } = await api
           .from('profiles')
           .select('user_type, is_approved')
           .eq('user_id', data.user.id)
@@ -211,7 +211,7 @@ export const useAuth = () => {
         // Check if department_admin or teacher is approved
         if (['department_admin', 'teacher', 'hod'].includes(profileData?.user_type ?? '') && !profileData?.is_approved) {
           // Sign out the unapproved user
-          await supabase.auth.signOut();
+          await api.auth.signOut();
           throw new Error('Your account is pending approval by an administrator. Please wait for approval before logging in.');
         }
         
@@ -259,7 +259,7 @@ export const useAuth = () => {
       cleanupAuthState();
 
       try {
-        await supabase.auth.signOut({ scope: 'global' });
+        await api.auth.signOut({ scope: 'global' });
       } catch {
         // Continue even if this fails
       }
@@ -279,12 +279,12 @@ export const useAuth = () => {
   const cleanupAuthState = () => {
     // Clear Supabase auth keys from localStorage and sessionStorage
     Object.keys(localStorage).forEach((key) => {
-      if (key.startsWith('supabase.auth.') || key.includes('sb-')) {
+      if (key.startsWith('api.auth.') || key.includes('sb-')) {
         localStorage.removeItem(key);
       }
     });
     Object.keys(sessionStorage || {}).forEach((key) => {
-      if (key.startsWith('supabase.auth.') || key.includes('sb-')) {
+      if (key.startsWith('api.auth.') || key.includes('sb-')) {
         sessionStorage.removeItem(key);
       }
     });
@@ -305,7 +305,7 @@ export const useAuth = () => {
         throw validationError;
       }
 
-      const { data, error } = await supabase
+      const { data, error } = await api
         .from('profiles')
         .update(validatedUpdates)
         .eq('user_id', user.id)

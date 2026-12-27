@@ -72,10 +72,15 @@ This section summarizes major user-visible improvements delivered between v6.0.0
 - **Resources**: Access learning materials, notes, and study resources
 - **Leave Applications**: Apply for leave and track approval status
 - **Notices**: Stay updated with announcements and important information
+- **Timetable, Hall Ticket & Date Sheet**: See the week, and save both papers as PDF
+- **Questions About Marks**: Ask the teacher to check a mark
+- **My Data**: Download everything stored about you, or close your account
 
 ### 🏛 Head of Department Dashboard
 - **Marks Review**: Approve a teacher's marks before students see them, or return them with a note
 - **Teacher Leave**: Approve or reject leave requests from the department's teachers
+- **Department Overview**: Attendance, results and students below 75%
+- **Notices**: Write to the department's students and teachers
 
 ### 👨‍🏫 Teacher Dashboard
 - **AI Chatbot Assistant**: Quick access to university information and faculty contacts
@@ -86,6 +91,9 @@ This section summarizes major user-visible improvements delivered between v6.0.0
 - **Notice Board**: Post announcements for students and departments
 - **Leave Management**: Review and approve student leave requests
 - **Apply Leave**: Submit personal leave applications
+- **Private Drafts & Scheduled Release**: Keep marks private until they are ready, and choose when students see them
+- **Attendance Report**: One course and month at a time, with Excel export
+- **Timetable & Exam Duty**: Your classes and the rooms you watch
 
 ### 🏛️ Admin Command Center
 - **AI Chatbot Assistant**: Access comprehensive university data and analytics
@@ -96,6 +104,10 @@ This section summarizes major user-visible improvements delivered between v6.0.0
 - **University Data Management**: Complete control over departments, courses, and holidays
 - **User Management**: Manage students, teachers, and administrators
 - **Bulk Operations**: Excel import/export for efficient data management
+- **Approvals**: Accept new teachers and administrators
+- **Library Desk**: Books, loans, renewals, returns and late fees
+- **Timetable & Exam Duty**: Plan classes and exam rooms without clashes
+- **Next Semester**: Move a whole class up at once
 
 ### ⚡ Enterprise-Grade Performance
 - **AI-Powered Assistant**: Llama 3.3 70B model with RAG for intelligent responses

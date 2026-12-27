@@ -1,5 +1,6 @@
 import React from "react";
 import { Button } from "@/components/ui/button";
+import { Count } from "@/components/ui/motion";
 import { cn } from "@/lib/utils";
 import { formatDay, parseIsoDay, relativeDays, summariseExamDates } from "@/lib/examDates";
 
@@ -138,7 +139,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ role, counts, examDate
             >
               <div className="text-sm text-muted-foreground">{r.label}</div>
               <div className={cn("mt-1 text-2xl tabular-nums", r.value === 0 && "text-muted-foreground")}>
-                {r.value.toLocaleString("en-IN")}
+                <Count value={r.value} from={0} />
               </div>
             </button>
           ))}

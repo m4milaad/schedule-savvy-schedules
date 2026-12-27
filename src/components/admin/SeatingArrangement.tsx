@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useRef } from 'react';
 import { DragDropContext, Droppable, Draggable, DropResult } from 'react-beautiful-dnd';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -34,9 +34,9 @@ import {
   AlertDialogTrigger
 } from '@/components/ui/alert-dialog';
 
-import { exportAllVenuesToPdf, exportSingleVenueToPdf } from '@/utils/seatingPdfExport';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useArrival } from '@/components/ui/motion';
 import { cn } from '@/lib/utils';
 
 interface SeatingArrangementProps {
@@ -65,9 +65,11 @@ export const SeatingArrangement = ({ examDates, userDeptId }: SeatingArrangement
 
   // Use local venues if modified, otherwise generated plan, otherwise saved seating
   const displayVenues = localVenues || generatedPlan?.venues || savedSeating;
+  const seats = useRef<HTMLDivElement>(null);
   const currentVenue = selectedVenue
     ? displayVenues.find(v => v.venue_id === selectedVenue)
     : displayVenues[0];
+  useArrival(seats, ":scope > *", generatedPlan, currentVenue?.venue_id);
 
   const totalStudentsAssigned = displayVenues.reduce((acc, v) =>
     acc + v.seats.flat().filter(s => s !== null).length, 0
@@ -129,9 +131,10 @@ export const SeatingArrangement = ({ examDates, userDeptId }: SeatingArrangement
     }
   };
 
-  const handleExportAll = () => {
+  const handleExportAll = async () => {
     if (selectedDate && displayVenues.length > 0) {
       try {
+        const { exportAllVenuesToPdf } = await import('@/utils/seatingPdfExport');
         const filename = exportAllVenuesToPdf(displayVenues, selectedDate);
         toast.success(`Exported seating chart: ${filename}`);
       } catch {
@@ -140,9 +143,10 @@ export const SeatingArrangement = ({ examDates, userDeptId }: SeatingArrangement
     }
   };
 
-  const handleExportVenue = () => {
+  const handleExportVenue = async () => {
     if (selectedDate && currentVenue) {
       try {
+        const { exportSingleVenueToPdf } = await import('@/utils/seatingPdfExport');
         const filename = exportSingleVenueToPdf(currentVenue, selectedDate);
         toast.success(`Exported: ${filename}`);
       } catch {
@@ -540,7 +544,7 @@ export const SeatingArrangement = ({ examDates, userDeptId }: SeatingArrangement
             {/* Main Area: Seating Grid */}
             <div className="lg:col-span-3 space-y-4">
               {currentVenue && (
-                <Card className="prof-card h-full flex flex-col">
+                <Card className="h-full flex flex-col">
                   <CardHeader className="pb-2 border-b border-border/40">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
@@ -578,6 +582,7 @@ export const SeatingArrangement = ({ examDates, userDeptId }: SeatingArrangement
 
                     <div className="overflow-x-auto pb-6">
                       <div
+                        ref={seats}
                         className="grid gap-3 mx-auto max-w-fit p-1"
                         style={{
                           gridTemplateColumns: `repeat(${currentVenue.columns}, minmax(100px, 1fr))`
@@ -628,7 +633,7 @@ const DroppableSeatCell = ({ venueId, seat, row, col, colorClass, isHighlighted 
           ref={provided.innerRef}
           {...provided.droppableProps}
           className={cn(
-            "h-24 rounded-lg transition-all duration-200 relative group",
+            "h-24 rounded-lg transition-[background-color,box-shadow] duration-200 relative group",
             snapshot.isDraggingOver ? "ring-2 ring-primary ring-offset-2 bg-primary/5" : "",
             isHighlighted ? "ring-2 ring-amber-500 ring-offset-2 z-10" : ""
           )}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readRow, toStored, totalOf, gradeOf, DEFAULT_SCHEME } from './awardRoll';
+import { readRow, toStored, totalOf, gradeOf, passed, DEFAULT_SCHEME } from './awardRoll';
 
 describe('award roll', () => {
   it('reads old fixed-column rows as the default 5 x 20 scheme', () => {
@@ -20,7 +20,13 @@ describe('award roll', () => {
     expect(totalOf(scheme, { A: 40 })).toBeNull();
     expect(totalOf(scheme, { A: 0, B: 0 })).toBe(0);
     expect(totalOf(scheme, { A: 40, B: 45, Gone: 99 })).toBe(85);
-    expect(gradeOf(85)).toBe('A');
-    expect(gradeOf(null)).toBeNull();
+    expect(gradeOf(85, 100)).toBe('A');
+    expect(gradeOf(null, 100)).toBeNull();
+  });
+
+  it('passes at half of the subject total, whatever that total is', () => {
+    expect([passed(40, 80), passed(39.5, 80), passed(50, 100), passed(49, 100), passed(0, 100)])
+      .toEqual([true, false, true, false, false]);
+    expect([gradeOf(40, 80), gradeOf(39.5, 80), gradeOf(72, 80), gradeOf(49, 100)]).toEqual(['C', 'F', 'A+', 'F']);
   });
 });

@@ -1,8 +1,12 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/hooks/useAuth';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/integrations/supabase/api';
 import { useNavigate } from 'react-router-dom';
 import { NoticesTab } from '@/components/teacher/NoticesTab';
+import { MarkQuestions } from '@/components/shared/MarkQuestions';
+import { MyTimetable } from '@/components/shared/MyTimetable';
+import { ExamPlan } from '@/components/shared/ExamPlan';
+import { AttendanceReport } from '@/components/shared/AttendanceReport';
 import { MarksTab } from '@/components/teacher/MarksTab';
 import { AttendanceTab } from '@/components/teacher/AttendanceTab';
 import { AssignmentsTab } from '@/components/teacher/AssignmentsTab';
@@ -16,7 +20,7 @@ import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcut';
 import { useRealtimeNotifications } from '@/hooks/useRealtimeNotifications';
 import { AdminSidebar, type NavGroup } from '@/components/admin/layout/AdminSidebar';
 import { AdminTopbar } from '@/components/admin/layout/AdminTopbar';
-import { AdminShellSkeleton, useAdminTheme } from '@/components/admin/AdminPanel';
+import { AdminShellSkeleton, useBackgroundTint } from '@/components/admin/AdminPanel';
 import { customBackground } from '@/lib/adminBackground';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -26,7 +30,7 @@ import { AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import logger from '@/lib/logger';
 import type { TeacherCourse } from '@/types/database';
-import { Bell, BookOpen, Calendar, ClipboardCheck, FileText, FolderOpen, GraduationCap, Keyboard, User } from 'lucide-react';
+import { Bell, BookOpen, Calendar, CalendarDays, ClipboardCheck, ClipboardList, Clock, FileText, FolderOpen, GraduationCap, Keyboard, User } from 'lucide-react';
 
 
 interface Department {
@@ -34,7 +38,7 @@ interface Department {
   dept_name: string;
 }
 
-const TAB_VALUES = ['notices', 'marks', 'attendance', 'assignments', 'resources', 'ese-results', 'leave-management', 'apply-leave'] as const;
+const TAB_VALUES = ['notices', 'marks', 'attendance', 'assignments', 'resources', 'ese-results', 'leave-management', 'apply-leave', 'timetable', 'exams', 'attendance-report'] as const;
 // Profile is opened from the sidebar, topbar and E, not by number.
 type TabValue = typeof TAB_VALUES[number] | 'profile';
 
@@ -50,6 +54,8 @@ const KEYBOARD_SHORTCUTS = [
       { keys: ['6'], description: 'Go to ESE Results' },
       { keys: ['7'], description: 'Go to Leave Management' },
       { keys: ['8'], description: 'Go to Apply Leave' },
+      { keys: ['9'], description: 'Go to Timetable' },
+      { keys: ['0'], description: 'Go to Exams' },
       { keys: ['←'], description: 'Previous tab' },
       { keys: ['→'], description: 'Next tab' },
     ],
@@ -65,12 +71,17 @@ const KEYBOARD_SHORTCUTS = [
 ];
 
 const TEACHER_NAV: NavGroup[] = [
-  { items: [{ id: "notices", label: "Notices", icon: Bell }] },
+  { items: [
+    { id: "notices", label: "Notices", icon: Bell },
+    { id: "timetable", label: "Timetable", icon: Clock },
+    { id: "exams", label: "Exams and duty", icon: CalendarDays },
+  ] },
   {
     label: "Teaching",
     items: [
       { id: "marks", label: "Award Roll", icon: BookOpen },
       { id: "attendance", label: "Attendance", icon: ClipboardCheck },
+      { id: "attendance-report", label: "Attendance report", icon: ClipboardList },
       { id: "assignments", label: "Assignments", icon: FileText },
       { id: "resources", label: "Resources", icon: FolderOpen },
       { id: "ese-results", label: "ESE results", icon: GraduationCap },
@@ -89,6 +100,26 @@ const TeacherDashboard = () => {
   const { user, profile, signOut, updateProfile } = useAuth();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<TabValue>('notices');
+  useEffect(() => {
+    const openLeave = () => setActiveTab("leave-management");
+    const openUpdate = (event: Event) =>
+      setActiveTab(({ marks: "marks", mark_query: "marks", duty: "exams", Notice: "notices" } as Record<string, TabValue>)[(event as CustomEvent<string>).detail] ?? "apply-leave");
+    window.addEventListener("acadex:open-update", openUpdate);
+    window.addEventListener("acadex:open-request", openLeave);
+    return () => {
+      window.removeEventListener("acadex:open-update", openUpdate);
+      window.removeEventListener("acadex:open-request", openLeave);
+    };
+  }, []);
+  const [reviewId, setReviewId] = useState<string>();
+  useEffect(() => {
+    const review = (event: Event) => {
+      setActiveTab("assignments");
+      setReviewId((event as CustomEvent<string>).detail);
+    };
+    window.addEventListener("acadex:review", review);
+    return () => window.removeEventListener("acadex:review", review);
+  }, []);
   const [teacherCourses, setTeacherCourses] = useState<TeacherCourse[]>([]);
   const [loading, setLoading] = useState(true);
   const [showShortcutsHelp, setShowShortcutsHelp] = useState(false);
@@ -100,7 +131,7 @@ const TeacherDashboard = () => {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const isMobile = useIsMobile();
-  useAdminTheme(customBackground((profile as Record<string, unknown> | null)?.theme_color));
+  useBackgroundTint(customBackground((profile as Record<string, unknown> | null)?.theme_color));
 
   // Keyboard shortcuts
   const navigateToTab = useCallback((index: number) => {
@@ -130,6 +161,8 @@ const TeacherDashboard = () => {
     { shortcut: { key: '6' }, callback: () => navigateToTab(5) },
     { shortcut: { key: '7' }, callback: () => navigateToTab(6) },
     { shortcut: { key: '8' }, callback: () => navigateToTab(7) },
+    { shortcut: { key: '9' }, callback: () => navigateToTab(8) },
+    { shortcut: { key: '0' }, callback: () => navigateToTab(9) },
     { shortcut: { key: 'ArrowLeft' }, callback: navigatePrevTab },
     { shortcut: { key: 'ArrowRight' }, callback: navigateNextTab },
     { shortcut: { key: 'e' }, callback: () => setActiveTab('profile') },
@@ -141,7 +174,13 @@ const TeacherDashboard = () => {
 
   useEffect(() => {
     if (profile?.id) {
-      loadTeacherData();
+      const reload = () => {
+        setReviewId(undefined);
+        void loadTeacherData();
+      };
+      void loadTeacherData();
+      window.addEventListener("acadex:teaching", reload);
+      return () => window.removeEventListener("acadex:teaching", reload);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.id]);
@@ -151,7 +190,7 @@ const TeacherDashboard = () => {
     
     try {
       // Load departments
-      const { data: deptData } = await supabase
+      const { data: deptData } = await api
         .from('departments')
         .select('dept_id, dept_name')
         .order('dept_name');
@@ -163,7 +202,7 @@ const TeacherDashboard = () => {
       // First, find the teacher record by matching email
       const teacherEmail = profile.email || user?.email;
       const { data: teacherRecord } = teacherEmail
-        ? await supabase
+        ? await api
             .from('teachers')
             .select('teacher_id')
             .eq('teacher_email', teacherEmail)
@@ -172,7 +211,7 @@ const TeacherDashboard = () => {
 
       if (teacherRecord?.teacher_id) {
         // Get courses assigned to this teacher through teacher_courses
-        const { data: teacherCoursesData, error } = await supabase
+        const { data: teacherCoursesData, error } = await api
           .from('teacher_courses')
           .select(`
             course_id,
@@ -194,7 +233,7 @@ const TeacherDashboard = () => {
       } else {
         // Fallback: Try getting courses from dept_id if no teacher record
         if (profile.dept_id) {
-          const { data: deptCourses } = await supabase
+          const { data: deptCourses } = await api
             .from('courses')
             .select('course_id, course_code, course_name, semester, dept_id, program_type')
             .eq('dept_id', profile.dept_id);
@@ -230,6 +269,9 @@ const TeacherDashboard = () => {
       "ese-results": "ESE Results",
       "leave-management": "Leave Management",
       "apply-leave": "Apply Leave",
+      timetable: "Timetable",
+      exams: "Exams and duty",
+      "attendance-report": "Attendance report",
     };
     return activeTab === "profile" ? "Profile" : titles[activeTab] || "Dashboard";
   };
@@ -244,6 +286,9 @@ const TeacherDashboard = () => {
       "ese-results": "Bulk upload PDF and manage university End Semester Examination results",
       "leave-management": "Review and approve student leave requests",
       "apply-leave": "Submit your own leave applications",
+      timetable: "Your weekly classes",
+      exams: "Date sheet and the rooms you watch",
+      "attendance-report": "One course and one month at a time",
     };
     return activeTab === "profile" ? "Your account details and password" : descs[activeTab] || "";
   };
@@ -253,11 +298,18 @@ const TeacherDashboard = () => {
       case "notices":
         return <NoticesTab teacherId={profile?.id || ''} courses={teacherCourses} deptId={profile?.dept_id || undefined} />;
       case "marks":
-        return <MarksTab teacherId={profile?.id || ''} courses={teacherCourses} />;
+        return <div className="space-y-4"><MarkQuestions /><MarksTab teacherId={profile?.id || ''} courses={teacherCourses} /></div>;
+      case "timetable":
+        return <MyTimetable />;
+      case "exams":
+        return <ExamPlan />;
+      case "attendance-report":
+        return <AttendanceReport courses={teacherCourses} />;
       case "attendance":
         return <AttendanceTab teacherId={profile?.id || ''} courses={teacherCourses} />;
       case "assignments":
-        return <AssignmentsTab teacherId={profile?.id || ''} courses={teacherCourses} />;
+        return <AssignmentsTab teacherId={profile?.id || ''} courses={teacherCourses}
+          reviewId={reviewId} onReview={setReviewId} />;
       case "resources":
         return <ResourcesTab teacherId={profile?.id || ''} courses={teacherCourses} />;
       case "ese-results":
@@ -346,8 +398,9 @@ const TeacherDashboard = () => {
         <main className="min-w-0 flex-1 overflow-y-auto">
           <div className="mx-auto w-full max-w-[1440px] px-4 py-4 md:px-8 md:pb-8 md:pt-0">
             <AnimatePresence mode="wait">
-              <PageTransition key={activeTab}>
-                <div className="overflow-hidden rounded-lg border bg-card">
+              <PageTransition key={["attendance","marks","assignments","resources","notices"].includes(activeTab)
+                ? activeTab + teacherCourses.map(course => course.course_id).sort().join() : activeTab}>
+                <div className="overflow-hidden rounded-lg border bg-card has-[>.space-y-4]:rounded-none has-[>.space-y-4]:border-0 has-[>.space-y-4]:bg-transparent has-[>section.bg-card]:border-0">
                   {renderContent()}
                 </div>
               </PageTransition>

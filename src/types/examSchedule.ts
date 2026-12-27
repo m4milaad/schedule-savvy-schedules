@@ -18,13 +18,13 @@ export interface ExamScheduleItem {
   teacher_name: string;
   exam_date: string;
   day_of_week: string;
-  time_slot: string;
+  start_time?: string | null;
+  end_time?: string | null;
   semester: number;
   program_type: string;
   date: Date;
   courseCode: string;
   dayOfWeek: string;
-  timeSlot: string;
   gap_days: number;
   is_first_paper?: boolean;
   venue_name?: string;
@@ -65,6 +65,7 @@ export interface Course {
   course_name: string;
   course_code: string;
   course_credits: number;
+  semester: number | null;
   course_type: string;
   dept_id: string;
   created_at: string;

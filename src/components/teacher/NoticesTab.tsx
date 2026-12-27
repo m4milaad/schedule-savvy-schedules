@@ -1,3 +1,4 @@
+import { HoldActivation } from '@/components/HoldActivation';
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -5,11 +6,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Badge } from '@/components/ui/badge';
+import { Status } from '@/components/ui/status';
+import { Panel } from '@/components/shared/ListTable';
 import { DatePicker } from '@/components/ui/date-picker';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/integrations/supabase/api';
+import { askConfirm } from '@/components/ui/confirm';
 import { useToast } from '@/hooks/use-toast';
-import { Bell, Plus, Trash2, Edit, Eye, Send } from 'lucide-react';
+import { Plus, Trash2, Edit, Eye } from 'lucide-react';
 import { format } from 'date-fns';
 import { TabLoader } from '@/components/ui/loading-screen';
 import logger from '@/lib/logger';
@@ -22,12 +25,28 @@ interface NoticesTabProps {
   teacherId: string;
   courses: TeacherCourse[];
   deptId?: string;
+  /** Written by an HOD or administrator, who may also write to teachers. */
+  office?: boolean;
+  /** Given to a super admin, who may write to one department or to all. */
+  departments?: { dept_id: string; dept_name: string }[];
 }
+
+const AUDIENCES: Record<string, string> = {
+  everyone: 'Students and teachers',
+  all_students: 'All students',
+  specific_class: 'Some semesters',
+  subject_students: 'Students of a course',
+  teachers: 'All teachers',
+};
+const ALL = 'all';
 
 type Notice = Tables<'notices'>;
 
-export const NoticesTab: React.FC<NoticesTabProps> = ({ teacherId, courses, deptId }) => {
+export const NoticesTab: React.FC<NoticesTabProps> = ({ teacherId, courses, deptId, office = false, departments }) => {
   const [notices, setNotices] = useState<Notice[]>([]);
+  const [received, setReceived] = useState<Notice[]>([]);
+  const [targetDept, setTargetDept] = useState(ALL);
+  const audiences = Object.keys(AUDIENCES).filter(a => office ? a !== 'subject_students' : a !== 'everyone' && a !== 'teachers');
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editingNotice, setEditingNotice] = useState<Notice | null>(null);
@@ -48,14 +67,14 @@ export const NoticesTab: React.FC<NoticesTabProps> = ({ teacherId, courses, dept
 
   const loadNotices = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await api
         .from('notices')
         .select('*')
-        .eq('teacher_id', teacherId)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-      setNotices(data || []);
+      setNotices(data.filter(n => n.teacher_id === teacherId));
+      setReceived(office ? [] : data.filter(n => n.teacher_id !== teacherId));
     } catch (error: unknown) {
       logger.error(error);
       logger.error('Error loading notices:', error);
@@ -74,6 +93,7 @@ export const NoticesTab: React.FC<NoticesTabProps> = ({ teacherId, courses, dept
     setContent('');
     setPriority('normal');
     setTargetAudience('all_students');
+    setTargetDept(ALL);
     setTargetCourseId('');
     setTargetSemesters([]);
     setExpiryDate(undefined);
@@ -106,19 +126,19 @@ export const NoticesTab: React.FC<NoticesTabProps> = ({ teacherId, courses, dept
           priority,
           target_audience: targetAudience,
           target_course_id: targetAudience === 'subject_students' ? targetCourseId : null,
-          target_dept_id: targetAudience === 'all_students' ? deptId : targetAudience === 'specific_class' ? deptId : null,
+          target_dept_id: targetAudience === 'subject_students' ? null : departments ? (targetDept === ALL ? null : targetDept) : deptId,
           target_semester: sem,
           expiry_date: expiryDate ? format(expiryDate, 'yyyy-MM-dd') : null,
         };
 
         if (editingNotice && semestersToSave.length === 1) {
-          const { error } = await supabase
+          const { error } = await api
             .from('notices')
             .update(noticeData)
             .eq('id', editingNotice.id);
           if (error) throw error;
         } else {
-          const { error } = await supabase
+          const { error } = await api
             .from('notices')
             .insert(noticeData);
           if (error) throw error;
@@ -147,6 +167,7 @@ export const NoticesTab: React.FC<NoticesTabProps> = ({ teacherId, courses, dept
     setContent(notice.content);
     setPriority(notice.priority);
     setTargetAudience(notice.target_audience);
+    setTargetDept(notice.target_dept_id || ALL);
     setTargetCourseId(notice.target_course_id || '');
     setTargetSemesters(notice.target_semester ? [notice.target_semester] : []);
     setExpiryDate(notice.expiry_date ? new Date(notice.expiry_date) : undefined);
@@ -154,10 +175,10 @@ export const NoticesTab: React.FC<NoticesTabProps> = ({ teacherId, courses, dept
   };
 
   const handleDelete = async (noticeId: string) => {
-    if (!confirm('Are you sure you want to delete this notice?')) return;
+    if (!await askConfirm({ title: 'Delete this notice?', description: 'Nobody will see it any more. This cannot be undone.', action: 'Delete notice' })) return;
 
     try {
-      const { error } = await supabase
+      const { error } = await api
         .from('notices')
         .delete()
         .eq('id', noticeId);
@@ -177,7 +198,7 @@ export const NoticesTab: React.FC<NoticesTabProps> = ({ teacherId, courses, dept
 
   const toggleActive = async (notice: Notice) => {
     try {
-      const { error } = await supabase
+      const { error } = await api
         .from('notices')
         .update({ is_active: !notice.is_active })
         .eq('id', notice.id);
@@ -194,11 +215,11 @@ export const NoticesTab: React.FC<NoticesTabProps> = ({ teacherId, courses, dept
     }
   };
 
-  const getPriorityColor = (priority: string) => {
+  const getPriorityTone = (priority: string) => {
     switch (priority) {
-      case 'urgent': return 'destructive';
-      case 'important': return 'default';
-      default: return 'secondary';
+      case 'urgent': return 'bad';
+      case 'important': return 'wait';
+      default: return 'none';
     }
   };
 
@@ -207,18 +228,17 @@ export const NoticesTab: React.FC<NoticesTabProps> = ({ teacherId, courses, dept
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {showForm && (
         <Card className="linear-surface overflow-hidden">
           <CardHeader className="linear-toolbar flex flex-col gap-3">
             <div>
-              <div className="linear-kicker">Form</div>
               <CardTitle className="text-base font-semibold">{editingNotice ? 'Edit Notice' : 'Create New Notice'}</CardTitle>
             </div>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="title">Notice Title *</Label>
                   <Input
@@ -244,7 +264,7 @@ export const NoticesTab: React.FC<NoticesTabProps> = ({ teacherId, courses, dept
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="audience">Target Audience</Label>
                   <Select value={targetAudience} onValueChange={setTargetAudience}>
@@ -252,16 +272,26 @@ export const NoticesTab: React.FC<NoticesTabProps> = ({ teacherId, courses, dept
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="all_students">All Students</SelectItem>
-                      <SelectItem value="specific_class">Specific Class</SelectItem>
-                      <SelectItem value="subject_students">Subject Students</SelectItem>
+                      {audiences.map(a => <SelectItem key={a} value={a}>{AUDIENCES[a]}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
+                {departments && (
+                  <div className="space-y-2">
+                    <Label htmlFor="notice-dept">Department</Label>
+                    <Select value={targetDept} onValueChange={setTargetDept}>
+                      <SelectTrigger id="notice-dept"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={ALL}>All departments</SelectItem>
+                        {departments.map(d => <SelectItem key={d.dept_id} value={d.dept_id}>{d.dept_name}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
                 {targetAudience === 'specific_class' && (
                   <div className="space-y-2">
                     <Label>Semesters</Label>
-                    <div className="flex flex-wrap gap-2 p-3 border border-border/50 rounded-md bg-white/60 dark:bg-black/40 min-h-[42px]">
+                    <div className="flex flex-wrap gap-2 p-3 border border-border/50 rounded-md bg-card min-h-[42px]">
                       {[1, 2, 3, 4, 5, 6, 7, 8].map((sem) => {
                         const selected = targetSemesters.includes(sem);
                         return (
@@ -351,12 +381,27 @@ export const NoticesTab: React.FC<NoticesTabProps> = ({ teacherId, courses, dept
         </Card>
       )}
 
+      {received.length > 0 && (
+        <Panel title="For you" note="From your department and the administration">
+          <ul className="divide-y">
+            {received.map(n => (
+              <li key={n.id} className="px-5 py-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h3 className="text-sm font-medium">{n.title}</h3>
+                  <span className="text-xs text-muted-foreground">{n.created_at && format(new Date(n.created_at), 'd MMM yyyy')}</span>
+                </div>
+                <p className="mt-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">{n.content}</p>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
+
       {/* Published Notices */}
       <Card className="linear-surface overflow-hidden">
         <CardHeader className="linear-toolbar flex flex-col gap-3">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <div className="linear-kicker">Communication</div>
               <CardTitle className="text-base font-semibold">
                 Published Notices
               </CardTitle>
@@ -378,7 +423,7 @@ export const NoticesTab: React.FC<NoticesTabProps> = ({ teacherId, courses, dept
             <div className="py-14 text-center">
               <div className="text-sm font-medium">No notices created yet</div>
               <div className="mt-1 text-sm text-muted-foreground">
-                Create your first notice to communicate with students.
+                {office ? 'Write to your students, your teachers, or both.' : 'Create your first notice to communicate with students.'}
               </div>
             </div>
           ) : (
@@ -390,7 +435,7 @@ export const NoticesTab: React.FC<NoticesTabProps> = ({ teacherId, courses, dept
                     <th className="linear-th hidden md:table-cell">Priority</th>
                     <th className="linear-th hidden lg:table-cell">Target</th>
                     <th className="linear-th hidden lg:table-cell">Views</th>
-                    <th className="linear-th hidden lg:table-cell">Status</th>
+
                     <th className="linear-th text-right">Actions</th>
                   </tr>
                 </thead>
@@ -404,34 +449,21 @@ export const NoticesTab: React.FC<NoticesTabProps> = ({ teacherId, courses, dept
                         </div>
                       </td>
                       <td className="linear-td hidden md:table-cell">
-                        <Badge variant={getPriorityColor(notice.priority)}>
+                        <Status tone={getPriorityTone(notice.priority)} className="capitalize">
                           {notice.priority}
-                        </Badge>
+                        </Status>
                       </td>
                       <td className="linear-td hidden lg:table-cell text-sm text-muted-foreground">
-                        {notice.target_audience.replace('_', ' ')}
+                        {AUDIENCES[notice.target_audience] ?? notice.target_audience}
                       </td>
                       <td className="linear-td hidden lg:table-cell text-sm text-muted-foreground">
                         <div className="flex items-center gap-1">
                           <Eye className="h-3 w-3" /> {notice.views_count}
                         </div>
                       </td>
-                      <td className="linear-td hidden lg:table-cell">
-                        {notice.is_active ? (
-                          <Badge variant="default" className="bg-green-600">Active</Badge>
-                        ) : (
-                          <Badge variant="outline">Inactive</Badge>
-                        )}
-                      </td>
                       <td className="linear-td">
                         <div className="flex justify-end gap-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => toggleActive(notice)}
-                          >
-                            {notice.is_active ? 'Deactivate' : 'Activate'}
-                          </Button>
+                          <HoldActivation active={!!notice.is_active} toggle={()=>toggleActive(notice)}/>
                           <Button
                             variant="outline"
                             size="sm"

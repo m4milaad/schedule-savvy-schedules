@@ -1,4 +1,4 @@
-import ExcelJS from 'exceljs';
+import type ExcelJS from 'exceljs';
 import { downloadBlob } from '@/lib/download';
 
 function toCellText(value: ExcelJS.CellValue | undefined): string {
@@ -14,10 +14,11 @@ function toCellText(value: ExcelJS.CellValue | undefined): string {
 }
 
 /**
- * Create a new workbook
+ * Create a new workbook. The spreadsheet library is large, so it loads on first use.
  */
-export function createWorkbook(): ExcelJS.Workbook {
-  return new ExcelJS.Workbook();
+export async function createWorkbook(): Promise<ExcelJS.Workbook> {
+  const { default: library } = await import('exceljs');
+  return new library.Workbook();
 }
 
 /**
@@ -117,8 +118,9 @@ export async function readExcelFile(file: File): Promise<Record<string, unknown>
  * Read the first sheet: its header row, and one object per data row (blank cells are left out).
  */
 export async function readExcelSheet(file: File): Promise<{ headers: string[]; rows: Record<string, unknown>[] }> {
+  if (/\.(csv|xls)$/i.test(file.name)) throw new Error('Save this file as .xlsx in Excel, then upload it again.');
   const buffer = await file.arrayBuffer();
-  const workbook = new ExcelJS.Workbook();
+  const workbook = await createWorkbook();
   await workbook.xlsx.load(buffer);
 
   const worksheet = workbook.worksheets[0];
@@ -166,7 +168,7 @@ export async function exportToExcel<T extends Record<string, unknown>>(
     throw new Error('No data to export');
   }
 
-  const workbook = createWorkbook();
+  const workbook = await createWorkbook();
   addWorksheetFromJson(workbook, sheetName, data, columns);
   await downloadWorkbook(workbook, filename);
 }
