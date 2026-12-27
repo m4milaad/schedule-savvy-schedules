@@ -61,8 +61,8 @@ export function spread(from: DOMRect) {
   cover.dataset.still = "";
   cover.style.cssText = "position:fixed;inset:0;z-index:150;overflow:hidden";
   const still = picture();
-  // The greens of the opening run ahead; the dashboard's own background closes the circle.
-  const rings = ["#0f7a43", "#22c55e", "#bbf7d0", dark ? "#0a0a0a" : "#f2f4f7"].map((colour) => {
+  // The button's black and the greens run ahead; the dashboard's own background closes the circle.
+  const rings = ["#0a0a0b", "#22c55e", "#bbf7d0", dark ? "#0a0a0a" : "#f2f4f7"].map((colour) => {
     const ring = document.createElement("div");
     ring.style.background = colour;
     return ring;

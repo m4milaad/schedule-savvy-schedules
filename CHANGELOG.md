@@ -2,6 +2,12 @@
 
 To release a new version: add its notes here, change `version` in `package.json`, and push to `main`.
 
+## 7.1.1
+
+- A new login page that asks one question at a time: who you are, then your password.
+- Creating an account works the same way, in five short steps, and tells you what is missing.
+- The opening and the Login button now match the new page.
+
 ## 7.1.0
 
 - Students get a timetable, a hall ticket and date sheet as PDF, a photo, and a way to ask about a mark.
