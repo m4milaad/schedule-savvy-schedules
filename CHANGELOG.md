@@ -2,6 +2,11 @@
 
 To release a new version: add its notes here, change `version` in `package.json`, and push to `main`.
 
+## 7.1.2
+
+- The website has its earlier login page back, with email and password on one page.
+- The Android app has its own new login: the opening waves settle above a white sheet with the form, and bend when you create an account.
+
 ## 7.1.1
 
 - A new login page that asks one question at a time: who you are, then your password.

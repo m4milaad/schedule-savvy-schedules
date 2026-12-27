@@ -6,44 +6,69 @@ import Auth from "./Auth";
 
 const signIn = vi.hoisted(() => vi.fn());
 const signUp = vi.hoisted(() => vi.fn());
+const device = vi.hoisted(() => ({ app: false }));
+vi.mock("@/lib/native", () => ({ get isNativeApp() { return device.app; } }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ signIn, signUp, user: null, profile: null, loading: false }) }));
 vi.mock("@/integrations/supabase/api", () => ({
   api: { from: () => ({ select: () => ({ order: async () => ({ data: [], error: null }) }) }) },
 }));
 
-const form = (n: number) => document.querySelectorAll("form")[n]!;
 const type = (id: string, value: string) => fireEvent.change(document.getElementById(id)!, { target: { value } });
-const question = (n: number) => form(n).querySelector(".auth-step:not([hidden]) h1")!.textContent;
+const send = (form = 0) => fireEvent.submit(document.querySelectorAll("form")[form]!);
+const open = (app: boolean) => { device.app = app; render(<MemoryRouter><Auth /></MemoryRouter>); };
 
 beforeEach(() => {
   vi.clearAllMocks();
   window.matchMedia = vi.fn().mockReturnValue({ matches: true }) as never;
-  render(<MemoryRouter><Auth /></MemoryRouter>);
+  window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
 });
 
-it("asks for the email, then the password, and only then logs in", async () => {
-  fireEvent.submit(form(0));
-  expect(question(0)).toBe("Who are you?");
-  expect(screen.getByText("Type your email first.")).toBeTruthy();
-  type("signin-email", "sara@school.edu");
-  fireEvent.submit(form(0));
-  expect(question(0)).toBe("Prove it.");
-  fireEvent.submit(form(0));
+it("website: logs in from the old page, and refuses two different passwords on sign up", async () => {
+  open(false);
+  signIn.mockResolvedValue({ error: {} });
+  type("signin-email", "sara@school.edu"); type("signin-password", "secret");
+  send();
+  await waitFor(() => expect(signIn).toHaveBeenCalledWith("sara@school.edu", "secret"));
+  await waitFor(() => expect(document.querySelector<HTMLButtonElement>("button[type=submit]")!.disabled).toBe(false));
+  fireEvent.click(screen.getAllByText("Create an account")[0]!);
+  type("signup-name", "Sara Paul"); type("enrollment-no", "CS-109");
+  type("signup-password", "Long-enough-pass-1"); type("confirm-password", "Long-enough-pass-2");
+  send(1);
+  expect(signUp).not.toHaveBeenCalled();
+  signUp.mockResolvedValue({ error: null });
+  type("confirm-password", "Long-enough-pass-1");
+  send(1);
+  await waitFor(() => expect(signUp).toHaveBeenCalledOnce());
+});
+
+it("app: says what is missing, and logs in only when nothing is", async () => {
+  open(true);
+  send();
+  expect(screen.getByText("Type your email.")).toBeTruthy();
+  type("email", "sara@school.edu");
+  send();
+  expect(document.activeElement?.id).toBe("password");
   expect(signIn).not.toHaveBeenCalled();
   signIn.mockResolvedValue({ error: {} });
-  type("signin-password", "secret");
-  fireEvent.submit(form(0));
+  type("password", "secret");
+  send();
   await waitFor(() => expect(signIn).toHaveBeenCalledWith("sara@school.edu", "secret"));
 });
 
-it("does not create an account with a weak or mistyped password", async () => {
-  type("signup-name", "Sara Paul"); fireEvent.submit(form(1));
-  type("signup-email", "sara@school.edu"); fireEvent.submit(form(1));
-  fireEvent.submit(form(1));
-  type("enrollment-no", "CS-109"); fireEvent.submit(form(1));
-  expect(question(1)).toBe("Lock it.");
-  type("signup-password", "short"); type("confirm-password", "short"); fireEvent.submit(form(1));
-  type("signup-password", "Long-enough-pass-1"); fireEvent.submit(form(1));
+it("app: does not create an account with a weak or mistyped password", async () => {
+  open(true);
+  fireEvent.click(screen.getByText("Create an account"));
+  type("signup-name", "Sara Paul");
+  type("email", "sara@school.edu");
+  send();
+  expect(screen.getByText("Type your enrollment number.")).toBeTruthy();
+  type("enrollment-no", "CS-109");
+  type("password", "short"); type("confirm-password", "short"); send();
+  expect(screen.getByText("The password needs everything on the list.")).toBeTruthy();
+  type("password", "Long-enough-pass-1"); send();
   expect(screen.getByText("The two passwords are not the same.")).toBeTruthy();
   expect(signUp).not.toHaveBeenCalled();
+  signUp.mockResolvedValue({ error: null });
+  type("confirm-password", "Long-enough-pass-1"); send();
+  await waitFor(() => expect(signUp).toHaveBeenCalledWith("sara@school.edu", "Long-enough-pass-1", { full_name: "Sara Paul", user_type: "student", student_enrollment_no: "CS-109" }));
 });

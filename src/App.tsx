@@ -16,6 +16,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { CookieConsentBanner, CONSENT_STORAGE_KEY } from "@/components/CookieConsentBanner";
 import { AdminShellSkeleton } from "@/components/admin/AdminPanel";
 import { LegalFooter } from "@/components/LegalLinks";
+import { isNativeApp } from "@/lib/native";
 
 // Sign-in loads at once; every other page loads when it is opened.
 const StudentDashboard = lazy(() => import("./pages/StudentDashboard"));
@@ -32,9 +33,6 @@ const TermsAndConditions = lazy(() => import("./pages/TermsAndConditions"));
 
 /** While a page's own code arrives: a dashboard shows its placeholders, any other page just its background. */
 const PageWait = () => <div data-opening-wait>{/-dashboard/.test(window.location.pathname) && <AdminShellSkeleton />}</div>;
-
-// Check if running in Android WebView
-const isNativeApp = /Android.*wv/.test(navigator.userAgent);
 
 const OPENED = "acadex-opened";
 /** Once each time the app starts, or once in a browser tab that begins at the sign-in page. */

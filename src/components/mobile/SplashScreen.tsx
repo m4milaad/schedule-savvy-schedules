@@ -82,7 +82,7 @@ export const SplashScreen = ({ onComplete }: { onComplete: () => void }) => {
     <div ref={root} role="status" aria-label="Opening Acadex" className="fixed inset-0 z-[200] overflow-hidden">
       <svg aria-hidden className="absolute inset-0 size-full">
         <clipPath id="opening-name"><rect data-curtain x="-60" y="-60" width={60 + LOGO.mark} height="170" /></clipPath>
-        {[...COLOURS].reverse().map((colour) => <path key={colour} data-wave fill={colour} d="M0 0H9999V9999H0Z" />)}
+        {[...COLOURS].reverse().map((colour, i) => <path key={i} data-wave fill={colour} d="M0 0H9999V9999H0Z" />)}
         <g data-logo>
           {SEATS.map(([x, y], i) => (
             <rect key={i} data-seat x={x} y={y} width="8" height="8" rx="2" opacity="0" fill={i === SEATS.length - 1 ? "#22c55e" : "#fff"} />
