@@ -24,11 +24,14 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
@@ -57,7 +60,16 @@ class MainActivity : AppCompatActivity() {
         WebView.setWebContentsDebuggingEnabled(debuggable)
 
         webView = WebView(this)
-        setContentView(webView)
+        // The page opens on black, so nothing white may show before it is drawn.
+        webView.setBackgroundColor(getColor(R.color.colorPrimary))
+        // Newer Android draws the page under the clock, whose white icons vanish on a light page: keep a black strip there.
+        val frame = FrameLayout(this).apply { setBackgroundColor(getColor(R.color.colorPrimary)); addView(webView) }
+        ViewCompat.setOnApplyWindowInsetsListener(frame) { view, insets ->
+            val top = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
+            view.setPadding(0, top, 0, 0)
+            insets.inset(0, top, 0, 0)
+        }
+        setContentView(frame)
 
         webView.settings.apply {
             javaScriptEnabled = true
@@ -144,7 +156,7 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    private fun isOurs(uri: Uri) = uri.scheme == "https" && uri.host == Uri.parse(BuildConfig.SITE_URL).host
+    private fun isOurs(uri: Uri) = Uri.parse(BuildConfig.SITE_URL).let { uri.scheme == it.scheme && uri.authority == it.authority }
 
     /** Files need the user's sign-in, which only this WebView has, so its cookies go with the download. */
     private fun download(uri: Uri, name: String) {
@@ -231,7 +243,7 @@ class MainActivity : AppCompatActivity() {
         /** True while the app is on screen, so PushService leaves notifications to the web UI. */
         @Volatile var visible = false
         private val OFFLINE_PAGE = """<!doctype html><meta name="viewport" content="width=device-width">
-            <body style="font-family:sans-serif;padding:20vh 24px;text-align:center">
+            <body style="background:#fff;font-family:sans-serif;padding:20vh 24px;text-align:center">
             <h1 style="font-size:20px">Acadex cannot be reached</h1><p>Check your internet connection.</p>
             <a href="${BuildConfig.SITE_URL}/">Try again</a>"""
         private const val TAG = "Acadex"

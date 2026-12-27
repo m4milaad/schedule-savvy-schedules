@@ -3,6 +3,10 @@ import { useAuth } from '@/hooks/useAuth';
 import { api } from '@/integrations/django/client';
 import { useNavigate } from 'react-router-dom';
 import { NoticesTab } from '@/components/teacher/NoticesTab';
+import { MarkQuestions } from '@/components/shared/MarkQuestions';
+import { MyTimetable } from '@/components/shared/MyTimetable';
+import { ExamPlan } from '@/components/shared/ExamPlan';
+import { AttendanceReport } from '@/components/shared/AttendanceReport';
 import { MarksTab } from '@/components/teacher/MarksTab';
 import { AttendanceTab } from '@/components/teacher/AttendanceTab';
 import { AssignmentsTab } from '@/components/teacher/AssignmentsTab';
@@ -26,7 +30,7 @@ import { AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import logger from '@/lib/logger';
 import type { TeacherCourse } from '@/types/database';
-import { Bell, BookOpen, Calendar, ClipboardCheck, FileText, FolderOpen, GraduationCap, Keyboard, User } from 'lucide-react';
+import { Bell, BookOpen, Calendar, CalendarDays, ClipboardCheck, ClipboardList, Clock, FileText, FolderOpen, GraduationCap, Keyboard, User } from 'lucide-react';
 
 
 interface Department {
@@ -34,7 +38,7 @@ interface Department {
   dept_name: string;
 }
 
-const TAB_VALUES = ['notices', 'marks', 'attendance', 'assignments', 'resources', 'ese-results', 'leave-management', 'apply-leave'] as const;
+const TAB_VALUES = ['notices', 'marks', 'attendance', 'assignments', 'resources', 'ese-results', 'leave-management', 'apply-leave', 'timetable', 'exams', 'attendance-report'] as const;
 // Profile is opened from the sidebar, topbar and E, not by number.
 type TabValue = typeof TAB_VALUES[number] | 'profile';
 
@@ -50,6 +54,8 @@ const KEYBOARD_SHORTCUTS = [
       { keys: ['6'], description: 'Go to ESE Results' },
       { keys: ['7'], description: 'Go to Leave Management' },
       { keys: ['8'], description: 'Go to Apply Leave' },
+      { keys: ['9'], description: 'Go to Timetable' },
+      { keys: ['0'], description: 'Go to Exams' },
       { keys: ['←'], description: 'Previous tab' },
       { keys: ['→'], description: 'Next tab' },
     ],
@@ -65,12 +71,17 @@ const KEYBOARD_SHORTCUTS = [
 ];
 
 const TEACHER_NAV: NavGroup[] = [
-  { items: [{ id: "notices", label: "Notices", icon: Bell }] },
+  { items: [
+    { id: "notices", label: "Notices", icon: Bell },
+    { id: "timetable", label: "Timetable", icon: Clock },
+    { id: "exams", label: "Exams and duty", icon: CalendarDays },
+  ] },
   {
     label: "Teaching",
     items: [
       { id: "marks", label: "Award Roll", icon: BookOpen },
       { id: "attendance", label: "Attendance", icon: ClipboardCheck },
+      { id: "attendance-report", label: "Attendance report", icon: ClipboardList },
       { id: "assignments", label: "Assignments", icon: FileText },
       { id: "resources", label: "Resources", icon: FolderOpen },
       { id: "ese-results", label: "ESE results", icon: GraduationCap },
@@ -92,7 +103,7 @@ const TeacherDashboard = () => {
   useEffect(() => {
     const openLeave = () => setActiveTab("leave-management");
     const openUpdate = (event: Event) =>
-      setActiveTab((event as CustomEvent<string>).detail === "marks" ? "marks" : "apply-leave");
+      setActiveTab(({ marks: "marks", mark_query: "marks", duty: "exams", Notice: "notices" } as Record<string, TabValue>)[(event as CustomEvent<string>).detail] ?? "apply-leave");
     window.addEventListener("acadex:open-update", openUpdate);
     window.addEventListener("acadex:open-request", openLeave);
     return () => {
@@ -150,6 +161,8 @@ const TeacherDashboard = () => {
     { shortcut: { key: '6' }, callback: () => navigateToTab(5) },
     { shortcut: { key: '7' }, callback: () => navigateToTab(6) },
     { shortcut: { key: '8' }, callback: () => navigateToTab(7) },
+    { shortcut: { key: '9' }, callback: () => navigateToTab(8) },
+    { shortcut: { key: '0' }, callback: () => navigateToTab(9) },
     { shortcut: { key: 'ArrowLeft' }, callback: navigatePrevTab },
     { shortcut: { key: 'ArrowRight' }, callback: navigateNextTab },
     { shortcut: { key: 'e' }, callback: () => setActiveTab('profile') },
@@ -248,6 +261,9 @@ const TeacherDashboard = () => {
       "ese-results": "ESE Results",
       "leave-management": "Leave Management",
       "apply-leave": "Apply Leave",
+      timetable: "Timetable",
+      exams: "Exams and duty",
+      "attendance-report": "Attendance report",
     };
     return activeTab === "profile" ? "Profile" : titles[activeTab] || "Dashboard";
   };
@@ -262,6 +278,9 @@ const TeacherDashboard = () => {
       "ese-results": "Bulk upload PDF and manage university End Semester Examination results",
       "leave-management": "Review and approve student leave requests",
       "apply-leave": "Submit your own leave applications",
+      timetable: "Your weekly classes",
+      exams: "Date sheet and the rooms you watch",
+      "attendance-report": "One course and one month at a time",
     };
     return activeTab === "profile" ? "Your account details and password" : descs[activeTab] || "";
   };
@@ -271,7 +290,13 @@ const TeacherDashboard = () => {
       case "notices":
         return <NoticesTab teacherId={profile?.id || ''} courses={teacherCourses} deptId={profile?.dept_id || undefined} />;
       case "marks":
-        return <MarksTab teacherId={profile?.id || ''} courses={teacherCourses} />;
+        return <div className="space-y-4"><MarkQuestions /><MarksTab teacherId={profile?.id || ''} courses={teacherCourses} /></div>;
+      case "timetable":
+        return <MyTimetable />;
+      case "exams":
+        return <ExamPlan />;
+      case "attendance-report":
+        return <AttendanceReport courses={teacherCourses} />;
       case "attendance":
         return <AttendanceTab teacherId={profile?.id || ''} courses={teacherCourses} />;
       case "assignments":
@@ -367,7 +392,7 @@ const TeacherDashboard = () => {
             <AnimatePresence mode="wait">
               <PageTransition key={["attendance","marks","assignments","resources","notices"].includes(activeTab)
                 ? activeTab + teacherCourses.map(course => course.course_id).sort().join() : activeTab}>
-                <div className="overflow-hidden rounded-lg border bg-card">
+                <div className="overflow-hidden rounded-lg border bg-card has-[>.space-y-4]:rounded-none has-[>.space-y-4]:border-0 has-[>.space-y-4]:bg-transparent has-[>section.bg-card]:border-0">
                   {renderContent()}
                 </div>
               </PageTransition>

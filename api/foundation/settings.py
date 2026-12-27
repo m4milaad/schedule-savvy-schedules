@@ -1,5 +1,6 @@
 """Separate app registry and database from the unversioned preview."""
 import os
+from decimal import Decimal
 from pathlib import Path
 from ipaddress import ip_address
 from urllib.parse import urlsplit
@@ -114,6 +115,7 @@ ALERT_MAIL = ENVIRONMENT == "test" or (SECURE and bool(EMAIL_HOST)) or (
     not SECURE and os.getenv("CAMPUS_LOCAL") == "1")
 # Phone notifications. The API only needs to know that they are on; the worker holds the Firebase key.
 PUSH = os.getenv("ACADEX_PUSH") == "1"
+LIBRARY_LATE_FEE = Decimal(os.getenv("LIBRARY_LATE_FEE") or "1")  # rupees for each day a book is late
 FCM_SERVICE_ACCOUNT = os.getenv("FCM_SERVICE_ACCOUNT", "")
 SESSION_COOKIE_SAMESITE = "Lax"
 SECURE_SSL_REDIRECT = SECURE

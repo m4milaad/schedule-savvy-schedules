@@ -101,6 +101,7 @@ services:
     environment:
       <<: *settings
       UPLOAD_KEY: ${M2_UPLOAD_KEY}
+      LIBRARY_LATE_FEE: ${LIBRARY_LATE_FEE:-1}
       DB_USER: acadex_api
       DB_PASSWORD: ${M2_API_PASSWORD}
     depends_on:

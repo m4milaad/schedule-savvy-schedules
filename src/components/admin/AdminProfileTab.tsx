@@ -10,6 +10,8 @@ import { Eye, EyeOff } from 'lucide-react';
 import { customBackground, isHexColor } from '@/lib/adminBackground';
 import { PASSWORD_MINIMUM } from '@/lib/passwordPolicy';
 import { MyData } from '@/components/MyData';
+import { useAuth } from "@/hooks/useAuth";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ProfileMfa } from '@/pages/AccountSecurity';
 import { PasswordStrengthChecker } from '@/components/PasswordStrengthChecker';
 import { BackgroundSwatches } from './BackgroundSwatches';
@@ -120,6 +122,23 @@ export const BackgroundPicker = ({ value, onChange, disabled }: {
 };
 
 /** Changes the signed-in user's password after checking the current one. */
+/** One switch for ordinary update mail. Security mail is always sent. */
+const EmailUpdates = () => {
+  const { profile, updateProfile } = useAuth();
+  const [busy, setBusy] = useState(false);
+  return (
+    <Section title="Email updates" description="A short email when something new waits for you in Acadex. It never shows your marks.">
+      <div className="flex items-center gap-3">
+        <Checkbox id="email_updates" disabled={busy || !profile} checked={profile?.email_updates ?? true} onCheckedChange={(on) => {
+          setBusy(true);
+          void updateProfile({ email_updates: on === true }).finally(() => setBusy(false));
+        }} />
+        <Label htmlFor="email_updates">Send me email updates</Label>
+      </div>
+    </Section>
+  );
+};
+
 export const PasswordSection = ({ canClose = false }: { canClose?: boolean }) => {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -191,6 +210,7 @@ export const PasswordSection = ({ canClose = false }: { canClose?: boolean }) =>
     <Section title="Multi-factor authentication" description="Protect your sign-in with an authenticator app.">
       <ProfileMfa />
     </Section>
+    <EmailUpdates />
     <Section title="Your data" description="Download a copy of what Acadex holds about you.">
       <MyData canClose={canClose} />
     </Section>

@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { TabLoader } from '@/components/ui/loading-screen';
 import { Card, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+import { Status } from '@/components/ui/status';
 import { api } from '@/integrations/django/client';
 import { useToast } from '@/hooks/use-toast';
 import { AttendanceBar, StatStrip } from '@/components/admin/StatStrip';
+import { maxOf, readRow } from '@/components/teacher/awardRoll';
 import logger from '@/lib/logger';
 
 
@@ -45,6 +46,7 @@ export const StudentPerformanceTab: React.FC<StudentPerformanceTabProps> = ({ st
         .select(`
           course_id,
           total_marks,
+          component_marks,
           grade,
           courses:course_id (course_code, course_name)
         `)
@@ -97,12 +99,12 @@ export const StudentPerformanceTab: React.FC<StudentPerformanceTabProps> = ({ st
           ? (assignmentStats.submitted / assignmentStats.total) * 100 
           : 100;
 
-        const totalMarks = m.total_marks || 0;
+        const totalMarks = Math.round(((m.total_marks || 0) * 100) / maxOf(readRow(m).scheme));
         
         let level: PerformanceData['level'] = 'Needs Improvement';
         if (totalMarks >= 80 && attendancePercent >= 75) level = 'Excellent';
         else if (totalMarks >= 60 && attendancePercent >= 60) level = 'Good';
-        else if (totalMarks >= 40) level = 'Average';
+        else if (totalMarks >= 50) level = 'Average';
 
         return {
           courseId: m.course_id,
@@ -206,9 +208,9 @@ export const StudentPerformanceTab: React.FC<StudentPerformanceTabProps> = ({ st
                       <AttendanceBar value={p.assignmentCompletion} threshold={null} />
                     </td>
                     <td className="linear-td">
-                      <Badge variant={p.level === 'Needs Improvement' ? 'destructive' : 'outline'} className="font-normal">
+                      <Status tone={p.level === 'Needs Improvement' ? 'bad' : p.level === 'Average' ? 'wait' : 'good'}>
                         {p.level}
-                      </Badge>
+                      </Status>
                     </td>
                   </tr>
                 ))}

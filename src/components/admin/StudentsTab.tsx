@@ -14,6 +14,7 @@ import { Plus, Search, Upload } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/integrations/django/client";
 import BulkUploadModal from "./BulkUploadModal";
+import { PromoteDialog } from "./PromoteDialog";
 import { useSearchShortcut } from "@/hooks/useSearchShortcut";
 import { useBulkSelection } from "@/hooks/useBulkSelection";
 import { BulkActionsBar } from "@/components/ui/bulk-actions-bar";
@@ -57,6 +58,7 @@ export const StudentsTab: React.FC<StudentsTabProps> = ({ students, departments,
     const [editingStudent, setEditingStudent] = useState<Student | null>(null);
     const [searchTerm, setSearchTerm] = useState('');
     const [showBulkUpload, setShowBulkUpload] = useState(false);
+    const [promoting, setPromoting] = useState(false);
 
     const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false);
     const searchInputRef = useRef<HTMLInputElement>(null);
@@ -348,6 +350,7 @@ export const StudentsTab: React.FC<StudentsTabProps> = ({ students, departments,
                         />
                     </div>
                     <div className="flex flex-wrap gap-2">
+                        <Button onClick={() => setPromoting(true)} variant="outline" size="sm">Next semester</Button>
                         <Button onClick={() => setShowBulkUpload(true)} variant="outline" size="sm">
                             <Upload className="w-4 h-4 mr-2" />
                             Bulk Upload
@@ -553,6 +556,8 @@ export const StudentsTab: React.FC<StudentsTabProps> = ({ students, departments,
                     </form>
                 </DialogContent>
             </Dialog>
+
+            <PromoteDialog open={promoting} onClose={() => setPromoting(false)} students={students} departments={departments} onDone={onRefresh} />
 
             <BulkUploadModal
                 isOpen={showBulkUpload}

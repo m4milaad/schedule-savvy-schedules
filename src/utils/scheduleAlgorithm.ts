@@ -1,5 +1,5 @@
 import { CourseTeacher, ExamScheduleItem } from "@/types/examSchedule";
-import { generateExamDates, getExamTimeSlot } from "./scheduleUtils";
+import { examHours, generateExamDates } from "./scheduleUtils";
 import { groupCoursesByNormalizedCode, normalizeCourseCode } from "./courseUtils";
 
 /**
@@ -157,13 +157,12 @@ function scheduleWithBacktracking(
       teacher_name: course.teacher_name ?? "",
       exam_date: dateStr,
       day_of_week: examDate.toLocaleDateString('en-US', { weekday: 'long' }),
-      time_slot: getExamTimeSlot(examDate),
+      ...examHours(examDate),
       semester: course.semester,
       program_type: course.program_type,
       date: examDate,
       courseCode: course.course_code,
       dayOfWeek: examDate.toLocaleDateString('en-US', { weekday: 'long' }),
-      timeSlot: getExamTimeSlot(examDate),
       gap_days: course.gap_days ?? 2,
       is_first_paper: context.schedule.length === 0
     };

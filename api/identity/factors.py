@@ -5,6 +5,7 @@ import time
 
 from django.contrib.auth import logout
 from django.db import transaction
+from django.utils import timezone
 from django.utils.crypto import salted_hmac
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect
@@ -21,14 +22,14 @@ from accounts.access import resolve_profile
 from accounts.models import Role, User
 from foundation.common import PrivateResponse
 from . import services
-from .models import RecoveryCode
+from .models import RecoveryCode, SetupPermit
 
 
 class Start(serializers.Serializer):
     email = serializers.EmailField(max_length=150)
     password = serializers.CharField(max_length=256, trim_whitespace=False, write_only=True)
     proof = serializers.RegexField(r"^(?:[0-9]{6}|[A-Fa-f0-9]{32})$", required=False, write_only=True)
-    mode = serializers.ChoiceField(choices=["setup", "replace", "recover", "codes"])
+    mode = serializers.ChoiceField(choices=["setup", "replace", "recover", "codes", "invite"])
 
 
 class Confirm(serializers.Serializer):
@@ -42,6 +43,11 @@ class Result(serializers.Serializer):
 
 def digest(user, code):
     return salted_hmac("mfa.recovery", f"{user.pk}:{code.upper()}", algorithm="sha256").hexdigest()
+
+
+def permitted(user, value):
+    """A one-time setup code from a super admin."""
+    return SetupPermit.objects.filter(user=user, digest=value, expires__gt=timezone.now()).exists()
 
 
 def issue(user, action):
@@ -71,6 +77,8 @@ def start(request, email, password, mode, proof=""):
     devices = list(TOTPDevice.objects.select_for_update().filter(user=user, confirmed=True))
     if mode == "setup":
         allowed = not devices and profile.user_type in (Role.STUDENT, Role.TEACHER)
+    elif mode == "invite":
+        allowed = permitted(user, digest(user, proof))
     elif mode == "recover":
         allowed = devices and RecoveryCode.objects.filter(user=user, digest=digest(user, proof)).exists()
     else:
@@ -84,7 +92,7 @@ def start(request, email, password, mode, proof=""):
                    expires=int(time.time())+300, nonce=secrets.token_hex(32),
                    devices=[d.pk for d in devices], role=profile.user_type,
                    auth=user.get_session_auth_hash())
-    if mode == "recover":
+    if mode in ("recover", "invite"):
         pending["recovery"] = digest(user, proof)
     request.session.cycle_key()
     request.session["factor_change"] = pending
@@ -105,6 +113,8 @@ def confirm(pending, otp):
     recovering = pending["mode"] == "recover"
     if recovering and not RecoveryCode.objects.filter(user=user, digest=pending["recovery"]).exists():
         return None
+    if pending["mode"] == "invite" and not permitted(user, pending["recovery"]):
+        return None
     device = TOTPDevice.objects.create(user=user, name="Authenticator", confirmed=False,
                                        key=key_for(pending).hex())
     if not device.verify_token(otp):
@@ -112,6 +122,7 @@ def confirm(pending, otp):
         services.denied(user)
         return None
     devices.exclude(pk=device.pk).delete()
+    SetupPermit.objects.filter(user=user).delete()
     device.confirmed = True
     device.save(update_fields=["confirmed"])
     return issue(user, "mfa_recovered" if recovering else "mfa_changed")
@@ -133,7 +144,7 @@ class Factor(PrivateResponse, APIView):
             if request.user.is_authenticated:
                 if request.user.email.lower() != email:
                     raise PermissionDenied()
-            elif form.validated_data["mode"] != "recover":
+            elif form.validated_data["mode"] not in ("recover", "invite"):
                 raise PermissionDenied()
             services.limit("mfa.start", email)
             request.session.pop("factor_change", None)
@@ -142,7 +153,7 @@ class Factor(PrivateResponse, APIView):
             pending = request.session.get("factor_change")
             if not pending or time.time() >= pending["expires"]:
                 raise PermissionDenied()
-            if pending["mode"] != "recover" and str(request.user.pk) != pending["user"]:
+            if pending["mode"] not in ("recover", "invite") and str(request.user.pk) != pending["user"]:
                 raise PermissionDenied()
             services.limit("mfa.confirm", pending["user"])
             result = confirm(pending, form.validated_data["otp"])

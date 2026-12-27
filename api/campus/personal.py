@@ -9,7 +9,7 @@ from examinations.models import Enrollment, Teaching
 from identity.models import MailIntent, RecoveryCode, SecurityEvent
 from identity.services import event
 from .commands import audit, check
-from .models import (Assignment, Attendance, Bookmark, Device, Leave, LibraryRequest, Loan, Mark, Notice,
+from .models import (Assignment, Attendance, Bookmark, Device, ExamDuty, Leave, LibraryRequest, Loan, Mark, MarkQuery, Notice,
                      Notification, ReadReceipt, Resource, Result, Seat, Submission, Upload)
 from .queries import columns
 
@@ -21,11 +21,12 @@ def my_data(actor):
         student = actor.student
         sources += [(Student, Q(pk=student.pk))]
         sources += [(model, Q(student=student)) for model in (
-            Enrollment, Attendance, Mark, Submission, Seat, Loan, LibraryRequest, Bookmark, ReadReceipt)]
+            Enrollment, Attendance, Mark, MarkQuery, Submission, Seat, Loan, LibraryRequest, Bookmark, ReadReceipt)]
         if student.student_enrollment_no:
             sources += [(Result, Q(enrollment_no=student.student_enrollment_no))]
     if actor.user_type == Role.TEACHER:
-        sources += [(Teacher, Q(pk=actor.teacher.pk)), (Teaching, Q(teacher=actor.teacher))]
+        sources += [(Teacher, Q(pk=actor.teacher.pk)), (Teaching, Q(teacher=actor.teacher)),
+                    (ExamDuty, Q(teacher=actor.teacher))]
         sources += [(model, Q(teacher=actor)) for model in (Assignment, Resource, Notice)]
     data = {}
     for model, mine in sources:
@@ -47,7 +48,7 @@ def close_account(request, scope, user):
                  RecoveryCode.objects.filter(user=user), TOTPDevice.objects.filter(user=user),
                  MailIntent.objects.filter(user=user), Grant.objects.filter(user=user)):
         rows.delete()
-    Student.objects.filter(pk=student.pk).update(contact_no=None, student_address=None, profile=None)
+    Student.objects.filter(pk=student.pk).update(contact_no=None, student_address=None, photo_url=None, profile=None)
     Profile.objects.filter(pk=actor.pk).update(full_name="Closed account", email=None, contact_no=None,
                                                theme_color=None, is_approved=False)
     audit(scope, "students", "account_closed", record=student.pk)

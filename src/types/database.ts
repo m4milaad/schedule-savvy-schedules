@@ -15,6 +15,7 @@ export interface Profile {
   abc_id?: string;
   is_approved?: boolean;
   theme_color?: string;
+  email_updates?: boolean;
   created_at: string;
   updated_at: string;
 }

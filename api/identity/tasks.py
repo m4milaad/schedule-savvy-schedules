@@ -17,6 +17,7 @@ MESSAGES = {
     "password_changed": "Your password was changed.",
     "mfa_changed": "An authenticator was set up or replaced. Old recovery codes are invalid.",
     "mfa_recovered": "A recovery code was used to replace your authenticator.",
+    "setup_code": "An administrator made a one-time code to set up a new authenticator for your account.",
     "codes_rotated": "New recovery codes were generated. Old codes are invalid.",
 }
 

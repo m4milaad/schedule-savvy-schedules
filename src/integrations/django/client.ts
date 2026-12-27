@@ -422,7 +422,7 @@ class Channel {
         const old = this.rows.get(k);
         if (!old) {
           const kind = (row.metadata as Row | undefined)?.kind;
-          if (typeof kind === "string" && ["marks","teaching","enrollment","library_request","library","leave_request","leave"].includes(kind)) {
+          if (typeof kind === "string" && ["marks","teaching","enrollment","library_request","library","leave_request","leave","mark_query","seat"].includes(kind)) {
             changed.add(kind);
           }
         }

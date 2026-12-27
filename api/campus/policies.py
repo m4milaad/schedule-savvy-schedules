@@ -10,6 +10,8 @@ def install_academic_policies(cursor):
         task = sql.SQL("JOIN assignments a ON a.id = {}.assignment_id").format(name) if submission else sql.SQL("")
         owner = sql.SQL("AND a.teacher_id = p.id") if submission else sql.SQL("")
         active = sql.SQL("AND a.is_active") if submission else sql.SQL("")
+        # A head sees attendance and released marks of the department, not coursework files.
+        readers = sql.SQL("('department_admin')" if submission else "('department_admin', 'hod')")
         predicate = sql.SQL("""
             EXISTS (
                 SELECT 1 FROM profiles p
@@ -22,7 +24,7 @@ def install_academic_policies(cursor):
                               AND g.role::text=p.user_type)
                   AND (p.user_type='admin' OR (
                     p.dept_id=c.dept_id AND s.dept_id=c.dept_id AND (
-                      p.user_type='department_admin'
+                      p.user_type IN {readers}
                       OR (p.user_type='student' AND s.profile_id=p.id {active}
                           AND EXISTS (SELECT 1 FROM student_enrollments e
                                       WHERE e.student_id=s.student_id AND e.course_id=c.course_id AND e.is_active))
@@ -32,7 +34,7 @@ def install_academic_policies(cursor):
                     )
                   ))
             )
-        """).format(task=task, course=course, table=name, active=active, owner=owner)
+        """).format(task=task, course=course, table=name, active=active, owner=owner, readers=readers)
         cursor.execute(sql.SQL("ALTER TABLE {} ENABLE ROW LEVEL SECURITY").format(name))
         cursor.execute(sql.SQL("DROP POLICY IF EXISTS academic_scope ON {}").format(name))
         cursor.execute(sql.SQL("CREATE POLICY academic_scope ON {} FOR SELECT TO acadex_api USING ({})").format(name,predicate))
@@ -69,7 +71,7 @@ def install_roll_policies(cursor):
         CREATE POLICY roll_backup ON award_rolls FOR SELECT TO acadex_backup USING (true);
         REVOKE SELECT ON profiles, courses, students, teachers, teacher_courses,
             student_enrollments, user_roles FROM acadex_worker;
-        GRANT SELECT (id, user_id, user_type, dept_id, is_approved) ON profiles TO acadex_worker;
+        GRANT SELECT (id, user_id, user_type, dept_id, is_approved, email_updates) ON profiles TO acadex_worker;
         GRANT SELECT (student_id, profile_id, dept_id) ON students TO acadex_worker;
         GRANT SELECT (course_id, course_code, semester, dept_id) ON courses TO acadex_worker;
         GRANT SELECT (teacher_id, profile_id) ON teachers TO acadex_worker;

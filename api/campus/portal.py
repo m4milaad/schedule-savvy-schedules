@@ -29,6 +29,13 @@ from .scope import MODELS, Scope
 from .views import CampusAccess
 
 
+from . import desk, reports
+
+READS = {"approvals": desk.signups, "library-desk": desk.library, "attendance-report": reports.attendance,
+         "on-leave": reports.on_leave, "overview": reports.overview, "exams": reports.exams,
+         "mark-queries": reports.mark_queries}
+ACTIONS = {"approvals": desk.decide_signup, "library-desk": desk.library_action, "setup-code": desk.setup_code,
+           "promote": desk.promote, "mark-queries": reports.ask_mark}
 QUOTA_MB = {Role.STUDENT: 500, Role.TEACHER: 5000}
 
 
@@ -108,6 +115,12 @@ class Portal(PrivateResponse, APIView):
             check(CampusAccess().has_permission(request, self))
             try:
                 return Response(read_roll(Scope(request.actor), request.query_params))
+            except (ValueError, KeyError, ValidationError, ObjectDoesNotExist):
+                raise PermissionDenied() from None
+        if action in READS:
+            check(CampusAccess().has_permission(request, self))
+            try:
+                return Response(READS[action](request, Scope(request.actor), request.query_params))
             except (ValueError, KeyError, ValidationError, ObjectDoesNotExist):
                 raise PermissionDenied() from None
         if action == "library-requests":
@@ -193,7 +206,8 @@ class Portal(PrivateResponse, APIView):
         started = perf_counter()
         upload = Upload.objects.filter(pk=pk).first()
         check(upload and (upload.owner_id == request.actor.pk or any(
-            scope.rows(model).filter(file_url=request.path).exists() for model in (Resource, Assignment, Submission))))
+            scope.rows(model).filter(file_url=request.path).exists() for model in (Resource, Assignment, Submission))
+            or scope.rows(Student).filter(photo_url=request.path).exists()))
         authorized = perf_counter()
         upload.content = unseal(upload)
         decrypted = perf_counter()
@@ -235,10 +249,10 @@ class Portal(PrivateResponse, APIView):
                 check(action in ("query", "award-rolls", "password"))
                 if action == "query":
                     check(body.get("table") in ("profiles", "user_roles", "user_notifications", "departments",
-                                                "leave_applications"))
-                    check(body.get("op") == "select" or body.get("table") == "user_notifications" or
+                                                "leave_applications", "notices"))
+                    check(body.get("op") == "select" or body.get("table") in ("user_notifications", "notices") or
                           (body.get("op") == "update" and body.get("table") in ("profiles", "leave_applications")))
-            if action in ("password", "close"):
+            if action in ("password", "close", "setup-code"):
                 services.limit("password.change", str(request.user.pk))
             if action == "sheet":
                 from .sheets import read_sheet
@@ -248,6 +262,10 @@ class Portal(PrivateResponse, APIView):
                 question = body["query"]
                 check(isinstance(question, str) and 1 < len(question) <= 600)
                 services.limit("assistant", str(request.user.pk), 40)
+                from .answers import personal
+                own = personal(Scope(request.actor), question)
+                if own:
+                    return Response({"answer": own, "mode": "personal", "sources": []})
                 result = call("help", {"query": question})
                 chunks = result["chunks"]
                 return Response({"answer": result.get("answer") or "\n\n".join(c["text"] for c in chunks),
@@ -258,6 +276,8 @@ class Portal(PrivateResponse, APIView):
                         session_generation=request.session["generation"])
                     check(user.email == user.verified_email and CampusAccess().has_permission(request, self))
                 scope = Scope(request.actor)
+                if action in ACTIONS:
+                    return Response(ACTIONS[action](request, scope, body))
                 if action == "award-rolls":
                     from .award_rolls import change_roll
                     return Response(change_roll(scope, body))

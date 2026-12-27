@@ -2,10 +2,12 @@ import { PASSWORD_MINIMUM } from '@/lib/passwordPolicy';
 import React, { useState, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
 import { AdminPanel, TableSkeleton } from "./AdminPanel";
+import { SetupCodeDialog } from "./SetupCodeDialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { Status } from "@/components/ui/status";
 
 
 import { useToast } from "@/hooks/use-toast";
@@ -57,6 +59,7 @@ export const ManageAdminsTab = () => {
     const [searchQuery, setSearchQuery] = useState('');
     const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
     const { toast } = useToast();
+    const [helping, setHelping] = useState<AdminUser | null>(null);
     const [currentUserId, setCurrentUserId] = useState<string | null>(null);
 
     useEffect(() => {
@@ -493,11 +496,11 @@ export const ManageAdminsTab = () => {
                                         </td>
                                         <td className="linear-td hidden lg:table-cell">
                                             {user.role === 'admin' ? (
-                                                <Badge variant="outline" className="font-normal">Active</Badge>
+                                                <Status tone="good">Active</Status>
                                             ) : user.is_approved ? (
-                                                <Badge variant="outline" className="font-normal">Approved</Badge>
+                                                <Status tone="good">Approved</Status>
                                             ) : (
-                                                <Badge variant="secondary" className="font-normal">Pending</Badge>
+                                                <Status tone="wait">Pending</Status>
                                             )}
                                         </td>
                                         <td className="linear-td">
@@ -519,6 +522,12 @@ export const ManageAdminsTab = () => {
                                                         className="text-muted-foreground"
                                                     >
                                                         Revoke
+                                                    </Button>
+                                                )}
+                                                {user.is_approved && (
+                                                    <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setHelping(user)}>
+                                                        <span className="md:hidden">Setup code</span>
+                                                        <span className="hidden md:inline">Authenticator help</span>
                                                     </Button>
                                                 )}
                                                 <AlertDialog>
@@ -551,6 +560,7 @@ export const ManageAdminsTab = () => {
                     </div>
                 )}
             </div>
+            <SetupCodeDialog person={helping} onClose={() => setHelping(null)} />
         </AdminPanel>
     );
 };

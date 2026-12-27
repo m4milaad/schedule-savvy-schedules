@@ -1028,12 +1028,14 @@ components:
       - replace
       - recover
       - codes
+      - invite
       type: string
       description: |-
         * `setup` - setup
         * `replace` - replace
         * `recover` - recover
         * `codes` - codes
+        * `invite` - invite
     PaginatedDepartmentList:
       type: object
       required:

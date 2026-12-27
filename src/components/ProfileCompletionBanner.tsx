@@ -35,7 +35,7 @@ export const ProfileCompletionBanner: React.FC<ProfileCompletionBannerProps> = (
                   <Badge 
                     key={field} 
                     variant="outline" 
-                    className="bg-orange-100 text-orange-800 border-orange-300 dark:bg-orange-800/30 dark:text-orange-200 dark:border-orange-600 animate-scale-in"
+                    className="animate-scale-in"
                     style={{ animationDelay: `${index * 0.1}s` }}
                   >
                     {field}

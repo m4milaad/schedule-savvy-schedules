@@ -1,7 +1,7 @@
 [
   {
     "page_title": "Exam schedule",
-    "text": "Open Exams on your student dashboard to check the exam schedule and published seating assignments. Contact your department if an exam is missing."
+    "text": "Open Exams to see the date, time, venue and seat of each exam. Teachers also see their exam duty there. Contact your department if an exam is missing."
   },
   {
     "page_title": "Department access",
@@ -9,7 +9,7 @@
   },
   {
     "page_title": "Attendance",
-    "text": "Teachers select Attendance, choose a course and date, mark the class and save attendance. Students can check attendance under My courses."
+    "text": "Teachers select Attendance, choose a course and date, mark the class and save. Approved leave is filled in already. Attendance report shows a month at a time and saves it as an Excel file. Students open Performance to see their attendance and every day they missed."
   },
   {
     "page_title": "Assignments",
@@ -17,11 +17,11 @@
   },
   {
     "page_title": "Library",
-    "text": "Open Library on your student dashboard to search the catalogue and check available copies."
+    "text": "Open Library on your student dashboard to search the catalogue, ask for a book and see your due dates and late fees. Department administrators add books and record loans and returns under Library."
   },
   {
     "page_title": "Marks",
-    "text": "Open Marks to review internal assessment. For end semester examination results, open ESE result."
+    "text": "Open Marks to review internal assessment. If a mark looks wrong, use Questions about marks on the same page to ask your teacher. For end semester results, SGPA, CGPA and the result sheet, open ESE result."
   },
   {
     "page_title": "Leave requests",
@@ -29,6 +29,26 @@
   },
   {
     "page_title": "Password recovery",
-    "text": "Use the forgot password link on the sign-in screen. Open the latest recovery email and set a new password of at least 15 characters. Never share your reset link."
+    "text": "Use the forgot password link on the login page. Open the latest recovery email and set a new password of at least 15 characters. Never share your reset link."
+  },
+  {
+    "page_title": "Hall ticket",
+    "text": "Open Exams on your student dashboard and choose Hall ticket to save it as a PDF. Add your photo in your profile first, so it is printed on the ticket. Date sheet on the same page saves a printable list of your exams."
+  },
+  {
+    "page_title": "Timetable",
+    "text": "Open Timetable to see your classes for the week. Administrators build it under Timetable, one semester at a time."
+  },
+  {
+    "page_title": "New account approval",
+    "text": "New students and teachers wait until an administrator accepts them under Approvals. Ask your department administrator if you still cannot log in."
+  },
+  {
+    "page_title": "Lost authenticator",
+    "text": "On the login page open Lost your authenticator and use a saved recovery code. If you lost those too, ask a super administrator for a setup code. They create it under Administrators."
+  },
+  {
+    "page_title": "Email updates",
+    "text": "Acadex can email you when something new is waiting. Turn this on or off under Email updates in your profile."
   }
 ]

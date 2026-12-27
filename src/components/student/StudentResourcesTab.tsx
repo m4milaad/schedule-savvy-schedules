@@ -156,16 +156,6 @@ export const StudentResourcesTab: React.FC<StudentResourcesTabProps> = ({ studen
     }
   };
 
-  const getTypeBadgeColor = (type: string) => {
-    switch (type?.toLowerCase()) {
-      case 'video': return 'bg-red-500';
-      case 'presentation': return 'bg-orange-500';
-      case 'document': return 'bg-blue-500';
-      case 'lecture_notes': return 'bg-green-500';
-      default: return 'bg-muted';
-    }
-  };
-
   const formatFileSize = (bytes: number | null) => {
     if (!bytes) return 'N/A';
     if (bytes < 1024) return `${bytes} B`;
@@ -234,16 +224,16 @@ export const StudentResourcesTab: React.FC<StudentResourcesTabProps> = ({ studen
                   </span>
                 </span>
               </div>
-              <TabsList className="bg-muted/40 rounded-full h-9 px-1 py-1 w-full sm:w-auto">
+              <TabsList className="bg-muted/40 rounded-md h-9 px-1 py-1 w-full sm:w-auto">
                 <TabsTrigger
                   value="all"
-                  className="rounded-full px-3 py-1 text-xs sm:text-sm data-[state=active]:bg-background data-[state=active]:shadow-sm flex-1 sm:flex-none"
+                  className="rounded-md px-3 py-1 text-xs sm:text-sm data-[state=active]:bg-background data-[state=active]:shadow-sm flex-1 sm:flex-none"
                 >
                   All Resources ({resources.length})
                 </TabsTrigger>
                 <TabsTrigger
                   value="bookmarked"
-                  className="rounded-full px-3 py-1 text-xs sm:text-sm data-[state=active]:bg-background data-[state=active]:shadow-sm flex-1 sm:flex-none"
+                  className="rounded-md px-3 py-1 text-xs sm:text-sm data-[state=active]:bg-background data-[state=active]:shadow-sm flex-1 sm:flex-none"
                 >
                   Bookmarked ({bookmarkedResources.length})
                 </TabsTrigger>
@@ -327,8 +317,8 @@ export const StudentResourcesTab: React.FC<StudentResourcesTabProps> = ({ studen
                             </div>
                           </td>
                           <td className="linear-td hidden md:table-cell">
-                            <Badge className={getTypeBadgeColor(resource.resource_type)}>
-                              {resource.resource_type}
+                            <Badge variant="outline" className="capitalize">
+                              {resource.resource_type?.replace('_', ' ')}
                             </Badge>
                           </td>
                           <td className="linear-td hidden lg:table-cell">
@@ -422,8 +412,8 @@ export const StudentResourcesTab: React.FC<StudentResourcesTabProps> = ({ studen
                             </div>
                           </td>
                           <td className="linear-td hidden md:table-cell">
-                            <Badge className={getTypeBadgeColor(resource.resource_type)}>
-                              {resource.resource_type}
+                            <Badge variant="outline" className="capitalize">
+                              {resource.resource_type?.replace('_', ' ')}
                             </Badge>
                           </td>
                           <td className="linear-td hidden lg:table-cell">

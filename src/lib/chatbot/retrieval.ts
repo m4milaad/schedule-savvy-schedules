@@ -119,8 +119,8 @@ export const askKnowledgeBase = async (
       query: question,
       history: history.slice(-8),
     }, controller.signal)) as unknown as BackendChatResponse;
-    if (payload.sources?.length) {
-      const sources: ChatbotSource[] = payload.sources.map((source) => {
+    if (payload.sources?.length || payload.mode === "personal") {
+      const sources: ChatbotSource[] = (payload.sources ?? []).map((source) => {
         const normalizedUrl = source.source_url || "";
         const isPdf = normalizedUrl.toLowerCase().endsWith(".pdf");
         const isDoc = normalizedUrl.toLowerCase().endsWith(".docx") || normalizedUrl.toLowerCase().endsWith(".doc");

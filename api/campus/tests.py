@@ -472,6 +472,16 @@ class ReactTests(TestCase):
                        [["eq", "student_id", self.student.pk]], code=403)
         self.assertEqual(self.query("seat_assignments"), [])
 
+    def test_half_of_the_subject_total_passes(self):
+        from .award_rolls import normalize
+        def grade(marks, maximum):
+            half = maximum / 2
+            row = dict(student_id=str(self.student.pk), component_marks=[
+                dict(name="Test", max=half, marks=min(marks, half)), dict(name="Viva", max=half, marks=max(marks-half, 0))])
+            return normalize([row], {self.student.pk: None}, True)[0]["grade"]
+        self.assertEqual([grade(40,80), grade(39.5,80), grade(72,80), grade(50,100), grade(49,100)],
+                         ["C","F","A+","C","F"])
+
     def test_duplicate_marks_do_not_block_other_releases(self):
         from .award_rolls import release_one
         from .models import AwardRoll
@@ -791,6 +801,294 @@ class ReactTests(TestCase):
         self.query("seat_assignments","delete",filters=filters,revisions={str(self.a.pk):2})
         self.assertFalse(Seat.objects.exists())
         self.assertEqual(History.objects.count(),3)
+
+
+class DailyWork(TestCase):
+    """Approval, library desk, timetable, exam duty, reports, questions, reminders and personal answers."""
+    client_class = MatrixClient
+    login, query = ReactTests.login, ReactTests.query
+
+    def setUp(self):
+        roster(self)
+
+    def post(self, action, code=200, **body):
+        res = self.client.post(f"{URL}{action}/", body, content_type="application/json")
+        self.assertEqual(res.status_code, code, res.content[:300])
+        return res.json()
+
+    def fetch(self, action, code=200, **params):
+        res = self.client.get(f"{URL}{action}/", params)
+        self.assertEqual(res.status_code, code, res.content[:300])
+        return res.json()
+
+    def newcomer(self, role, dept, email, verified=True):
+        user = User.objects.create_user(username=email, email=email, verified_email=email if verified else "")
+        return Profile.objects.create(user=user, user_type=role, full_name="New " + role, dept=dept, email=email)
+
+    def test_department_approves_its_own_new_students_and_teachers(self):
+        pupil = self.newcomer("student", self.a, "s@example.invalid")
+        Student.objects.create(dept=self.a, student_name="N", student_enrollment_no="S9", student_email="S@example.invalid")
+        tutor = self.newcomer("teacher", self.a, "t@example.invalid")
+        unverified = self.newcomer("teacher", self.a, "u@example.invalid", verified=False)
+        elsewhere = self.newcomer("teacher", self.b, "b@example.invalid")
+        clerk = self.newcomer("department_admin", self.a, "d@example.invalid")
+        self.login("teacher")
+        self.fetch("approvals", 403)
+        self.login("department_admin")
+        found = {r["id"]: r for r in self.fetch("approvals")["data"]}
+        self.assertEqual(set(found), {str(p.pk) for p in (pupil, tutor, unverified)})
+        self.assertTrue(found[str(pupil.pk)]["record"])
+        self.assertFalse(found[str(unverified.pk)]["verified"])
+        self.post("approvals", id=pupil.pk, decision="approve")
+        self.post("approvals", id=tutor.pk, decision="approve")
+        self.post("approvals", 400, id=unverified.pk, decision="approve")
+        self.post("approvals", id=unverified.pk, decision="reject")
+        self.post("approvals", 403, id=elsewhere.pk, decision="approve")
+        self.post("approvals", 403, id=clerk.pk, decision="approve")
+        self.assertEqual(Student.objects.get(student_enrollment_no="S9").profile_id, pupil.pk)
+        self.assertEqual(Teacher.objects.get(profile=tutor).dept_id, self.a.pk)
+        self.assertEqual(self.fetch("approvals")["data"], [])
+        unverified.user.refresh_from_db()
+        self.assertFalse(unverified.user.is_active)
+        self.login("admin")
+        self.post("approvals", id=clerk.pk, decision="approve")
+        self.assertTrue(Grant.objects.filter(user=clerk.user, role="department_admin").exists())
+
+    def test_library_desk_and_late_fee(self):
+        from datetime import timedelta
+        from .models import Loan
+        self.login("student")
+        self.post("library-desk", 403, command="book", values={})
+        self.login("department_admin")
+        self.post("library-desk", command="book", values=dict(title="Systems", author="Demo", copies=2))
+        book = self.fetch("library-desk")["books"][0]["id"]
+        today = timezone.localdate()
+        issue = dict(book=book, enrollment="s1", due=str(today + timedelta(days=7)))
+        self.post("library-desk", 400, command="issue", values=dict(issue, enrollment="nobody"))
+        self.post("library-desk", command="issue", values=issue)
+        self.post("library-desk", 400, command="issue", values=issue)
+        loan = Loan.objects.get()
+        Loan.objects.update(due_date=today - timedelta(days=3))
+        self.assertEqual(self.fetch("library-desk")["loans"][0]["fee"], 3)
+        self.login("student")
+        self.assertEqual(self.fetch("library-desk")["fees"], {str(loan.pk): 3})
+        self.login("department_admin")
+        # A renewal keeps what is already owed and starts no second count.
+        self.post("library-desk", command="renew", values=dict(loan=str(loan.pk), due=str(today + timedelta(days=5))))
+        self.post("library-desk", command="return", values=dict(loan=str(loan.pk)))
+        loan.refresh_from_db()
+        self.assertEqual((loan.late_fee, loan.book.available_copies), (3, 2))
+
+    def test_timetable_refuses_a_clash(self):
+        second = Course.objects.create(dept=self.a, semester=1, course_code="CS2", course_name="Nets")
+        slot = dict(course_id=self.course.pk, weekday=0, start_time="09:00", end_time="10:00", room="R1")
+        self.login("teacher")
+        self.query("class_slots", "insert", slot, code=403)
+        self.login("department_admin")
+        self.query("class_slots", "insert", slot)
+        self.query("class_slots", "insert", dict(slot, course_id=self.other.pk), code=403)
+        self.query("class_slots", "insert", dict(slot, course_id=second.pk, room="r1"), code=400)
+        self.query("class_slots", "insert", dict(slot, course_id=second.pk, start_time="11:00"), code=400)
+        self.query("class_slots", "insert", dict(slot, course_id=second.pk, start_time="10:00", end_time="11:00"))
+        Enrollment.objects.create(course=second, student=self.student, is_active=True)
+        self.query("class_slots", "insert", dict(slot, course_id=second.pk, room="R2"), code=400)
+        self.login("student")
+        rows = self.query("class_slots", columns="*,courses:course_id(course_code)")
+        self.assertEqual({r["courses"]["course_code"] for r in rows}, {"CS1", "CS2"})
+        self.login("teacher")
+        self.assertEqual(len(self.query("class_slots")), 1)
+
+    def test_exam_times_duty_and_hall_ticket(self):
+        from .models import ExamDuty, Notification
+        self.login("department_admin")
+        duty = dict(exam_date=self.day, venue_id=self.room.pk, teacher_id=self.teacher.pk)
+        self.query("exam_duties", "insert", dict(duty, exam_date="2031-02-04"), code=400)
+        self.query("exam_duties", "insert", duty)
+        self.query("exam_duties", "insert", duty, code=400)
+        paper = dict(course_code="CS1", exam_date=str(self.day), start_time="09:30", end_time="12:30")
+        def save(code=200, **changes):
+            self.post("rpc", code, method="save_datesheet", args=dict(p_session_id=self.session.pk,
+                      p_venue_id=self.room.pk, p_exams=[dict(paper, **changes)]))
+        save(400, end_time="09:00")
+        save()
+        Seat.objects.create(venue=self.room, student=self.student, course=self.course, exam_date=self.day,
+                            row_number=1, column_number=1, seat_label="R1C1")
+        save(start_time="10:00")  # A new time does not disturb the seats.
+        self.login("student")
+        ticket = self.fetch("exams")
+        self.assertEqual([(p["start"], p["seat"], p["venue"]) for p in ticket["papers"]], [("10:00:00", "R1C1", "R")])
+        self.assertEqual(ticket["student"]["enrollment"], "S1")
+        self.login("teacher")
+        self.assertEqual([(d["venue"], d["end"]) for d in self.fetch("exams")["duties"]], [("R", "12:30:00")])
+        self.query("exam_duties", "delete", filters=[["eq", "exam_date", self.day]], code=403)
+        Seat.objects.all().delete()
+        self.login("department_admin")
+        save(exam_date="2031-02-05")
+        self.assertFalse(ExamDuty.objects.exists())  # No exam is left on that day.
+        self.assertTrue(Notification.objects.filter(title="Exam duty cancelled").exists())
+
+    def test_attendance_report_leave_and_department_overview(self):
+        from .models import Leave
+        for offset, status in enumerate(("present", "late", "absent")):
+            Attendance.objects.create(student=self.student, course=self.course, teacher=self.teacher.profile,
+                                      attendance_date=date(2031, 2, 3 + offset), status=status)
+        Leave.objects.create(applicant=self.student.profile, applicant_type="student", start_date="2031-02-05",
+                             end_date="2031-02-06", leave_type="medical", reason="x", status="approved")
+        self.login("teacher")
+        report = self.fetch("attendance-report", course=self.course.pk, month="2031-02")
+        self.assertEqual((report["students"][0]["percent"], len(report["days"])), (66.7, 3))
+        self.fetch("attendance-report", 403, course=self.other.pk, month="2031-02")
+        leave = lambda day: self.fetch("on-leave", course=self.course.pk, date=day)["students"]
+        self.assertEqual((leave("2031-02-06"), leave("2031-02-07")), ([str(self.student.pk)], []))
+        self.fetch("overview", 403)
+        self.login("hod")
+        view = self.fetch("overview")
+        self.assertEqual((view["low"][0]["enrollment"], view["attendance"], view["students"]), ("S1", 66.7, 1))
+        self.assertEqual([c["code"] for c in view["courses"]], ["CS1"])
+        self.fetch("attendance-report", 403, course=self.course.pk, month="2031-02")
+
+    def test_promotion_moves_only_the_listed_semester(self):
+        Student.objects.update(semester=8)
+        self.login("department_admin")
+        self.post("promote", 400, semester=8, students=[str(self.student.pk)])
+        Student.objects.update(semester=3)
+        self.post("promote", 400, semester=2, students=[str(self.student.pk)])
+        self.post("promote", semester=3, students=[str(self.student.pk)])
+        self.student.refresh_from_db()
+        self.assertEqual((self.student.semester, Profile.objects.get(student=self.student).semester), (4, 4))
+        self.post("promote", 400, semester=3, students=[str(self.student.pk)])
+        self.login("teacher")
+        self.post("promote", 403, semester=4, students=[str(self.student.pk)])
+
+    def test_notices_from_the_office(self):
+        def write(code=200, **values):
+            return self.query("notices", "insert", dict(title="T", content="C", priority="normal", **values), code=code)
+        def titles(role):
+            self.login(role)
+            return len(self.query("notices"))
+        self.login("hod")
+        write(403, target_audience="all_students", target_dept_id=self.b.pk)
+        write(403, target_audience="all_students")
+        own = write(target_audience="teachers", target_dept_id=self.a.pk)[0]["id"]
+        self.assertEqual((titles("student"), titles("teacher")), (0, 1))
+        self.query("notices", "delete", filters=[["eq", "id", own]], code=403)
+        self.query("notices", "update", {"title": "Changed"}, [["eq", "id", own]], code=403)
+        self.login("admin")
+        write(target_audience="everyone")
+        write(target_audience="all_students", target_dept_id=self.b.pk)
+        self.assertEqual((titles("student"), titles("teacher")), (1, 2))
+        self.login("hod")
+        self.query("notices", "update", {"is_active": False}, [["eq", "id", own]])
+        self.assertEqual(titles("teacher"), 1)
+
+    def test_mark_question_reaches_the_teacher_once(self):
+        self.login("student")
+        ask = dict(course=str(self.course.pk), reason="Question three was not counted.")
+        self.post("mark-queries", 400, **ask)
+        Mark.objects.create(student=self.student, course=self.course, teacher=self.teacher.profile, semester=1,
+                            total_marks=40, grade="F")
+        self.post("mark-queries", **ask)
+        self.post("mark-queries", 400, **ask)
+        self.login("teacher")
+        row, = self.fetch("mark-queries")["data"]
+        self.post("mark-queries", id=row["id"], reply="Checked. The marks are right.")
+        self.post("mark-queries", 403, id=row["id"], reply="Again")
+        self.login("student")
+        self.assertIn("right", self.fetch("mark-queries")["data"][0]["reply"])
+        self.login("hod")
+        self.fetch("mark-queries", 403)
+
+    def test_reminders_are_sent_once(self):
+        from datetime import timedelta
+        from .models import Notification
+        from .tasks import remind
+        tomorrow = timezone.localdate() + timedelta(days=1)
+        Datesheet.objects.all().update(exam_date=tomorrow)
+        work = Assignment.objects.create(course=self.course, teacher=self.teacher.profile, title="Essay",
+                                         due_date=tomorrow, max_marks=10)
+        done = Assignment.objects.create(course=self.course, teacher=self.teacher.profile, title="Done",
+                                         due_date=tomorrow, max_marks=10)
+        Submission.objects.create(assignment=done, student=self.student, file_url="x")
+        for _ in range(2):
+            remind()
+        self.assertEqual(set(Notification.objects.values_list("title", "message")), {
+            ("Exam tomorrow", "CS1 · Data"), ("Assignment due tomorrow", f"CS1 · {work.title}")})
+
+    def test_update_mail_is_one_message_and_optional(self):
+        from .commands import inform
+        from .tasks import flush_alerts
+        user = self.people["student"].user
+        User.objects.filter(pk=user.pk).update(email="student@example.invalid")
+        for _ in range(3):
+            inform([user.pk], "Private", "Private")
+        flush_alerts()
+        flush_alerts()
+        self.assertEqual([m.subject for m in mail.outbox], ["Acadex: 3 new updates"])
+        Profile.objects.filter(user=user).update(email_updates=False)
+        inform([user.pk], "Private", "Private")
+        flush_alerts()
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_personal_questions_never_reach_the_help_service(self):
+        from unittest.mock import patch
+        from .answers import topic
+        self.assertEqual([topic(q) for q in ("When is my next exam?", "How do I see my marks?", "What is a datesheet",
+            "my attendance", "Do I have classes today?", "Is my leave approved")],
+            ["exam", None, None, "attendance", "class", "leave"])
+        self.login("student")
+        with patch("campus.portal.call", side_effect=AssertionError) as service:
+            for question in ("When is my next exam?", "my attendance", "classes tomorrow for me", "my marks",
+                             "my library books", "is my leave approved", "my pending assignments"):
+                self.assertEqual(self.post("chat", query=question)["mode"], "personal")
+            self.assertIn("Data (CS1): Monday, 3 February", self.post("chat", query="my next exam")["answer"])
+            service.assert_not_called()
+
+    def test_a_photo_must_be_the_students_own_picture(self):
+        from .models import Upload
+        mine = Upload.objects.create(name="me.jpg", owner=self.student.profile)
+        theirs = Upload.objects.create(name="me.jpg", owner=self.teacher.profile)
+        self.login("student")
+        def save(upload, code=200):
+            self.query("students", "update", dict(photo_url=f"/api/v1/portal/file/{upload.pk}/"),
+                       [["eq", "student_id", self.student.pk]], code=code)
+        save(theirs, 403)
+        save(mine)
+        self.assertTrue(self.fetch("exams")["student"]["photo"].endswith(f"{mine.pk}/"))
+
+    def test_one_time_authenticator_setup(self):
+        import base64
+        from django.test import Client
+        from django_otp.oath import TOTP
+        from django_otp.plugins.otp_totp.models import TOTPDevice
+        import time
+        def otp(key):
+            clock = TOTP(key)
+            clock.time = time.time()
+            return f"{clock.token():06d}"
+        password = uuid4().hex
+        head = self.people["hod"].user
+        head.email = head.verified_email = "head@example.invalid"
+        head.set_password(password)
+        head.save()
+        self.login("department_admin")
+        self.post("setup-code", 403, email=head.email, otp="000000")
+        self.login("admin")
+        device = TOTPDevice.objects.get(user=self.people["admin"].user)
+        self.post("setup-code", 400, email=head.email, otp="000000")
+        TOTPDevice.objects.filter(pk=device.pk).update(throttling_failure_count=0, throttling_failure_timestamp=None)
+        code = self.post("setup-code", email=head.email, otp=otp(device.bin_key))["code"]
+        phone = Client()
+        def factor(step, expected=200, **body):
+            res = phone.post(f"/api/v1/auth/mfa/{step}/", body, content_type="application/json")
+            self.assertEqual(res.status_code, expected, res.content[:200])
+            return res.json()
+        start = dict(email=head.email, password=password, mode="invite")
+        factor("start", 403, **dict(start, mode="setup"))
+        factor("start", 403, **start, proof="A" * 32)
+        key = base64.b32decode(factor("start", **start, proof=code)["key"])
+        self.assertEqual(len(factor("confirm", otp=otp(key))["codes"]), 8)
+        self.assertEqual(TOTPDevice.objects.filter(user=head).count(), 1)
+        factor("start", 403, **start, proof=code)  # It works once.
 
 
 class ConcurrentSeating(TransactionTestCase):

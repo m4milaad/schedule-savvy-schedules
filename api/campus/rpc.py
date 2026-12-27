@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, time
 from django.core.exceptions import ValidationError
 from django.db.models import F
 
@@ -6,7 +6,7 @@ from accounts.models import Department, Student
 from examinations.models import Datesheet, Enrollment, Session, Venue
 from .commands import audit, check, inform, exam_recipients
 from .personal import own_device
-from .models import Device, History, Publication, Seat
+from .models import Device, ExamDuty, History, Publication, Seat
 from .planning import StalePlan
 from .queries import revisions
 
@@ -77,6 +77,23 @@ def clear_seats(scope, body):
     return {"data": [], "day": value, "revisions": revisions(scope, day)}
 
 
+def paper_times(item):
+    start, end = (time.fromisoformat(item[key]) if item.get(key) else None for key in ("start_time", "end_time"))
+    if (start is None) != (end is None) or start and start >= end:
+        raise ValidationError("An exam must end after it starts.")
+    return date.fromisoformat(item["exam_date"]), start, end
+
+
+def clear_duties(days, departments):
+    """Exam duty ends with the last paper of that day."""
+    from .desk import tell_duty
+    for duty in ExamDuty.objects.filter(exam_date__in=days, venue__dept__in=departments).select_related(
+            "venue", "teacher__profile"):
+        if not Datesheet.objects.filter(exam_date=duty.exam_date, course__dept_id=duty.venue.dept_id).exists():
+            tell_duty(duty, "cancelled")
+            duty.delete()
+
+
 def save_dates(scope, args):
     # Preserve the behaviour of 20261102010000_save_schedule_in_place.sql,
     # limited to the caller's departments.
@@ -92,28 +109,33 @@ def save_dates(scope, args):
         if not courses:
             skipped.append(code)
         for course in courses:
-            wanted.setdefault(course.pk, date.fromisoformat(item["exam_date"]))
+            wanted.setdefault(course.pk, paper_times(item))
     if skipped and not wanted:
         raise ValidationError("None of the selected papers matched a course.")
     current = Datesheet.objects.select_for_update().filter(session=session, course__in=scope.courses)
     before, after = {}, {}
     for row in current:
-        target = wanted.pop(row.course_id, None)
-        if row.exam_date == target:
+        target, start, end = wanted.pop(row.course_id, None) or (None, None, None)
+        if start is None:
+            start, end = row.start_time, row.end_time
+        if (row.exam_date, row.start_time, row.end_time) == (target, start, end):
             continue
-        if Seat.objects.filter(course_id=row.course_id, exam_date=row.exam_date).exists():
+        if row.exam_date != target and Seat.objects.filter(course_id=row.course_id, exam_date=row.exam_date).exists():
             raise ValidationError("Clear the published seats before rescheduling this paper.")
         course = row.course
         before[course.course_code], after[course.course_code] = row.exam_date, target
         if target:
-            Datesheet.objects.filter(pk=row.pk).update(exam_date=target)
+            Datesheet.objects.filter(pk=row.pk).update(exam_date=target, start_time=start, end_time=end)
         else:
             row.delete()
-        inform(exam_recipients(course.pk), "Exam schedule", f"{course.course_code} · {target or 'cancelled'}")
-    for course_id, day in wanted.items():
-        Datesheet.objects.create(session=session, course_id=course_id, exam_date=day, venue_assigned=venue)
+        inform(exam_recipients(course.pk), "Exam schedule", f"{course.course_code} · {target or 'cancelled'}" +
+               (f", {start:%H:%M}" if target and start else ""))
+    for course_id, (day, start, end) in wanted.items():
+        Datesheet.objects.create(session=session, course_id=course_id, exam_date=day, start_time=start, end_time=end,
+                                 venue_assigned=venue)
         after[scope.courses.get(pk=course_id).course_code] = day
-        inform(exam_recipients(course_id), "Exam schedule", f"Exam scheduled for {day}.")
+        inform(exam_recipients(course_id), "Exam schedule", f"Exam scheduled for {day}" + (f", {start:%H:%M}." if start else "."))
+    clear_duties(set(before.values()), scope.rows(Department))
     audit(scope, "datesheets", "publish", record=session.pk, old=before or None, new=after or None)
     return {"data": skipped}
 
@@ -121,7 +143,7 @@ def save_dates(scope, args):
 def rpc(scope, body):
     method, args = body["method"], body["args"]
     if method == "get_exam_schedule_data":
-        return {"data": list(scope.rows(Datesheet).order_by("exam_date").values("exam_date",
+        return {"data": list(scope.rows(Datesheet).order_by("exam_date").values("exam_date", "start_time", "end_time",
             course_code=F("course__course_code"), course_name=F("course__course_name"),
             session_name=F("session__session_name"), venue_name=F("venue_assigned__venue_name")))}
     if method in ("register_device_token", "unregister_device_token"):

@@ -168,20 +168,42 @@ export type Database = {
       updated_at?: string | null
     }
   }
+  class_slots: {
+    Row: {
+      id: string
+      course_id: string
+      weekday: number
+      start_time: string
+      end_time: string
+      room: string
+    }
+    Insert: {
+      id?: string
+      course_id: string
+      weekday: number
+      start_time: string
+      end_time: string
+      room: string
+    }
+  }
   datesheets: {
     Row: {
       course_id: string
       created_at: string | null
+      end_time: string | null
       exam_date: string
       session_id: string
+      start_time: string | null
       updated_at: string | null
       venue_assigned: string | null
     }
     Insert: {
       course_id: string
       created_at?: string | null
+      end_time?: string | null
       exam_date: string
       session_id: string
+      start_time?: string | null
       updated_at?: string | null
       venue_assigned?: string | null
     }
@@ -266,6 +288,20 @@ export type Database = {
       teacher_id: string
       updated_at?: string | null
       venue_id: string
+    }
+  }
+  exam_duties: {
+    Row: {
+      id: string
+      exam_date: string
+      venue_id: string
+      teacher_id: string
+    }
+    Insert: {
+      id?: string
+      exam_date: string
+      venue_id: string
+      teacher_id: string
     }
   }
   holidays: {
@@ -402,6 +438,7 @@ export type Database = {
   }
   profiles: {
     Row: {
+      email_updates: boolean
       contact_no: string | null
       created_at: string | null
       dept_id: string | null
@@ -416,6 +453,7 @@ export type Database = {
       user_type: string
     }
     Insert: {
+      email_updates?: boolean
       contact_no?: string | null
       created_at?: string | null
       dept_id?: string | null
@@ -666,6 +704,7 @@ export type Database = {
   }
   students: {
     Row: {
+      photo_url: string | null
       abc_id: string | null
       contact_no: string | null
       created_at: string | null
@@ -680,6 +719,7 @@ export type Database = {
       updated_at: string | null
     }
     Insert: {
+      photo_url?: string | null
       abc_id?: string | null
       contact_no?: string | null
       created_at?: string | null

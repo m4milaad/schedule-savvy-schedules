@@ -3,7 +3,7 @@ from uuid import uuid4
 from django.db import models as m
 from django.contrib.postgres.indexes import HashIndex
 
-from accounts.models import Department, Profile, Student
+from accounts.models import Department, Profile, Student, Teacher
 from examinations.models import Course, Venue
 
 
@@ -200,6 +200,44 @@ class Seat(Record):
             ("exam_date", "venue", "row_number", "column_number"),
             ("exam_date", "student"),
         ]
+
+
+class ExamDuty(Record):
+    """One teacher watches one room on an exam day."""
+    exam_date = m.DateField()
+    venue = m.ForeignKey(Venue, on_delete=m.PROTECT)
+    teacher = m.ForeignKey(Teacher, on_delete=m.PROTECT)
+
+    class Meta:
+        db_table = "exam_duties"
+        unique_together = ("exam_date", "teacher")
+
+
+class ClassSlot(Record):
+    """One weekly class. Weekday 0 is Monday."""
+    course = m.ForeignKey(Course, on_delete=m.PROTECT)
+    weekday = m.PositiveSmallIntegerField()
+    start_time = m.TimeField()
+    end_time = m.TimeField()
+    room = m.CharField(max_length=80)
+
+    class Meta:
+        db_table = "class_slots"
+
+
+class MarkQuery(Record):
+    """A student asks for a released mark to be checked again."""
+    student = m.ForeignKey(Student, on_delete=m.PROTECT)
+    course = m.ForeignKey(Course, on_delete=m.PROTECT)
+    reason = m.TextField()
+    reply = m.TextField(null=True)
+    answered_by = m.ForeignKey(Profile, null=True, on_delete=m.PROTECT)
+    answered_at = m.DateTimeField(null=True)
+
+    class Meta:
+        db_table = "mark_queries"
+        constraints = [m.UniqueConstraint(fields=["student", "course"],
+            condition=m.Q(answered_at=None), name="one_open_mark_query")]
 
 
 class Publication(m.Model):

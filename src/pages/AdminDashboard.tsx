@@ -13,7 +13,14 @@ import { VenuesTab } from "@/components/admin/VenuesTab";
 import { SessionsTab } from "@/components/admin/SessionsTab";
 import { HolidaysTab } from "@/components/admin/HolidaysTab";
 import { StudentsTab } from "@/components/admin/StudentsTab";
-import { LibraryRequests } from "@/components/admin/LibraryRequests";
+import { LibraryTab } from "@/components/admin/LibraryTab";
+import { ApprovalsTab } from "@/components/admin/ApprovalsTab";
+import { TimetableTab } from "@/components/admin/TimetableTab";
+import { DutiesTab } from "@/components/admin/DutiesTab";
+import { AttendanceReport } from "@/components/shared/AttendanceReport";
+import { DepartmentOverview } from "@/components/hod/DepartmentOverview";
+import { NoticesTab } from "@/components/teacher/NoticesTab";
+import { portal } from "@/lib/portal";
 import { LeaveManagementTab } from "@/components/teacher/LeaveManagementTab";
 import { AuditLogsTab } from "@/components/admin/AuditLogsTab";
 import { ManageAdminsTab } from "@/components/admin/ManageAdminsTab";
@@ -130,15 +137,9 @@ const AdminDashboard: React.FC = () => {
         }
     };
 
-    // Department admins and teachers wait for a super admin; surfaced in the bell.
+    // New sign-ups wait for an administrator; surfaced in the bell.
     const loadPendingApprovals = async () => {
-        const { count, error } = await api
-            .from("profiles")
-            .select("user_id", { count: "exact", head: true })
-            .eq("is_approved", false)
-            .in("user_type", ["department_admin", "teacher"]);
-        if (error) throw error;
-        setPendingApprovals(count ?? 0);
+        setPendingApprovals((await portal<{ data: unknown[] }>("approvals/")).data.length);
     };
 
     const loadAllData = async (role?: "admin" | "department_admin" | null, profile?: AdminProfile | null) => {
@@ -157,7 +158,7 @@ const AdminDashboard: React.FC = () => {
                 loadHolidays(),
                 loadStudents(currentRole, currentProfile),
                 loadExamDates(),
-                currentRole === "admin" ? loadPendingApprovals() : Promise.resolve(),
+                loadPendingApprovals(),
             ]);
         } catch (err) {
             logger.error("Error loading data:", err);
@@ -299,7 +300,7 @@ const AdminDashboard: React.FC = () => {
     const renderContent = () => {
         switch (activeTab) {
             case "overview":
-                return (
+                return (<>
                     <OverviewTab
                         role={userRole}
                         adminName={profileData?.full_name}
@@ -317,7 +318,8 @@ const AdminDashboard: React.FC = () => {
                             examDates: examDates.length,
                         }}
                     />
-                );
+                    {userRole === "department_admin" && <div className="mt-4"><DepartmentOverview /></div>}
+                </>);
             case "schools": return <SchoolsTab schools={schools} onRefresh={loadSchools} />;
             case "departments": return <DepartmentsTab departments={departments} schools={schools} onRefresh={loadDepartments} />;
             case "courses": return <CoursesTab courses={courses} departments={departments} onRefresh={loadCourses} />;
@@ -331,7 +333,13 @@ const AdminDashboard: React.FC = () => {
             case "assistant": return <ChatbotAssistant embedded />;
             case "requests": return userRole === "department_admin" && profileData?.id
                 ? <LeaveManagementTab teacherId={profileData.id} applicants={['student', 'teacher']} /> : null;
-            case "library": return userRole === "department_admin" ? <LibraryRequests /> : null;
+            case "library": return <LibraryTab requests={userRole === "department_admin"} />;
+            case "approvals": return <ApprovalsTab onCount={setPendingApprovals} />;
+            case "timetable": return <TimetableTab courses={courses} departments={departments} deptId={profileData?.dept_id} />;
+            case "duties": return <DutiesTab examDates={examDates} venues={venues} teachers={teachers} />;
+            case "attendance": return <AttendanceReport courses={courses} />;
+            case "notices": return profileData?.id
+                ? <NoticesTab teacherId={profileData.id} courses={[]} deptId={profileData.dept_id ?? undefined} office departments={userRole === "admin" ? departments : undefined} /> : null;
             case "logs": return userRole === "admin" ? <AuditLogsTab /> : null;
             case "admins": return <ManageAdminsTab />;
             case "profile": return <AdminProfileTab onBackgroundChange={(theme_color) => setProfileData((p) => ({ ...(p ?? {}), theme_color }))} />;
@@ -354,7 +362,12 @@ const AdminDashboard: React.FC = () => {
             generator: "Datesheet generator",
             assistant: "Assistant",
             requests: "Leave requests",
-            library: "Library requests",
+            library: "Library",
+            approvals: "Approvals",
+            timetable: "Timetable",
+            duties: "Exam duties",
+            attendance: "Attendance report",
+            notices: "Notices",
             logs: "Audit log",
             admins: "Administrators",
             profile: "Profile",
@@ -385,9 +398,14 @@ const AdminDashboard: React.FC = () => {
             generator: `${n(courses.length, "course", "courses")} available to schedule`,
             admins: "Who can sign in to this dashboard, and their approval",
             requests: "Review leave applications from your department",
-            library: "Manage book issues, renewals and returns",
             logs: "Every change made from this dashboard",
             profile: "Your account details and password",
+            approvals: "People who signed up and cannot log in yet",
+            timetable: "Weekly classes by semester",
+            duties: "Which teacher watches which exam room",
+            attendance: "One course and one month at a time",
+            library: "Books, loans, returns and late fees",
+            notices: "Messages to students and teachers",
         };
         return descs[activeTab];
     };
@@ -454,8 +472,8 @@ const AdminDashboard: React.FC = () => {
                     notificationsPinned={pendingApprovals > 0 ? [{
                         id: "pending-approvals",
                         title: `${pendingApprovals} ${pendingApprovals === 1 ? "account is" : "accounts are"} waiting for approval`,
-                        message: "Review them in Administrators.",
-                        onSelect: () => setActiveTab("admins"),
+                        message: "Review them in Approvals.",
+                        onSelect: () => setActiveTab("approvals"),
                     }] : undefined}
                 />
 

@@ -1,3 +1,4 @@
+import { Status } from '@/components/ui/status';
 import React, { useState, useEffect } from 'react';
 import { TabLoader } from '@/components/ui/loading-screen';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -123,20 +124,11 @@ export const LeaveManagementTab: React.FC<LeaveManagementTabProps> = ({ teacherI
   const getStudentName = (app: LeaveApplication) =>
     app.profiles?.full_name || 'Unknown applicant';
 
-  const statusDot = (status: string | null) => {
-    const colors: Record<string, string> = {
-      pending: 'bg-yellow-500',
-      approved: 'bg-green-500',
-      rejected: 'bg-red-500',
-      revoked: 'bg-muted-foreground',
-    };
-    return (
-      <div className="flex items-center gap-1.5">
-        <div className={`w-1.5 h-1.5 rounded-full ${colors[status ?? ''] ?? 'bg-muted-foreground'}`} />
-        <span className="text-sm capitalize">{status}</span>
-      </div>
-    );
-  };
+  const leaveStatus = (status: string | null) => (
+    <Status className="capitalize" tone={status === 'approved' ? 'good' : status === 'rejected' ? 'bad' : status === 'pending' ? 'wait' : 'none'}>
+      {status}
+    </Status>
+  );
 
   if (loading) {
     return <TabLoader message="Loading…" />;
@@ -250,7 +242,7 @@ export const LeaveManagementTab: React.FC<LeaveManagementTabProps> = ({ teacherI
                           {application.reason}
                         </button>
                       </td>
-                      <td className="linear-td">{statusDot(application.status)}</td>
+                      <td className="linear-td">{leaveStatus(application.status)}</td>
                       <td className="linear-td">
                         <div className="flex justify-end gap-2">
                           <Button size="sm" variant="outline" onClick={() => setPreviewApp(application)}>
@@ -259,11 +251,11 @@ export const LeaveManagementTab: React.FC<LeaveManagementTabProps> = ({ teacherI
                           </Button>
                           {application.status === 'pending' && (
                             <>
-                              <Button size="sm" className="bg-green-600 hover:bg-green-700" onClick={() => updateStatus(application.id, 'approved')}>
+                              <Button size="sm" onClick={() => updateStatus(application.id, 'approved')}>
                                 <Check className="h-4 w-4 mr-1" />
                                 Approve
                               </Button>
-                              <Button size="sm" variant="destructive" onClick={() => updateStatus(application.id, 'rejected')}>
+                              <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" onClick={() => updateStatus(application.id, 'rejected')}>
                                 <X className="h-4 w-4 mr-1" />
                                 Reject
                               </Button>
@@ -300,7 +292,7 @@ export const LeaveManagementTab: React.FC<LeaveManagementTabProps> = ({ teacherI
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground mb-0.5">Status</p>
-                  {statusDot(previewApp.status)}
+                  {leaveStatus(previewApp.status)}
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground mb-0.5">Leave Type</p>
@@ -332,11 +324,11 @@ export const LeaveManagementTab: React.FC<LeaveManagementTabProps> = ({ teacherI
             <DialogFooter className="gap-2">
               {previewApp.status === 'pending' && (
                 <>
-                  <Button variant="destructive" onClick={() => updateStatus(previewApp.id, 'rejected')}>
+                  <Button variant="outline" className="text-destructive hover:text-destructive" onClick={() => updateStatus(previewApp.id, 'rejected')}>
                     <X className="h-4 w-4 mr-1" />
                     Reject
                   </Button>
-                  <Button className="bg-green-600 hover:bg-green-700" onClick={() => updateStatus(previewApp.id, 'approved')}>
+                  <Button onClick={() => updateStatus(previewApp.id, 'approved')}>
                     <Check className="h-4 w-4 mr-1" />
                     Approve
                   </Button>

@@ -3,12 +3,14 @@ import { TabLoader } from '@/components/ui/loading-screen';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Status } from '@/components/ui/status';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { api, djangoRequest } from '@/integrations/django/client';
 import { useToast } from '@/hooks/use-toast';
-import { Library, Search, BookOpen, AlertCircle, RefreshCw, RotateCcw, Clock } from 'lucide-react';
+import { Library, Search, BookOpen, RefreshCw, RotateCcw, } from 'lucide-react';
 import { format, differenceInDays } from 'date-fns';
+import { usePortal } from '@/lib/portal';
 import logger from '@/lib/logger';
 import type { Tables } from '@/integrations/django/types';
 
@@ -59,6 +61,10 @@ export const StudentLibraryTab: React.FC<StudentLibraryTabProps> = ({ studentId 
     }
   };
 
+  // The server works out late fees, from the due date to today or the day of return.
+  const fees = usePortal<{ fees: Record<string, number> }>('library-desk/', 'acadex:library').data?.fees;
+  const feeOf = (loan: string) => fees?.[loan] ?? 0;
+
   const loadBookIssues = async () => {
     const { data, error } = await api
       .from('book_issues')
@@ -106,7 +112,7 @@ export const StudentLibraryTab: React.FC<StudentLibraryTabProps> = ({ studentId 
 
   const activeIssues = bookIssues.filter(b => b.status === 'active');
   const returnedIssues = bookIssues.filter(b => b.status === 'returned');
-  const totalFees = bookIssues.reduce((sum, b) => sum + (b.late_fee || 0), 0);
+  const totalFees = bookIssues.reduce((sum, b) => sum + feeOf(b.id), 0);
   const nextDue = activeIssues.length > 0 
     ? activeIssues.reduce((earliest, b) => 
         new Date(b.due_date) < new Date(earliest.due_date) ? b : earliest
@@ -231,15 +237,9 @@ export const StudentLibraryTab: React.FC<StudentLibraryTabProps> = ({ studentId 
                           </Badge>
                         </TableCell>
                         <TableCell className="text-center">
-                          <Badge
-                            className={
-                              (book.available_copies ?? 0) > 0
-                                ? 'bg-green-500'
-                                : 'bg-red-500'
-                            }
-                          >
+                          <Status tone={(book.available_copies ?? 0) > 0 ? 'good' : 'bad'} className="tabular-nums">
                             {book.available_copies}/{book.total_copies}
-                          </Badge>
+                          </Status>
                         </TableCell>
                         <TableCell>{book.location || 'Main Library'}</TableCell>
                         <TableCell className="text-right">
@@ -314,9 +314,9 @@ export const StudentLibraryTab: React.FC<StudentLibraryTabProps> = ({ studentId 
                                   </Badge>
                                 </div>
                               )}
-                              {overdue && (issue.late_fee ?? 0) > 0 && (
+                              {feeOf(issue.id) > 0 && (
                                 <div className="mt-1 text-xs text-red-500">
-                                  Late fee: ₹{issue.late_fee}
+                                  Late fee: ₹{feeOf(issue.id)}
                                 </div>
                               )}
                             </td>
@@ -346,18 +346,11 @@ export const StudentLibraryTab: React.FC<StudentLibraryTabProps> = ({ studentId 
                             </td>
                             <td className="linear-td hidden lg:table-cell">
                               {overdue ? (
-                                <Badge
-                                  variant="destructive"
-                                  className="flex items-center gap-1"
-                                >
-                                  <AlertCircle className="h-3 w-3" />
-                                  Overdue
-                                </Badge>
+                                <Status tone="bad">Overdue</Status>
                               ) : (
-                                <Badge className="flex items-center gap-1 bg-green-500">
-                                  <Clock className="h-3 w-3" />
+                                <Status tone="good">
                                   {daysRemaining} days left
-                                </Badge>
+                                </Status>
                               )}
                             </td>
                             <td className="linear-td">

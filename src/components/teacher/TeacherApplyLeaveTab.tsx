@@ -6,11 +6,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Badge } from '@/components/ui/badge';
+import { Status } from '@/components/ui/status';
 import { DatePicker } from '@/components/ui/date-picker';
 import { api } from '@/integrations/django/client';
 import { useToast } from '@/hooks/use-toast';
-import { Calendar, Plus, Clock, CheckCircle, XCircle, AlertCircle } from 'lucide-react';
+import { Calendar, Plus, Clock } from 'lucide-react';
 import { format } from 'date-fns';
 import logger from '@/lib/logger';
 import type { Tables } from '@/integrations/django/types';
@@ -127,26 +127,13 @@ export const TeacherApplyLeaveTab: React.FC<TeacherApplyLeaveTabProps> = ({ teac
   const getStatusBadge = (status: string | null) => {
     switch (status) {
       case 'approved':
-        return <Badge className="bg-green-600">Approved</Badge>;
+        return <Status tone="good">Approved</Status>;
       case 'rejected':
-        return <Badge variant="destructive">Rejected</Badge>;
+        return <Status tone="bad">Rejected</Status>;
       case 'revoked':
-        return <Badge variant="outline">Revoked</Badge>;
+        return <Status tone="none">Revoked</Status>;
       default:
-        return <Badge className="bg-yellow-600">Pending</Badge>;
-    }
-  };
-
-  const getStatusIcon = (status: string | null) => {
-    switch (status) {
-      case 'approved':
-        return <CheckCircle className="h-5 w-5 text-green-600" />;
-      case 'rejected':
-        return <XCircle className="h-5 w-5 text-red-600" />;
-      case 'pending':
-        return <AlertCircle className="h-5 w-5 text-yellow-600" />;
-      default:
-        return <Clock className="h-5 w-5" />;
+        return <Status tone="wait">Pending</Status>;
     }
   };
 
@@ -264,9 +251,6 @@ export const TeacherApplyLeaveTab: React.FC<TeacherApplyLeaveTabProps> = ({ teac
               {myApplications.map((application) => (
                 <div key={application.id} className="p-4 border rounded-lg">
                   <div className="flex items-start gap-4">
-                    <div className="mt-1">
-                      {getStatusIcon(application.status)}
-                    </div>
                     <div className="flex-1">
                       <div className="flex items-center gap-2 mb-2">
                         <span className="font-semibold capitalize">

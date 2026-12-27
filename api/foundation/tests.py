@@ -21,6 +21,9 @@ from examinations.models import Course, Datesheet, Enrollment, Session, Teaching
 from examinations.views import Schedule
 from foundation.access import AcademicAccess, visible
 
+# Columns added after the original database. Everything else must still match it.
+ADDED = {("profiles", "email_updates"), ("students", "photo_url"),
+         ("datesheets", "start_time"), ("datesheets", "end_time")}
 ME = "/api/v1/me/"
 DEPTS = "/api/v1/departments/"
 SCHEDULE = "/api/v1/examinations/schedule/"
@@ -287,7 +290,7 @@ class AccessMatrix(TestCase):
             if len(pk) > 1:
                 composites.add(table)
             for field in model._meta.local_fields:
-                if field.column is None or field.column == "profile_id":
+                if field.column is None or (table, field.column) in ADDED or field.column == "profile_id":
                     continue
                 self.assertEqual(field.null, spec["columns"][field.column]["nullable"], field.column)
                 if field.is_relation:

@@ -20,7 +20,12 @@ def getSigningValue = { String key ->
 
 // The site this app opens: -PacadexUrl=https://… or the ACADEX_URL environment variable.
 def siteUrl = (findProperty('acadexUrl') ?: System.getenv('ACADEX_URL') ?: '').toString().replaceAll('/+$', '')
-if (!(siteUrl ==~ 'https://[A-Za-z0-9.-]+')) {
+// A copy on this computer, for the emulator (after `adb reverse tcp:8093 tcp:8093`). Debug builds only.
+def localSite = siteUrl ==~ /http:\/\/127\.0\.0\.1:\d+/
+gradle.taskGraph.whenReady { graph ->
+    if (localSite && graph.allTasks.any { it.name.contains('Release') }) throw new GradleException('A release build needs an https address.')
+}
+if (!localSite && !(siteUrl ==~ 'https://[A-Za-z0-9.-]+')) {
     throw new GradleException('Set the Acadex address, for example: gradlew assembleRelease -PacadexUrl=https://acadex.example.org')
 }
 
@@ -92,8 +97,9 @@ dependencies {
 }
 
 // Push needs the Firebase project's config; without it the app builds and runs, just without push.
-if (file('google-services.json').exists()) {
+def pushConfig = file('google-services.json')
+if (pushConfig.exists() && pushConfig.text.contains('"com.acadex.app"')) {
     apply plugin: 'com.google.gms.google-services'
 } else {
-    logger.warn("android/app/google-services.json is missing: push notifications are disabled in this build.")
+    logger.warn("android/app/google-services.json is missing or made for another app: push notifications are disabled in this build.")
 }

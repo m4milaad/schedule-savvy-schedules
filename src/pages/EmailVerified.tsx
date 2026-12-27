@@ -104,7 +104,7 @@ const EmailVerified = () => {
                 onClick={() => navigate('/')} 
                 className="w-full"
               >
-                Go to Sign In
+                Go to login
               </Button>
               <p className="text-sm text-muted-foreground">
                 Redirecting automatically in 5 seconds...

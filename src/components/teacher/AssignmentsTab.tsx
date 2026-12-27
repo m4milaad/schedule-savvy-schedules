@@ -13,6 +13,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { api } from '@/integrations/django/client';
+import { askConfirm } from '@/components/ui/confirm';
 import { useToast } from '@/hooks/use-toast';
 import { Plus, Trash2, Edit } from 'lucide-react';
 import { format } from 'date-fns';
@@ -197,7 +198,7 @@ export const AssignmentsTab: React.FC<AssignmentsTabProps> = ({ teacherId, cours
   };
 
   const handleDelete = async (assignmentId: string) => {
-    if (!confirm('Are you sure you want to delete this assignment?')) return;
+    if (!await askConfirm({ title: 'Delete this assignment?', description: 'Students will no longer see it. This cannot be undone.', action: 'Delete assignment' })) return;
 
     try {
       const { error } = await api

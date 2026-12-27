@@ -2,6 +2,7 @@ import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
+import { ConfirmHost } from "@/components/ui/confirm";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
@@ -12,7 +13,7 @@ import { ProtectedRoute } from "./components/ProtectedRoute";
 import { AdminProtectedRoute } from "./components/AdminProtectedRoute";
 import { OfflineIndicator } from "@/components/OfflineIndicator";
 import { SplashScreen } from "@/components/mobile/SplashScreen";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { CookieConsentBanner, CONSENT_STORAGE_KEY } from "@/components/CookieConsentBanner";
 import { LegalFooter } from "@/components/LegalLinks";
 
@@ -36,6 +37,13 @@ const TermsAndConditions = lazy(() => import("./pages/TermsAndConditions"));
 
 // Check if running in Android WebView
 const isNativeApp = /Android.*wv/.test(navigator.userAgent);
+
+const OPENED = "acadex-opened";
+/** Once each time the app starts, or once in a browser tab that begins at the sign-in page. */
+function shouldOpen() {
+  try { return !sessionStorage.getItem(OPENED) && (isNativeApp || /^\/(auth)?$/.test(window.location.pathname)); }
+  catch { return false; }
+}
 
 /** Vite `base` is `/` or `./` for root deploys; only set basename for real path prefixes (e.g. GitHub Pages). */
 function routerBasename(): string | undefined {
@@ -65,25 +73,29 @@ const App = () => {
       },
     },
   }));
-  const [showSplash, setShowSplash] = useState(isNativeApp);
+  const [showSplash, setShowSplash] = useState(shouldOpen);
+  useEffect(() => document.documentElement.classList.remove("boot-black"), []);
   // Analytics only with consent ("Accept all"); "Essential only" keeps them off.
   const [analyticsAllowed, setAnalyticsAllowed] = useState(() => {
     try { return localStorage.getItem(CONSENT_STORAGE_KEY) === "accepted"; } catch { return false; }
   });
 
-  if (showSplash && isNativeApp) {
-    return <SplashScreen onComplete={() => setShowSplash(false)} />;
-  }
+  const opened = () => {
+    setShowSplash(false);
+    try { sessionStorage.setItem(OPENED, "1"); } catch { /* It simply plays again next time. */ }
+  };
 
   return (
     <ErrorBoundary>
+      {showSplash && <SplashScreen onComplete={opened} />}
       <ThemeProvider defaultTheme="system" storageKey="acadex-theme">
         <QueryClientProvider client={queryClient}>
           <TooltipProvider>
             <Toaster />
             <Sonner />
+            <ConfirmHost />
             <BrowserRouter basename={routerBasename()}>
-            <Suspense fallback={<div role="status" className="flex min-h-screen items-center justify-center">Loading…</div>}>
+            <Suspense fallback={<div role="status" data-opening-wait className="flex min-h-screen items-center justify-center">Loading…</div>}>
             <Routes>
               <Route path="/" element={<Auth />} />
               <Route path="/security" element={<AccountSecurity />} />

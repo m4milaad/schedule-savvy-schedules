@@ -11,6 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { api } from '@/integrations/django/client';
+import { askConfirm } from '@/components/ui/confirm';
 import { useToast } from '@/hooks/use-toast';
 import { Plus, Trash2, Edit, Download, Eye, FileText, Video, Presentation, File } from 'lucide-react';
 import logger from '@/lib/logger';
@@ -222,7 +223,7 @@ export const ResourcesTab: React.FC<ResourcesTabProps> = ({ teacherId, courses }
   };
 
   const handleDelete = async (resourceId: string) => {
-    if (!confirm('Are you sure you want to delete this resource?')) return;
+    if (!await askConfirm({ title: 'Delete this resource?', description: 'Students will no longer be able to open it. This cannot be undone.', action: 'Delete resource' })) return;
 
     try {
       const { error } = await api
@@ -446,7 +447,7 @@ export const ResourcesTab: React.FC<ResourcesTabProps> = ({ teacherId, courses }
                         </div>
                       </td>
                       <td className="linear-td hidden md:table-cell">
-                        <Badge variant="secondary">
+                        <Badge variant="outline" className="capitalize">
                           {resource.resource_type.replace('_', ' ')}
                         </Badge>
                       </td>

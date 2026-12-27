@@ -10,6 +10,7 @@ import { api } from "@/integrations/django/client";
 import { customBackground } from '@/lib/adminBackground';
 import { BackgroundPicker, Field, PasswordSection, Section, optional } from '@/components/admin/AdminProfileTab';
 import type { ProfileUpdateInput } from '@/lib/validation';
+import { PhotoSection } from './PhotoSection';
 import logger from '@/lib/logger';
 
 
@@ -38,6 +39,7 @@ export const StudentProfileTab: React.FC<StudentProfileTabProps> = ({ profile, d
     address: ''
   });
   const [background, setBackground] = useState(customBackground(profile.theme_color));
+  const [photo, setPhoto] = useState<string | null>(null);
   const [savingBackground, setSavingBackground] = useState(false);
 
   // Load student data and populate enrollment number from signup if available
@@ -56,7 +58,7 @@ export const StudentProfileTab: React.FC<StudentProfileTabProps> = ({ profile, d
     try {
       const { data, error } = await api
         .from('students')
-        .select('student_enrollment_no, abc_id, student_address, student_email, contact_no')
+        .select('student_enrollment_no, abc_id, student_address, student_email, contact_no, photo_url')
         .eq('student_id', profile.id)
         .maybeSingle();
 
@@ -66,6 +68,7 @@ export const StudentProfileTab: React.FC<StudentProfileTabProps> = ({ profile, d
       }
 
       if (data) {
+        setPhoto(data.photo_url);
         setFormData(prev => ({
           ...prev,
           student_enrollment_no: data.student_enrollment_no || '',
@@ -267,6 +270,8 @@ export const StudentProfileTab: React.FC<StudentProfileTabProps> = ({ profile, d
       </Section>
 
       <Separator />
+
+      {isStudent && <><PhotoSection studentId={profile.id} photo={photo} onChange={setPhoto} /><Separator /></>}
 
       <Section title="Background" description="The colour behind your dashboard. Only you see it.">
         <BackgroundPicker value={background} onChange={(c) => void saveBackground(c)} disabled={savingBackground} />

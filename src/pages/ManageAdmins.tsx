@@ -6,7 +6,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { Status } from "@/components/ui/status";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { askConfirm } from '@/components/ui/confirm';
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/integrations/django/client";
 import { Shield, Trash2, UserPlus, ArrowLeft, GraduationCap } from 'lucide-react';
@@ -317,7 +319,7 @@ const ManageAdmins = () => {
   };
 
   const removeUser = async (userId: string, email: string, roleToRemove: string) => {
-    if (!confirm(`Are you sure you want to remove ${roleToRemove} access from ${email}?`)) {
+    if (!await askConfirm({ title: 'Remove access?', description: `${email} loses ${roleToRemove} access straight away.`, action: 'Remove access' })) {
       return;
     }
 
@@ -391,9 +393,9 @@ const ManageAdmins = () => {
                   <>
                     <Badge variant="outline">{user.dept_name}</Badge>
                     {user.is_approved ? (
-                      <Badge variant="default" className="bg-green-600">Approved</Badge>
+                      <Status tone="good">Approved</Status>
                     ) : (
-                      <Badge variant="destructive">Pending</Badge>
+                      <Status tone="wait">Pending</Status>
                     )}
                   </>
                 )}
@@ -405,7 +407,6 @@ const ManageAdmins = () => {
                   variant="default"
                   size="sm"
                   onClick={() => approveUser(user.user_id, user.full_name, user.role === 'department_admin' ? 'department admin' : 'teacher')}
-                  className="bg-green-600 hover:bg-green-700"
                 >
                   Approve
                 </Button>

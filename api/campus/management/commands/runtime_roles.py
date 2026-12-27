@@ -104,6 +104,6 @@ class Command(BaseCommand):
             c.execute("DROP POLICY IF EXISTS worker_devices ON device_tokens")
             c.execute("CREATE POLICY worker_devices ON device_tokens TO acadex_worker USING (true)")
             c.execute("GRANT EXECUTE ON FUNCTION acadex_expire_records(), "
-                      "acadex_drop_unused_uploads(integer) TO acadex_worker")
+                      "acadex_drop_unused_uploads(integer), acadex_send_reminders(date, jsonb) TO acadex_worker")
             c.execute("DROP POLICY IF EXISTS backup_devices ON device_tokens")
             c.execute("CREATE POLICY backup_devices ON device_tokens FOR SELECT TO acadex_backup USING (true)")

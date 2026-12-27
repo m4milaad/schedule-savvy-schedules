@@ -1,11 +1,12 @@
 """Notification outboxes and daily clean-up. Never send grades or student details in mail."""
 from datetime import timedelta
+import json
 import time
 from celery import shared_task
 from django.conf import settings
 from django.core.mail import send_mail
 from django.db import connection, transaction
-from django.db.models import F, Func, JSONField, Value
+from django.db.models import F, Func, JSONField, Q, Value
 from django.utils import timezone
 
 from accounts.models import User
@@ -20,41 +21,67 @@ def mark(rows, key, state):
         function="jsonb_set", output_field=JSONField()))
 
 
+def readers():
+    """People who may get ordinary update mail. A test system only writes to made-up addresses."""
+    people = User.objects.filter(is_active=True, profile__email_updates=True, profile__is_approved=True)
+    if settings.SECURE:
+        return people.filter(verified_email=F("email")).exclude(email="")
+    return people.filter(email__iendswith="@example.invalid")
+
+
+def waiting_mail():
+    # On a live server wait ten minutes, so a busy moment becomes one mail and not twenty.
+    pause = timedelta(minutes=10) if settings.SECURE else timedelta(0)
+    return Notification.objects.filter(metadata__local_mail="pending", created_at__lte=timezone.now() - pause)
+
+
 @transaction.atomic
 def deliver_alert(tried):
-    event = Notification.objects.select_for_update(skip_locked=True).filter(
-        metadata__local_mail="pending").exclude(pk__in=tried).order_by("created_at").first()
-    if not event:
+    """One mail to one person about everything unread that is waiting."""
+    first = waiting_mail().select_for_update(skip_locked=True).exclude(
+        user_id__in=tried).order_by("created_at").first()
+    if not first:
         return False
-    tried.append(event.pk)
-    recipient = User.objects.filter(pk=event.user_id, is_active=True,
-        email__iendswith="@example.invalid").values_list("email", flat=True).first()
+    tried.append(first.user_id)
+    rows = list(waiting_mail().select_for_update().filter(user_id=first.user_id).values_list("pk", "is_read"))
+    count = sum(not read for _, read in rows)
+    address = readers().filter(pk=first.user_id).values_list("email", flat=True).first()
     state = "skipped"
-    if recipient:
-        if send_mail("Acadex update", f"Open {settings.FRONTEND_URL}/ to review your notifications.",
-                     None, [recipient]) != 1:
-            raise RuntimeError("Local delivery failed")
+    if address and count:
+        updates = "1 new update" if count == 1 else f"{count} new updates"
+        if send_mail(f"Acadex: {updates}", f"You have {updates} in Acadex.\nOpen {settings.FRONTEND_URL}/ to read "
+                     "them.\n\nTo stop these mails, turn off email updates in your Acadex profile.",
+                     None, [address]) != 1:
+            raise RuntimeError("Update mail failed")
         state = "sent"
-    event.metadata["local_mail"] = state
-    event.save(update_fields=["metadata"])
+    mark([pk for pk, _ in rows], "local_mail", state)
     return True
 
 
 @shared_task(name="campus.flush_alerts", ignore_result=True)
 def flush_alerts():
-    if settings.ENVIRONMENT not in ("development", "test") or settings.SECURE:
-        return
     if not settings.ALERT_MAIL:
         return
-    # Discard ineligible *email* work in bounded batches, preserving in-app alerts.
-    eligible = User.objects.filter(is_active=True, email__iendswith="@example.invalid")
+    # Discard mail nobody should get in bounded batches. The bell keeps the notification.
+    old = Q(created_at__lt=timezone.now() - timedelta(days=1))
     with transaction.atomic():
-        skip = list(Notification.objects.select_for_update(skip_locked=True)
-                    .filter(metadata__local_mail="pending").exclude(user_id__in=eligible.values("pk"))
+        skip = list(waiting_mail().select_for_update(skip_locked=True)
+                    .filter(old | ~Q(user_id__in=readers().values("pk")))
                     .order_by("created_at").values_list("pk", flat=True)[:5000])
         if skip:
             mark(skip, "local_mail", "skipped")
     drain(deliver_alert, 25)
+
+
+@shared_task(name="campus.remind", ignore_result=True)
+def remind():
+    """Exams, exam duty, deadlines and books due tomorrow, and late books. Each is told once."""
+    from .commands import outboxes
+    from .live import invalidate
+    with transaction.atomic(), connection.cursor() as cursor:
+        cursor.execute("SELECT acadex_send_reminders(%s, %s::jsonb)",
+                       [timezone.localdate(), json.dumps(outboxes())])
+        invalidate({row[0] for row in cursor.fetchall()}, "refresh")
 
 
 @shared_task(name="campus.release_marks", ignore_result=True)

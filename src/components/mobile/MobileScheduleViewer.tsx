@@ -2,14 +2,14 @@
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Status } from "@/components/ui/status";
 import { Button } from "@/components/ui/button";
 import { Calendar, Clock, Book, User, RefreshCw } from "lucide-react";
 import { api } from "@/integrations/django/client";
 import { ExamScheduleItem } from "@/types/examSchedule";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { getExamTimeSlot } from "@/utils/scheduleUtils";
+import { timeRange } from "@/lib/clock";
 import { useToast } from "@/hooks/use-toast";
-import { SplashScreen } from "./SplashScreen";
 import logger from '@/lib/logger';
 
 
@@ -17,7 +17,6 @@ export const MobileScheduleViewer = () => {
   const [schedule, setSchedule] = useState<ExamScheduleItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedSemester, setSelectedSemester] = useState<number | null>(null);
-  const [showSplash, setShowSplash] = useState(true);
   const { toast } = useToast();
 
   const fetchSchedule = async () => {
@@ -28,19 +27,19 @@ export const MobileScheduleViewer = () => {
       if (error) throw error;
 
       if (data && data.length > 0) {
-        const scheduleItems: ExamScheduleItem[] = (data as { course_code: string; exam_date: string; venue_name: string }[]).map((item, index) => ({
+        const scheduleItems: ExamScheduleItem[] = (data as { course_code: string; exam_date: string; venue_name: string; start_time: string | null; end_time: string | null }[]).map((item, index) => ({
           id: `exam-${index}`,
           course_code: item.course_code,
           teacher_name: "TBD", // Will be populated from course-teacher mapping  
           exam_date: item.exam_date,
           day_of_week: new Date(item.exam_date).toLocaleDateString("en-US", { weekday: "long" }),
-          time_slot: "9:00 AM - 12:00 PM", // Default time slot
+          start_time: item.start_time,
+          end_time: item.end_time,
           semester: 1, // Default semester
           program_type: "B.Tech", // Default program type
           date: new Date(item.exam_date),
           courseCode: item.course_code,
           dayOfWeek: new Date(item.exam_date).toLocaleDateString("en-US", { weekday: "long" }),
-          timeSlot: "9:00 AM - 12:00 PM",
           gap_days: 2,
           is_first_paper: false,
           venue_name: item.venue_name,
@@ -83,27 +82,13 @@ export const MobileScheduleViewer = () => {
   };
 
   useEffect(() => {
-    if (!showSplash) {
-      fetchSchedule();
-    }
-  }, [showSplash]);
-
-  const handleSplashComplete = () => {
-    setShowSplash(false);
-  };
+    fetchSchedule();
+  }, []);
 
   const semesters = [...new Set(schedule.map(item => item.semester))].sort((a, b) => a - b);
   const filteredSchedule = selectedSemester 
     ? schedule.filter(item => item.semester === selectedSemester)
     : schedule;
-
-  const getSemesterColor = (semester: number) => {
-    if (semester <= 2) return "bg-red-100 text-red-700 border-red-200";
-    if (semester <= 4) return "bg-blue-100 text-blue-700 border-blue-200";
-    if (semester <= 6) return "bg-green-100 text-green-700 border-green-200";
-    if (semester <= 8) return "bg-purple-100 text-purple-700 border-purple-200";
-    return "bg-orange-100 text-orange-700 border-orange-200";
-  };
 
   const groupedSchedule = filteredSchedule.reduce((acc, exam) => {
     const dateKey = exam.date.toDateString();
@@ -113,10 +98,6 @@ export const MobileScheduleViewer = () => {
     acc[dateKey].push(exam);
     return acc;
   }, {} as { [key: string]: ExamScheduleItem[] });
-
-  if (showSplash) {
-    return <SplashScreen onComplete={handleSplashComplete} />;
-  }
 
   if (loading) {
     return (
@@ -221,10 +202,10 @@ export const MobileScheduleViewer = () => {
                         </h3>
                         <p className="text-sm text-gray-600 dark:text-gray-400 flex items-center gap-1 mt-1 transition-colors duration-300">
                           <Clock className="h-3 w-3" />
-                          {getExamTimeSlot(date)}
+                          {[...new Set(examsOnDate.map((e) => timeRange(e.start_time, e.end_time)))].join(", ")}
                         </p>
                       </div>
-                      <Badge variant="secondary" className="bg-blue-100 text-blue-700">
+                      <Badge variant="outline">
                         {examsOnDate.length} exam{examsOnDate.length > 1 ? 's' : ''}
                       </Badge>
                     </div>
@@ -239,13 +220,11 @@ export const MobileScheduleViewer = () => {
                         >
                           <div className="flex items-start justify-between mb-2">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <Badge className={getSemesterColor(exam.semester)} variant="outline">
+                              <Badge variant="outline">
                                 Sem {exam.semester}
                               </Badge>
                               {exam.is_first_paper && (
-                                <Badge variant="outline" className="text-xs bg-yellow-50 text-yellow-700 border-yellow-200">
-                                  First Paper
-                                </Badge>
+                                <Status tone="good" className="text-xs">First Paper</Status>
                               )}
                             </div>
                             <span className="text-xs text-gray-500 dark:text-gray-400 font-medium transition-colors duration-300">

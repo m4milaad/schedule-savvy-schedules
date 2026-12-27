@@ -5,6 +5,7 @@ import React,{ useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Status } from '@/components/ui/status';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { api } from '@/integrations/django/client';
@@ -181,14 +182,14 @@ export const StudentAssignmentsTab: React.FC<StudentAssignmentsTabProps> = ({ st
   const getStatusBadge = (assignment: Assignment) => {
     if (assignment.submission) {
       if (assignment.submission.status === 'graded') {
-        return <Badge className="bg-green-500">Graded</Badge>;
+        return <Status tone="good">Graded</Status>;
       }
-      return <Badge className="bg-blue-500">Submitted</Badge>;
+      return <Status tone="info">Submitted</Status>;
     }
     if (isOverdue(assignment.due_date)) {
-      return <Badge variant="destructive">Overdue</Badge>;
+      return <Status tone="bad">Overdue</Status>;
     }
-    return <Badge variant="outline">Pending</Badge>;
+    return <Status tone="wait">Pending</Status>;
   };
 
   if (loading) {
@@ -220,7 +221,7 @@ export const StudentAssignmentsTab: React.FC<StudentAssignmentsTabProps> = ({ st
                 <span>submitted</span>
               </div>
               {overdueCount > 0 && (
-                <div className="linear-pill border-red-500/50 bg-red-500/10">
+                <div className="linear-pill">
                   <span className="font-medium text-red-600">{overdueCount}</span>
                   <span>overdue</span>
                 </div>

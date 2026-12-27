@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 from django.core.serializers.json import DjangoJSONEncoder
 from django.core.validators import URLValidator
 from django.db import connection
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 
@@ -12,7 +13,7 @@ from accounts.models import Grant, Profile, Role, Student, Teacher, User
 from examinations.models import Enrollment, Teaching
 from .changes import membership, membership_changed, leave_requested, student_update
 from identity.services import review
-from .models import (Assignment, Attendance, Audit, Bookmark, Holiday, Leave, Mark, Notice, Notification,
+from .models import (Assignment, Attendance, Audit, Bookmark, ClassSlot, ExamDuty, Holiday, Leave, Mark, Notice, Notification,
                      ReadReceipt, Resource, Result, Submission, Upload)
 from .queries import columns
 from .scope import DIRECTORY, MODELS
@@ -28,11 +29,13 @@ def only(values, allowed):
     check(set(values).issubset(allowed))
 
 
+def outboxes():
+    """Where a new notification still has to go. The worker decides who really gets mail."""
+    return {"local_mail": "pending", **({"push": "pending"} if settings.PUSH else {})}
+
+
 def inform(users, title, message, **metadata):
-    # Test mail is for the local mailbox only. Live systems use the bell and the phone.
-    outbox = {} if settings.SECURE else {"local_mail": "pending"}
-    if settings.PUSH:
-        outbox["push"] = "pending"
+    outbox = outboxes()
     events = Notification.objects.bulk_create([
         Notification(user_id=uid, title=title, message=message, type="info", metadata={**metadata, **outbox})
         for uid in set(users) if uid
@@ -86,11 +89,19 @@ def audience(row):
         return set(recipients([row.course_id])) - {None}
     if row.target_course_id:
         return set(recipients([row.target_course_id])) - {None}
-    students = Student.objects.filter(dept_id=row.target_dept_id, profile__is_approved=True)
+    everywhere = Q() if row.target_dept_id is None and row.teacher.user_type == Role.ADMIN else Q(
+        dept_id=row.target_dept_id)
+    teachers = set()
+    if row.target_audience in ("teachers", "everyone"):
+        teachers = set(Teacher.objects.filter(everywhere, profile__is_approved=True).values_list(
+            "profile__user_id", flat=True))
+        if row.target_audience == "teachers":
+            return teachers
+    students = Student.objects.filter(everywhere, profile__is_approved=True)
     if row.target_semester:
         from django.db.models.functions import Coalesce
         students = students.alias(level=Coalesce("profile__semester","semester")).filter(level=row.target_semester)
-    return set(students.values_list("profile__user_id", flat=True))
+    return teachers | set(students.values_list("profile__user_id", flat=True))
 
 
 # The audit log says that these changed, never the value.
@@ -166,7 +177,7 @@ def validate(scope, model, row, values, creating):
         if creating or values["is_active"] != row.is_active:
             enrolment_open(values["course_id"] if creating else row.course_id)
     elif model in DIRECTORY and not scope.manager:
-        only(values, {"abc_id", "student_address", "student_email", "contact_no", "student_enrollment_no"}
+        only(values, {"abc_id", "student_address", "student_email", "contact_no", "student_enrollment_no", "photo_url"}
              if scope.student else {"teacher_name", "teacher_address", "teacher_email", "contact_no",
                                     "designation", "dept_id"})
         check(row.profile_id == a.pk)
@@ -174,7 +185,7 @@ def validate(scope, model, row, values, creating):
             check(values["student_enrollment_no"] == row.student_enrollment_no)
     if model is Profile:
         check(row.pk == a.pk)
-        only(values, {"full_name", "contact_no", "theme_color", "semester", "email", "dept_id"})
+        only(values, {"full_name", "contact_no", "theme_color", "semester", "email", "dept_id", "email_updates"})
         if "dept_id" in values:
             check(str(row.dept_id) == str(values["dept_id"]))
         if "email" in values:
@@ -187,7 +198,7 @@ def validate(scope, model, row, values, creating):
             for k in values:
                 values[k] = (getattr(row, k) or 0)+1
         else:
-            check(scope.teacher and (creating or row.teacher_id == a.pk))
+            check((scope.teacher or model is Notice) and (creating or row.teacher_id == a.pk))
             values["teacher_id"] = a.pk
     if model is Submission:
         if scope.student:
@@ -219,8 +230,14 @@ def validate(scope, model, row, values, creating):
     if model is Result:
         values["uploaded_by"] = a.user_id
         check(scope.rows(Student).filter(student_enrollment_no=values.get("enrollment_no")).exists())
-    if model is Notice and not scope.student:
+    if model is Notice and not scope.student and not scope.admin:
         check(not values.get("target_dept_id") or str(values["target_dept_id"]) == str(scope.dept))
+        check(scope.teacher or "is_active" in values and len(values) == 2 or values.get("target_dept_id"))
+    if model is Student and "photo_url" in values:
+        # Only a picture this student uploaded. It must be a JPEG or PNG to print.
+        url, prefix = values["photo_url"], "/api/v1/portal/file/"
+        check(scope.student and isinstance(url, str) and url.startswith(prefix))
+        check(Upload.objects.filter(pk=url[len(prefix):].strip("/"), owner=a, name__iregex=r"\.(jpe?g|png)$").exists())
     if model is Student and "student_enrollment_no" in values:
         number = values["student_enrollment_no"]
         if not number or Student.objects.filter(student_enrollment_no__iexact=number).exclude(pk=row.pk).exists():
@@ -264,6 +281,12 @@ def validate(scope, model, row, values, creating):
         check(scope.rows(Assignment).filter(pk=row.assignment_id, due_date__gte=timezone.localdate()).exists())
     if model is Leave:
         check(row.start_date <= row.end_date)
+    if model is ClassSlot:
+        from .desk import check_slot
+        check_slot(row)
+    if model is ExamDuty:
+        from .desk import check_duty
+        check_duty(row)
 
 
 def write(request, scope, model, body, rows):
@@ -294,6 +317,11 @@ def write(request, scope, model, body, rows):
         records = list(model.objects.select_for_update().filter(pk__in=rows.values("pk")))
         if op == "delete":
             for row in records:
+                if model is Notice:
+                    check(row.teacher_id == scope.actor.pk)
+                if model is ExamDuty:
+                    from .desk import tell_duty
+                    tell_duty(row, "cancelled")
                 if model in (Assignment, Notice, Resource):
                     affected = audience(row)
                     inform(affected, model.__name__ + " removed", row.title, kind=model.__name__)
@@ -332,7 +360,7 @@ def write(request, scope, model, body, rows):
                 inform([row.user_id], "Account approved", "Your campus account is ready.", kind="account")
             continue
         previous = row.file_url if model is Submission else None
-        broadcast = model in (Assignment, Resource, Notice) and scope.teacher
+        broadcast = model in (Assignment, Resource, Notice) and not scope.student
         before = audience(row) if broadcast and not creating else set()
         old_membership = membership(row) if not creating else None
         original = None if creating else stored(row)
@@ -368,6 +396,9 @@ def write(request, scope, model, body, rows):
                 inform(current, model.__name__ + " updated", row.title, kind=model.__name__)
                 inform(before - current, model.__name__ + " removed", "Your course materials have changed.", kind=model.__name__)
                 invalidate(before | current, model.__name__)
+        if model is ExamDuty:
+            from .desk import tell_duty
+            tell_duty(row, "assigned" if creating else "changed")
         if model in (Attendance, Result):
             student_update(row)
         if model is Leave and creating:

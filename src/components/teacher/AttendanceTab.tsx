@@ -5,11 +5,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Badge } from '@/components/ui/badge';
+import { Count, useSlidingThumb } from '@/components/ui/motion';
+import { Status } from '@/components/ui/status';
 import { DatePicker } from '@/components/ui/date-picker';
 import { api } from '@/integrations/django/client';
 import { useToast } from '@/hooks/use-toast';
-import { Save, Download, Upload, FileSpreadsheet, AlertCircle } from 'lucide-react';
+import { Download, Upload, FileSpreadsheet, AlertCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import { createWorkbook, downloadWorkbook, readExcelFile } from '@/utils/excelUtils';
 import {
@@ -21,6 +22,7 @@ import {
 } from '@/components/ui/dialog';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import logger from '@/lib/logger';
+import { portal } from '@/lib/portal';
 import { getErrorMessage } from '@/lib/utils';
 import type { TeacherCourse } from '@/types/database';
 
@@ -36,6 +38,7 @@ interface StudentAttendance {
   enrollment_no: string;
   status: 'present' | 'absent' | 'late' | 'on_leave' | null; // null = not marked yet
   existing_id?: string;
+  approved: boolean; // leave approved for this day
 }
 
 interface BulkUploadResult {
@@ -51,12 +54,58 @@ async function saveRegister(values: Record<string, unknown>[]) {
   });
 }
 
+const STATUSES = [
+  { value: 'present', label: 'Present', text: 'text-emerald-700 dark:text-emerald-400', thumb: 'bg-emerald-500/15' },
+  { value: 'absent', label: 'Absent', text: 'text-red-700 dark:text-red-400', thumb: 'bg-red-500/15' },
+  { value: 'late', label: 'Late', text: 'text-amber-700 dark:text-amber-400', thumb: 'bg-amber-500/15' },
+  { value: 'on_leave', label: 'Leave', text: 'text-blue-700 dark:text-blue-400', thumb: 'bg-blue-500/15' },
+] as const;
+
+/** One tap per student. `delay` lets "Mark all" run down the class instead of jumping. */
+const StatusChoice = ({ student, delay, onChange }: {
+  student: StudentAttendance;
+  delay: number;
+  onChange: (status: StudentAttendance['status']) => void;
+}) => {
+  const box = useRef<HTMLDivElement>(null);
+  useSlidingThumb(box, student.status, delay);
+  const after = { transitionDelay: `${delay}s` };
+  return (
+    <div ref={box} role="radiogroup" aria-label={`Attendance for ${student.student_name}`} className="relative inline-flex rounded-md border bg-background p-0.5">
+      <span
+        data-thumb
+        aria-hidden="true"
+        style={after}
+        className={`invisible absolute left-0 top-0 rounded opacity-0 transition-colors duration-300 ${STATUSES.find(s => s.value === student.status)?.thumb ?? ''}`}
+      />
+      {STATUSES.map(({ value, label, text }) => {
+        const on = student.status === value;
+        return (
+          <label key={value} data-on={on ? '' : undefined} className="relative cursor-pointer">
+            <input
+              type="radio"
+              className="peer sr-only"
+              name={`status-${student.student_id}`}
+              checked={on}
+              onChange={() => onChange(value)}
+            />
+            <span style={after} className={`block rounded px-2.5 py-1.5 text-sm transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ring sm:px-3 sm:py-1 ${on ? text : 'text-muted-foreground hover:text-foreground'}`}>
+              {label}
+            </span>
+          </label>
+        );
+      })}
+    </div>
+  );
+};
+
 export const AttendanceTab: React.FC<AttendanceTabProps> = ({ courses }) => {
   const [selectedCourse, setSelectedCourse] = useState('');
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [attendance, setAttendance] = useState<StudentAttendance[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [wave, setWave] = useState(false);
   const [showUploadDialog, setShowUploadDialog] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadResult, setUploadResult] = useState<BulkUploadResult | null>(null);
@@ -101,6 +150,10 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ courses }) => {
 
       if (attError) throw attError;
 
+      // Approved leave is filled in for students who are not marked yet. The teacher still saves it.
+      const { students: away } = await portal<{ students: string[] }>(`on-leave/?course=${selectedCourse}&date=${dateString}`);
+      const onLeave = new Set(away);
+
       const attendanceMap = new Map(existingAttendance?.map(a => [a.student_id, a]) || []);
 
       const studentAttendance: StudentAttendance[] = enrollments?.map(e => {
@@ -111,7 +164,8 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ courses }) => {
           student_id: e.student_id || '',
           student_name: student?.student_name || 'Unknown',
           enrollment_no: student?.student_enrollment_no || 'N/A',
-          status: (existing?.status as StudentAttendance['status']) ?? null,
+          status: (existing?.status as StudentAttendance['status']) ?? (onLeave.has(e.student_id ?? '') ? 'on_leave' : null),
+          approved: onLeave.has(e.student_id ?? ''),
           existing_id: existing?.id,
         };
       }) || [];
@@ -174,24 +228,8 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ courses }) => {
   };
 
   const markAllAs = (status: StudentAttendance['status']) => {
-    setAttendance(attendance.map(a => ({ ...a, status })));
-  };
-
-  const getStatusBadge = (status: StudentAttendance['status']) => {
-    switch (status) {
-      case null:
-        return <Badge variant="outline">Unmarked</Badge>;
-      case 'present':
-        return <Badge className="bg-green-600">Present</Badge>;
-      case 'absent':
-        return <Badge variant="destructive">Absent</Badge>;
-      case 'late':
-        return <Badge className="bg-yellow-600">Late</Badge>;
-      case 'on_leave':
-        return <Badge variant="secondary">On Leave</Badge>;
-      default:
-        return <Badge>{status}</Badge>;
-    }
+    setWave(true);
+    setAttendance(attendance.map(a => ({ ...a, status: a.approved && status !== null ? 'on_leave' : status })));
   };
 
   const downloadTemplate = async () => {
@@ -424,6 +462,12 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ courses }) => {
     unmarked: attendance.filter(a => a.status === null).length,
   };
 
+  const saveButton = (
+    <Button size="sm" onClick={saveAttendance} disabled={saving || attendanceStats.unmarked > 0}>
+      {saving ? 'Saving…' : attendanceStats.unmarked > 0 ? `${attendanceStats.unmarked} left to mark` : 'Save attendance'}
+    </Button>
+  );
+
   return (
     <div className="space-y-6">
       {/* Bulk Upload Dialog */}
@@ -473,13 +517,13 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ courses }) => {
             {uploadResult && (
               <div className="space-y-2">
                 <div className="flex gap-4">
-                  <Badge className="bg-green-600">
+                  <Status tone="good">
                     {uploadResult.success} Successful
-                  </Badge>
+                  </Status>
                   {uploadResult.failed > 0 && (
-                    <Badge variant="destructive">
+                    <Status tone="bad">
                       {uploadResult.failed} Failed
-                    </Badge>
+                    </Status>
                   )}
                 </div>
                 {uploadResult.errors.length > 0 && (
@@ -521,9 +565,9 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ courses }) => {
           </div>
           <div className="flex flex-wrap gap-2 items-center justify-between">
             {/* Context Toolbar */}
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-2">
               <Select value={selectedCourse} onValueChange={setSelectedCourse}>
-                <SelectTrigger className="h-9 w-[280px] text-sm">
+                <SelectTrigger className="h-9 w-[240px] text-sm">
                   <SelectValue placeholder="Select Course" />
                 </SelectTrigger>
                 <SelectContent>
@@ -545,7 +589,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ courses }) => {
                 date={selectedDate}
                 onDateChange={(date) => date && setSelectedDate(date)}
                 placeholder="Select date"
-                className="h-9 w-[200px] text-sm"
+                className="h-9 w-[190px] text-sm"
               />
 
               {selectedCourse && selectedDate && (
@@ -561,7 +605,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ courses }) => {
             </div>
             
             {/* Secondary Actions */}
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" onClick={downloadTemplate} disabled={!selectedCourse} size="sm">
                 <Download className="h-4 w-4 mr-2" />
                 Template
@@ -575,24 +619,24 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ courses }) => {
           
           {/* Inline Stats */}
           {selectedCourse && attendance.length > 0 && (
-            <div className="flex items-center gap-4 text-sm">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
               <div className="flex items-center gap-2">
-                <span className="font-semibold text-green-600">{attendanceStats.present}</span>
+                <span className="font-semibold text-green-600"><Count value={attendanceStats.present} /></span>
                 <span className="text-muted-foreground">Present</span>
               </div>
               <span className="text-muted-foreground/40">·</span>
               <div className="flex items-center gap-2">
-                <span className="font-semibold text-red-600">{attendanceStats.absent}</span>
+                <span className="font-semibold text-red-600"><Count value={attendanceStats.absent} /></span>
                 <span className="text-muted-foreground">Absent</span>
               </div>
               <span className="text-muted-foreground/40">·</span>
               <div className="flex items-center gap-2">
-                <span className="font-semibold text-yellow-600">{attendanceStats.late}</span>
+                <span className="font-semibold text-yellow-600"><Count value={attendanceStats.late} /></span>
                 <span className="text-muted-foreground">Late</span>
               </div>
               <span className="text-muted-foreground/40">·</span>
               <div className="flex items-center gap-2">
-                <span className="font-semibold text-gray-600">{attendanceStats.on_leave}</span>
+                <span className="font-semibold text-gray-600"><Count value={attendanceStats.on_leave} /></span>
                 <span className="text-muted-foreground">On Leave</span>
               </div>
               {attendanceStats.unmarked > 0 && (
@@ -604,6 +648,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ courses }) => {
                   </div>
                 </>
               )}
+              <div className="ml-auto">{saveButton}</div>
             </div>
           )}
         </CardHeader>
@@ -633,9 +678,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ courses }) => {
                   <tr>
                     <th className="linear-th">Student</th>
                     <th className="linear-th hidden md:table-cell">Roll No</th>
-                    <th className="linear-th">Status</th>
-                    <th className="linear-th hidden lg:table-cell">Remarks</th>
-                    <th className="linear-th text-right">Actions</th>
+                    <th className="linear-th">Attendance</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -646,48 +689,23 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ courses }) => {
                         <div className="text-sm text-muted-foreground line-clamp-1 mt-1">
                           {student.enrollment_no}
                         </div>
+                        {student.approved && <Status tone="info" className="mt-1">Approved leave</Status>}
                       </td>
                       <td className="linear-td hidden md:table-cell text-sm text-muted-foreground">
                         {student.enrollment_no}
                       </td>
                       <td className="linear-td">
-                        {getStatusBadge(student.status)}
-                      </td>
-                      <td className="linear-td hidden lg:table-cell text-sm text-muted-foreground">
-                        -
-                      </td>
-                      <td className="linear-td">
-                        <div className="flex justify-end gap-2">
-                          <Select
-                            value={student.status ?? ''}
-                            onValueChange={(value) => handleStatusChange(index, value as StudentAttendance['status'])}
-                          >
-                            <SelectTrigger className="w-32 h-8 text-sm">
-                              <SelectValue placeholder="Mark…" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="present">Present</SelectItem>
-                              <SelectItem value="absent">Absent</SelectItem>
-                              <SelectItem value="late">Late</SelectItem>
-                              <SelectItem value="on_leave">On Leave</SelectItem>
-                            </SelectContent>
-                          </Select>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={saveAttendance}
-                            disabled={saving || attendanceStats.unmarked > 0}
-                            title={attendanceStats.unmarked > 0 ? 'Mark every student before saving' : 'Save attendance'}
-                            aria-label="Save attendance"
-                          >
-                            <Save className="w-4 h-4" />
-                          </Button>
-                        </div>
+                        <StatusChoice
+                          student={student}
+                          delay={wave ? Math.min(index * 0.025, 0.4) : 0}
+                          onChange={(status) => { setWave(false); handleStatusChange(index, status); }}
+                        />
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+              <div className="flex justify-end border-t p-4">{saveButton}</div>
             </div>
           )}
         </CardContent>

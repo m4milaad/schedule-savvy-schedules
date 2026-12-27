@@ -53,11 +53,12 @@ def normalize(rows, roster, final):
                 total += value
             cleaned.append(dict(name=name, max=float(limit), marks=score))
         shape = [(part["name"], part["max"]) for part in cleaned]
-        require(maximum == 100 and (scheme is None or scheme == shape), "Use one 100-mark scheme for the roll.")
+        require(scheme is None or scheme == shape, "Use one marking scheme for the roll.")
         scheme = shape
         require(complete or not final, "Complete every student's marks before submitting.")
-        grade = next(g for cutoff, g in [(90,"A+"),(80,"A"),(70,"B+"),(60,"B"),(50,"C"),(40,"D"),(0,"F")]
-                     if total >= cutoff)
+        # Grades follow the percentage; below half of the subject's total is a fail.
+        grade = next(g for cutoff, g in [(90,"A+"),(80,"A"),(70,"B+"),(60,"B"),(50,"C"),(0,"F")]
+                     if total * 100 >= cutoff * maximum)
         result.append(dict(student_id=str(student), component_marks=cleaned,
                            total_marks=float(total) if complete else None, grade=grade if complete else None))
     require(seen == set(roster), "Enrolments changed. Reload the course before saving.")

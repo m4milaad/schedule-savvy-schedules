@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { addDays, format, parseISO } from "date-fns";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { djangoRequest } from "@/integrations/django/client";
 
 type Item = {
@@ -71,9 +71,9 @@ export function LibraryRequests() {
           </div>
           <form className="flex flex-wrap items-end gap-2" onSubmit={e => { e.preventDefault(); void decide(item.id, "approve", due); }}>
             {item.operation !== "Return" && <label htmlFor={`due-${item.id}`} className="text-xs">New due date
-              <Input id={`due-${item.id}`} required type="date" className="mt-1" value={due} min={item.due && item.due >= today ?
-                format(addDays(parseISO(item.due), 1), "yyyy-MM-dd") : today}
-                onChange={e => setDates({...dates, [item.id]:e.target.value})} />
+              <DatePicker id={`due-${item.id}`} className="mt-1 w-52" date={parseISO(due)}
+                min={item.due && item.due >= today ? addDays(parseISO(item.due), 1) : parseISO(today)}
+                onDateChange={day => day && setDates({...dates, [item.id]:format(day, "yyyy-MM-dd")})} />
             </label>}
             <Button type="submit" disabled={busy}>{labels[item.operation]}</Button>
             <Button type="button" variant="outline" disabled={busy} onClick={() => void decide(item.id, "reject", due)}>Decline</Button>

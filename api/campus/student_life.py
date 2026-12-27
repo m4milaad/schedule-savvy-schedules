@@ -1,9 +1,16 @@
 from datetime import timedelta
+from django.conf import settings
 from django.utils import timezone
 
 from .models import Book, Leave, Loan
 from .changes import loan_changed, leave_requested
 from .workspace import choice, date, number, options, require, text
+
+
+def late_fee(loan, today):
+    """What is owed: anything kept from before a renewal, plus the days this copy is late now."""
+    kept = loan.late_fee or 0
+    return kept if loan.returned_date else kept + max(0, (today - loan.due_date).days) * settings.LIBRARY_LATE_FEE
 
 
 def student_life(w):
@@ -27,6 +34,8 @@ def student_life(w):
                 book = Book.objects.select_for_update().get(pk=book.pk)
                 require(book.available_copies and book.available_copies > 0, "No copies remain.")
                 require(due >= w.today, "The return date is in the past.")
+                require(not Loan.objects.filter(book=book, student=student, returned_date=None).exists(),
+                        "This student already has this book.")
                 loan = Loan.objects.create(book=book, student=student, issued_date=w.today, due_date=due,
                                     status="active", renewed_count=0)
                 loan_changed(loan, "Book issued")
@@ -35,7 +44,9 @@ def student_life(w):
 
             def renew(loan, due):
                 loan = loans.select_for_update().get(pk=loan.pk, returned_date=None)
-                require((loan.renewed_count or 0) < 2 and due > loan.due_date, "Check renewal limit and date.")
+                require((loan.renewed_count or 0) < 2 and due > loan.due_date and due >= w.today,
+                        "Check renewal limit and date.")
+                loan.late_fee = late_fee(loan, w.today)
                 loan.renewed_count = (loan.renewed_count or 0) + 1
                 loan.due_date = due
                 loan.save()
@@ -44,6 +55,7 @@ def student_life(w):
             def receive(loan):
                 loan = loans.select_for_update().get(pk=loan.pk, returned_date=None)
                 book = Book.objects.select_for_update().get(pk=loan.book_id)
+                loan.late_fee = late_fee(loan, w.today)
                 loan.returned_date = w.today
                 loan.status = "returned"
                 loan.save()

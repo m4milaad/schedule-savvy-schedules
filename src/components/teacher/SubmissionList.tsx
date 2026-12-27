@@ -7,6 +7,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import { djangoRequest } from "@/integrations/django/client";
 
 interface Submission {
@@ -234,8 +236,8 @@ function Grade({ row, reload }: { row: Submission; reload: () => void }) {
     >
       <label className="block">
         Marks out of {row.maximum}
-        <input
-          className="mt-1 block w-32 rounded-md border bg-background px-3 py-2"
+        <Input
+          className="mt-1 w-32"
           name="marks"
           required
           type="number"
@@ -245,10 +247,11 @@ function Grade({ row, reload }: { row: Submission; reload: () => void }) {
           defaultValue={row.marks ?? ""}
         />
       </label>
-      <label className="block">
+      <label className="block" htmlFor={`feedback-${row.id}`}>
         Feedback
-        <textarea
-          className="mt-1 block w-full rounded-md border bg-background px-3 py-2"
+        <Textarea
+          id={`feedback-${row.id}`}
+          className="mt-1"
           name="feedback"
           maxLength={1000}
           rows={3}

@@ -137,11 +137,13 @@ This version is about keeping your account and marks safe, and making Acadex fas
 ---
 ## ✨ Key Features
 
-Items marked 🆕 are new in v7.0.0 and need the Django server on this branch.
+Items marked 🆕 are new in version 7 and need the Django server on this branch.
 
 ### 🎓 Student Portal
-- **Exam Schedule & Seating**: See exam dates, venues and your own seat
-- **Marks & Performance**: See your released marks, ESE results and progress charts
+- **Exam Schedule & Seating**: See exam dates, times, venues and your own seat. 🆕 Save your hall ticket with your photo as a PDF
+- **Timetable & Attendance**: 🆕 See your week of classes and the days you missed
+- **Marks & Performance**: See your released marks and progress charts. 🆕 Ask your teacher about a mark that looks wrong
+- **ESE Result**: 🆕 SGPA, CGPA and a result sheet to print
 - **Courses**: Join courses and view their details
 - **Assignments**: Hand in work, track deadlines and read feedback. 🆕 Preview files without downloading them
 - **Library**: Browse books and see your loans. 🆕 Ask to borrow, renew or return a book
@@ -149,12 +151,15 @@ Items marked 🆕 are new in v7.0.0 and need the Django server on this branch.
 
 ### 👨‍🏫 Teacher Dashboard
 - **Award Roll**: Enter marks one by one or from Excel. 🆕 Save a private draft, then submit it to the Head of Department
-- **Attendance**: Record and follow student attendance
+- **Attendance**: Record and follow student attendance. 🆕 Approved leave is filled in for you, and reports can be saved to Excel
+- **Timetable & Exams**: 🆕 See your classes, your papers' exams and your own exam duty
 - **Assignments**: Create assignments, review submissions and give feedback
 - **Resources & Notices**: Share study material and post announcements
 - **Leave**: Review student requests and apply for your own leave
 
 ### 🧑‍💼 Head of Department Dashboard 🆕
+- **Overview**: Attendance, marks and leave of the whole department on one page
+- **Notices**: Write to the department's students and teachers
 - **Marks Review**: See every award roll that is waiting for approval, with each student's marks
 - **Approve or Return**: Approve marks for release, or send them back to the teacher with a reason
 - **Release Time**: See when approved marks will reach students
@@ -162,15 +167,21 @@ Items marked 🆕 are new in v7.0.0 and need the Django server on this branch.
 ### 🏛️ Admin Command Center
 - **Datesheet Generator**: Build an exam timetable that avoids clashes, then drag exams to adjust it
 - **Seating**: Create seating plans that keep students of the same paper apart
+- **New Accounts**: 🆕 Approve students and teachers who signed up
+- **Library Desk**: 🆕 Manage books, issue and take back copies, with a fee for late books
+- **Timetable & Exam Duty**: 🆕 Plan the week's classes and who watches which exam room
+- **Next Semester**: 🆕 Move a whole class up in one step
+- **Attendance Reports & Notices**: 🆕 See who is short of attendance and write to everyone
 - **University Data**: Manage schools, departments, courses, teachers, students, venues, sessions and holidays
 - **Requests**: 🆕 Department admins handle leave and library requests in one place
 - **Administrators & Audit Log**: Manage admin accounts and see who changed what
 - **Excel**: Import and export data in bulk
 
 ### 🌐 For Everyone
-- **AI Assistant (NeMoX)**: Answers questions about using the app. For students, teachers and admins
+- **AI Assistant (NeMoX)**: Answers questions about using the app. 🆕 Also answers about your own exams, attendance, marks and books. For students, teachers and admins
 - **Account Safety**: 🆕 Two-step sign-in, recovery codes and security emails
-- **Notifications**: Updates reach open pages without a refresh. 🆕 One tap opens the item
+- **Notifications**: Updates reach open pages without a refresh. 🆕 One tap opens the item. Reminders come the day before exams, deadlines and due books
+- **Email**: 🆕 New updates also come by email. You can turn this off in your profile
 - **Phone, Tablet and Desktop**: Works in the browser on any screen size. The Android app shows the same site and adds phone notifications
 
 ## 🏛 Architecture
@@ -281,6 +292,13 @@ You need JDK 17 and the Android SDK. The app opens the address you give it:
 ```bash
 cd android
 ./gradlew assembleRelease -PacadexUrl=https://acadex.example.org
+```
+
+To try the app in the emulator with Acadex running on the same computer, use a debug build:
+
+```bash
+adb reverse tcp:8093 tcp:8093
+./gradlew installDebug -PacadexUrl=http://127.0.0.1:8093
 ```
 
 To sign a release, copy `android/keystore.properties.example` to `android/keystore.properties` and fill in your own key. Never commit either one.

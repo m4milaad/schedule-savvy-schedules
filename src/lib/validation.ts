@@ -71,6 +71,7 @@ export const profileUpdateSchema = z.object({
   abc_id: z.string().trim().max(50, 'ABC ID must be less than 50 characters').optional(),
   // null = the default background
   theme_color: z.union([z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'Theme color must be a valid hex color'), z.null()]).optional(),
+  email_updates: z.boolean().optional(),
 });
 
 export type SignUpInput = z.infer<typeof signUpSchema>;

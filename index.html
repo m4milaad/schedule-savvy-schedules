@@ -90,6 +90,7 @@
   -->
   <style>
     body { margin: 0; }
+    .boot-black, .boot-black body { background: #0a0a0b !important; } /* no white flash before the opening */
     .boot { --pb: #f2f4f7; --pc: #fff; --pm: #ededed; --pl: #e6e6e6; display: flex; min-height: 100vh; background: var(--pb); }
     .boot-dark .boot { --pb: #0a0a0a; --pc: #121212; --pm: #1c1c1c; --pl: #242424; }
     .boot i { display: block; border-radius: 6px; background: var(--pm); }
@@ -103,6 +104,7 @@
   <script>
     (function () {
       var path = location.pathname;
+      if (path === "/" || path === "/auth") document.documentElement.classList.add("boot-black");
       if (!/\/(admin|student|teacher)-dashboard/.test(path)) return;
       var t = null;
       try { t = localStorage.getItem("acadex-theme"); } catch (e) {}

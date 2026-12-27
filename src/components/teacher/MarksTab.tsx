@@ -6,19 +6,23 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
+import { Count } from '@/components/ui/motion';
+import { Verdict } from '@/components/ui/verdict';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { api } from '@/integrations/django/client';
 import { awardRolls, releaseText, statusText, type Roll } from '@/lib/awardRolls';
 import type { Json } from '@/integrations/django/types';
+import { DatePicker } from '@/components/ui/date-picker';
+import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
-import { Download, Upload, Save, FileSpreadsheet, Edit, Lock, SlidersHorizontal, Plus } from 'lucide-react';
+import { Download, Upload, FileSpreadsheet, Lock, LockOpen, SlidersHorizontal, Plus } from 'lucide-react';
 import { createWorkbook, addWorksheetFromJson, downloadWorkbook, readExcelSheet } from '@/utils/excelUtils';
 import logger from '@/lib/logger';
 import { getErrorMessage } from '@/lib/utils';
 import type { TeacherCourse } from '@/types/database';
 import {
-  type AwardComponent, type Scores, AWARD_TOTAL, DEFAULT_SCHEME, PRESET_COMPONENTS,
-  columnHeader, gradeOf, readRow, toStored, totalOf,
+  type AwardComponent, type Scores, DEFAULT_SCHEME, PRESET_COMPONENTS,
+  columnHeader, gradeOf, maxOf, passed, readRow, toStored, totalOf,
 } from './awardRoll';
 
 
@@ -144,7 +148,7 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
 
   const withTotals = (mark: StudentMark, components: AwardComponent[]): StudentMark => {
     const total = totalOf(components, mark.scores);
-    return { ...mark, total_marks: total, grade: gradeOf(total) };
+    return { ...mark, total_marks: total, grade: gradeOf(total, maxOf(components)) };
   };
 
   const handleMarkChange = (index: number, component: string, value: string) => {
@@ -162,8 +166,8 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
   };
 
   const draftNames = draft ? [...PRESET_COMPONENTS, ...draft.map(c => c.name).filter(n => !PRESET_COMPONENTS.includes(n))] : [];
-  const draftTotal = (draft ?? []).reduce((sum, c) => sum + (c.max || 0), 0);
-  const draftValid = !!draft && draft.length > 0 && draft.every(c => c.max > 0) && draftTotal === AWARD_TOTAL;
+  const draftTotal = maxOf(draft ?? []);
+  const draftValid = !!draft && draft.length > 0 && draft.every(c => c.max > 0);
 
   const toggleComponent = (name: string, on: boolean) => {
     if (!draft) return;
@@ -293,7 +297,7 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
       'Enrollment No': m.enrollment_no,
       'Student Name': m.student_name,
       ...Object.fromEntries(scheme.map(c => [columnHeader(c), m.scores[c.name]])),
-      [`Total (${AWARD_TOTAL})`]: m.total_marks,
+      [`Total (${maxOf(scheme)})`]: m.total_marks,
       'Grade': m.grade,
     }));
 
@@ -315,28 +319,8 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
     setTempSelectedCourse('');
   };
 
-  const getGradeBadge = (grade: string | null) => {
-    if (!grade) return null;
-
-    const gradeColors: Record<string, string> = {
-      'A+': 'bg-green-600',
-      'A': 'bg-blue-600',
-      'B+': 'bg-purple-600',
-      'B': 'bg-yellow-600',
-      'C': 'bg-orange-600',
-      'D': 'bg-red-600',
-      'F': 'bg-red-800'
-    };
-
-    return <Badge className={gradeColors[grade] || 'bg-gray-600'}>{grade}</Badge>;
-  };
-
-  const getStatusBadge = (mark: StudentMark) => {
-    const total = mark.total_marks;
-    if (total === null) return <Badge variant="outline">Pending</Badge>;
-    if (total >= 40) return <Badge className="bg-green-600">Pass</Badge>;
-    return <Badge variant="destructive">Fail</Badge>;
-  };
+  const getGrade = (grade: string | null) =>
+    grade && <span className={`text-sm font-semibold ${grade === 'F' ? 'text-destructive' : ''}`}>{grade}</span>;
 
   return (
     <div className="space-y-6">
@@ -384,7 +368,7 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
               {course?.program_type ? ` · ${course.program_type}` : ''}
               {confirming
                 ? ' · These columns will be used for the template, upload and marks entry.'
-                : ` · Tick what this course is assessed on and give each its marks. Weightage must total ${AWARD_TOTAL}.`}
+                : ' · Tick what this course is assessed on and give each part its marks.'}
             </DialogDescription>
           </DialogHeader>
 
@@ -425,8 +409,9 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
                   <Plus className="mr-1 h-4 w-4" /> Add
                 </Button>
               </div>
-              <div className={draftTotal === AWARD_TOTAL ? 'text-sm text-muted-foreground' : 'text-sm text-destructive'}>
-                Total weightage: <span className="font-semibold">{draftTotal}</span> / {AWARD_TOTAL}
+              <div className="flex justify-between border-t pt-3 text-sm tabular-nums">
+                <span>Subject total <strong className="font-semibold">{draftTotal}</strong></span>
+                <span>Marks to pass <strong className="font-semibold">{draftTotal / 2}</strong></span>
               </div>
             </div>
           )}
@@ -450,6 +435,10 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
                   <tr className="linear-tr font-semibold">
                     <td className="linear-td">Total</td>
                     <td className="linear-td text-right">{draftTotal}</td>
+                  </tr>
+                  <tr className="linear-tr">
+                    <td className="linear-td">Marks to pass</td>
+                    <td className="linear-td text-right">{draftTotal / 2}</td>
                   </tr>
                 </tbody>
               </table>
@@ -560,16 +549,23 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
               <Button variant="outline" disabled={saving} onClick={() => saveMarks('withdraw')}>Withdraw to edit</Button>
             ) : (
               <div className="flex flex-wrap items-end gap-3">
-                <label className="grid gap-1 text-sm">Release
-                  <select aria-label="Release" className="h-10 rounded-md border bg-background px-3" value={scheduled ? 'later' : 'approval'}
-                    onChange={e => setScheduled(e.target.value === 'later')}>
-                    <option value="approval">After HOD approval</option>
-                    <option value="later">Schedule after approval</option>
-                  </select>
-                </label>
-                {scheduled && <label className="grid gap-1 text-sm">Release time ({Intl.DateTimeFormat().resolvedOptions().timeZone})
-                  <Input type="datetime-local" step="1" value={when} onChange={e => setWhen(e.target.value)} />
-                </label>}
+                <div className="grid gap-1 text-sm">Release
+                  <Select value={scheduled ? 'later' : 'approval'} onValueChange={v => setScheduled(v === 'later')}>
+                    <SelectTrigger aria-label="Release" className="w-56"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="approval">After HOD approval</SelectItem>
+                      <SelectItem value="later">Schedule after approval</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                {scheduled && <div className="grid gap-1 text-sm">Release time ({Intl.DateTimeFormat().resolvedOptions().timeZone})
+                  <div className="flex gap-2">
+                    <DatePicker className="w-52" disablePastDates date={when ? new Date(when) : undefined}
+                      onDateChange={day => day && setWhen(`${format(day, 'yyyy-MM-dd')}T${when.slice(11) || '09:00'}`)} />
+                    <Input type="time" aria-label="Release time" className="w-28" disabled={!when} value={when.slice(11, 16)}
+                      onChange={e => e.target.value && setWhen(`${when.slice(0, 10)}T${e.target.value}`)} />
+                  </div>
+                </div>}
                 <Button variant="outline" disabled={saving} onClick={() => saveMarks()}>Save draft</Button>
                 <Button disabled={saving} onClick={() => saveMarks('submit')}>Submit to HOD</Button>
               </div>
@@ -617,10 +613,10 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
                     {scheme.map(c => (
                       <th key={c.name} className="linear-th whitespace-nowrap">{columnHeader(c)}</th>
                     ))}
-                    <th className="linear-th">Total</th>
+                    <th className="linear-th whitespace-nowrap">Total ({maxOf(scheme)})</th>
                     <th className="linear-th">Grade</th>
-                    <th className="linear-th">Status</th>
-                    <th className="linear-th text-right">Actions</th>
+                    <th className="linear-th">Result</th>
+                    <th className="linear-th"><span className="sr-only">Lock row</span></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -650,52 +646,32 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
                           />
                         </td>
                       ))}
-                      <td className="linear-td text-sm font-semibold">
-                        {mark.total_marks ?? '-'}
+                      <td className="linear-td text-sm font-semibold tabular-nums">
+                        {mark.total_marks === null ? '-' : <Count value={mark.total_marks} />}
                       </td>
                       <td className="linear-td">
-                        {getGradeBadge(mark.grade)}
+                        {getGrade(mark.grade)}
                       </td>
                       <td className="linear-td">
-                        {getStatusBadge(mark)}
+                        <Verdict pass={mark.total_marks === null ? null : passed(mark.total_marks, maxOf(scheme))} />
                       </td>
                       <td className="linear-td">
-                        <div className="flex justify-end gap-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            aria-label="Save entire roll as draft"
-                            onClick={() => saveMarks()}
-                            disabled={saving || frozen}
-                          >
-                            <Save className="w-4 h-4" />
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            aria-label={`Edit marks for ${mark.student_name}`}
-                            onClick={event => {
-                              const next = new Set(lockedRows);
-                              next.delete(selectedCourse + mark.student_id);
-                              setLockedRows(next);
-                              event.currentTarget.closest('tr')?.querySelector('input')?.focus();
-                            }}
-                          >
-                            <Edit className="w-4 h-4" />
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            aria-label={`Prevent accidental edits to ${mark.student_name} in this tab`}
-                            aria-pressed={lockedRows.has(selectedCourse + mark.student_id)}
-                            onClick={() => {
-                              setLockedRows(new Set(lockedRows).add(selectedCourse + mark.student_id));
-                              toast({ title: 'Row locked in this tab', description: 'Use Edit to resume typing. Save changes separately.' });
-                            }}
-                          >
-                            <Lock className="w-4 h-4" />
-                          </Button>
-                        </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className={lockedRows.has(selectedCourse + mark.student_id) ? '' : 'text-muted-foreground'}
+                          aria-label={`Lock ${mark.student_name}'s marks`}
+                          aria-pressed={lockedRows.has(selectedCourse + mark.student_id)}
+                          title={lockedRows.has(selectedCourse + mark.student_id) ? 'Unlock to edit' : 'Lock to avoid accidental edits'}
+                          disabled={frozen}
+                          onClick={() => {
+                            const next = new Set(lockedRows);
+                            if (!next.delete(selectedCourse + mark.student_id)) next.add(selectedCourse + mark.student_id);
+                            setLockedRows(next);
+                          }}
+                        >
+                          {lockedRows.has(selectedCourse + mark.student_id) ? <Lock className="h-4 w-4" /> : <LockOpen className="h-4 w-4" />}
+                        </Button>
                       </td>
                     </tr>
                   ))}
@@ -717,7 +693,7 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
           </CardHeader>
           <CardContent>
             <div className="text-sm text-muted-foreground space-y-2">
-              <div>Total: {AWARD_TOTAL} marks</div>
+              <div>Total: {maxOf(scheme)} marks. A student passes with {maxOf(scheme) / 2} or more in total.</div>
               <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mt-4">
                 {scheme.map(c => (
                   <div key={c.name} className="text-center">

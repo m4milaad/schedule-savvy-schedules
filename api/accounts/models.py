@@ -59,6 +59,7 @@ class Profile(models.Model):
     full_name = models.CharField()
     user_type = models.CharField(choices=Role.choices)
     is_approved = models.BooleanField(null=True, default=False)
+    email_updates = models.BooleanField(default=True)  # ordinary updates only, never security mail
 
     class Meta:
         db_table = "profiles"
@@ -87,6 +88,7 @@ class Student(models.Model):
     created_at = models.DateTimeField(null=True, auto_now_add=True)
     semester = models.IntegerField(null=True)
     student_address = models.TextField(null=True)
+    photo_url = models.TextField(null=True)  # printed on the hall ticket
     student_email = models.CharField(null=True)
     student_year = models.IntegerField(null=True)
     updated_at = models.DateTimeField(null=True, auto_now=True)

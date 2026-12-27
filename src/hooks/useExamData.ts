@@ -6,6 +6,7 @@ import { CourseTeacher, ExamScheduleItem, Holiday } from "@/types/examSchedule";
 import { fetchAllPages } from "@/lib/fetchAllPages";
 import { getCachedData, isOnline, setCachedData, DEFAULT_TTL } from "@/lib/offlineCache";
 import logger from '@/lib/logger';
+import { getErrorMessage } from '@/lib/utils';
 
 export const useExamData = () => {
   const [courseTeachers, setCourseTeachers] = useState<CourseTeacher[]>([]);
@@ -160,7 +161,7 @@ export const useExamData = () => {
       }
 
       const { data, error } = await api.rpc('get_exam_schedule_data') as {
-        data: { course_code: string; exam_date: string; venue_name: string }[] | null; error: Error | null;
+        data: { course_code: string; exam_date: string; venue_name: string; start_time: string | null; end_time: string | null }[] | null; error: Error | null;
       };
 
       if (error) throw error;
@@ -224,13 +225,13 @@ export const useExamData = () => {
             teacher_name: "TBD",
             exam_date: item.exam_date,
             day_of_week: new Date(item.exam_date).toLocaleDateString("en-US", { weekday: "long" }),
-            time_slot: "9:00 AM - 12:00 PM",
+            start_time: item.start_time?.slice(0, 5),
+            end_time: item.end_time?.slice(0, 5),
             semester: 1,
             program_type: "B.Tech",
             date: new Date(item.exam_date),
             courseCode: item.course_code,
             dayOfWeek: new Date(item.exam_date).toLocaleDateString("en-US", { weekday: "long" }),
-            timeSlot: "9:00 AM - 12:00 PM",
             gap_days: 2,
             is_first_paper: false,
             venue_name: item.venue_name,
@@ -358,7 +359,7 @@ export const useExamData = () => {
       const { data: skippedCourses, error: saveError } = await api.rpc('save_datesheet', {
         p_session_id: sessionData.session_id,
         p_venue_id: venueData.venue_id,
-        p_exams: schedule.map(({ course_code, exam_date }) => ({ course_code, exam_date })),
+        p_exams: schedule.map(({ course_code, exam_date, start_time, end_time }) => ({ course_code, exam_date, start_time, end_time })),
       });
       if (saveError) throw saveError;
 
@@ -379,7 +380,7 @@ export const useExamData = () => {
       logger.error("Error saving schedule:", error);
       toast({
         title: "Error",
-        description: "Failed to save exam schedule",
+        description: getErrorMessage(error) || "Failed to save exam schedule",
         variant: "destructive",
       });
     }

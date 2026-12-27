@@ -15,6 +15,7 @@ const actions = {
   codes: "Generate new recovery codes",
   replace: "Change authenticator",
   recover: "Recover with a backup code",
+  invite: "I have a setup code",
 };
 type Mode = keyof typeof actions;
 
@@ -155,7 +156,7 @@ function FactorForm({
             ))}
           </ul>
           <Button onClick={() => window.location.replace("/")}>
-            I saved my codes. Sign in
+            I saved my codes. Go to login
           </Button>
         </DialogContent>
       </Dialog>
@@ -220,13 +221,15 @@ function FactorForm({
             <label className="block">
               {mode === "recover"
                 ? "Recovery code"
-                : "Current authenticator code"}
+                : mode === "invite"
+                  ? "Setup code from your administrator"
+                  : "Current authenticator code"}
               <Input
                 name="proof"
                 type="password"
                 autoComplete="one-time-code"
                 required
-                pattern={mode === "recover" ? "[a-fA-F0-9]{32}" : "[0-9]{6}"}
+                pattern={mode === "replace" || mode === "codes" ? "[0-9]{6}" : "[a-fA-F0-9]{32}"}
               />
             </label>
           )}
@@ -261,18 +264,27 @@ function FactorForm({
 }
 
 export default function AccountSecurity() {
+  const [mode, setMode] = useState<"recover" | "invite">("recover");
   return (
     <main className="min-h-screen bg-background p-5 text-foreground grid place-items-center">
       <section className="w-full max-w-md space-y-5 rounded-2xl bg-card border p-6">
         <ShieldCheck className="text-primary" aria-hidden />
-        <h1 className="text-2xl font-semibold">{actions.recover}</h1>
+        <h1 className="text-2xl font-semibold">Set up your authenticator again</h1>
         <p className="text-sm text-muted-foreground">
-          Use a saved recovery code to replace a lost authenticator. If you lost
-          both, contact your administrator.
+          {mode === "recover"
+            ? "Use one of the recovery codes you saved. If you lost those too, ask your administrator for a setup code."
+            : "Use the code your administrator gave you, for a first authenticator or a lost one. It works once, for one hour."}
         </p>
-        <FactorForm mode="recover" />
+        <div className="flex gap-2">
+          {(["recover", "invite"] as const).map((item) => (
+            <Button key={item} type="button" size="sm" variant={mode === item ? "default" : "outline"} aria-pressed={mode === item} onClick={() => setMode(item)}>
+              {item === "recover" ? "I have a recovery code" : actions.invite}
+            </Button>
+          ))}
+        </div>
+        <FactorForm key={mode} mode={mode} />
         <a className="block text-center text-sm hover:underline" href="/">
-          Back to sign in
+          Back to login
         </a>
       </section>
     </main>

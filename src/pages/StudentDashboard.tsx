@@ -1,19 +1,16 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import {
   Award,
   Bell,
   BookOpen,
-  Building,
   Calendar,
   CalendarDays,
+  Clock,
   FileText,
   FolderOpen,
   GraduationCap,
   Keyboard,
   Library,
-  MapPin,
   TrendingUp,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
@@ -25,6 +22,9 @@ import { ProfileCompletionBanner } from '@/components/ProfileCompletionBanner';
 import { StudentProfileTab } from '@/components/student/StudentProfileTab';
 import { useSearchShortcut } from '@/hooks/useSearchShortcut';
 import { useRealtimeNotifications } from '@/hooks/useRealtimeNotifications';
+import { ExamPlan } from '@/components/shared/ExamPlan';
+import { MyTimetable } from '@/components/shared/MyTimetable';
+import { MissedDays } from '@/components/student/MissedDays';
 import { StudentMarksTab } from '@/components/student/StudentMarksTab';
 import { StudentEseResultTab } from '@/components/student/StudentEseResultTab';
 import { StudentAssignmentsTab } from '@/components/student/StudentAssignmentsTab';
@@ -50,7 +50,7 @@ import { useNavigate } from 'react-router-dom';
 import logger from '@/lib/logger';
 
 
-const TAB_VALUES = ['notices', 'courses', 'exams', 'marks', 'ese-result', 'performance', 'resources', 'assignments', 'library', 'leave'] as const;
+const TAB_VALUES = ['notices', 'courses', 'exams', 'marks', 'ese-result', 'performance', 'resources', 'assignments', 'library', 'leave', 'timetable'] as const;
 // Profile is opened from the sidebar, topbar and E, not by number.
 type TabValue = typeof TAB_VALUES[number] | 'profile';
 
@@ -101,23 +101,12 @@ interface StudentEnrollment {
   course: Course;
 }
 
-interface ExamSchedule {
-  exam_date: string;
-  course_code: string;
-  course_name: string;
-  course_id: string;
-  venue_name: string;
-  session_name: string;
-  seat_label?: string | null;
-  row_number?: number;
-  column_number?: number;
-}
-
 const STUDENT_NAV: NavGroup[] = [
   {
     items: [
       { id: "notices", label: "Notices", icon: Bell },
       { id: "courses", label: "My courses", icon: BookOpen },
+      { id: "timetable", label: "Timetable", icon: Clock },
       { id: "exams", label: "Exams", icon: Calendar },
     ],
   },
@@ -146,7 +135,6 @@ const StudentDashboard = () => {
   const [_enrollments, setEnrollments] = useState<StudentEnrollment[]>([]);
   const [_availableCourses, setAvailableCourses] = useState<Course[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
-  const [examSchedule, setExamSchedule] = useState<ExamSchedule[]>([]);
   const [loading, setLoading] = useState(true);
   const [showCompletionBanner, setShowCompletionBanner] = useState(true);
   const [studentData, setStudentData] = useState<Pick<Tables<'students'>, 'student_enrollment_no' | 'abc_id' | 'student_address' | 'contact_no'> | null>(null);
@@ -154,7 +142,7 @@ const StudentDashboard = () => {
   useEffect(() => {
     const destinations: Record<string, TabValue> = {
       enrollment: "courses", marks: "marks", attendance: "courses", seat: "exams", result: "ese-result",
-      library: "library", leave: "leave", Assignment: "assignments", Resource: "resources", Notice: "notices",
+      library: "library", leave: "leave", mark_query: "marks", Assignment: "assignments", Resource: "resources", Notice: "notices",
     };
     const open = (event: Event) => {
       const tab = destinations[(event as CustomEvent<string>).detail];
@@ -229,7 +217,7 @@ const StudentDashboard = () => {
 
   useEffect(() => {
     if (profile) {
-      const refreshCourses = () => void Promise.all([loadEnrollments(), loadAvailableCourses(), loadExamSchedule()]);
+      const refreshCourses = () => void Promise.all([loadEnrollments(), loadAvailableCourses()]);
       loadStudentData();
       window.addEventListener("acadex:enrollment", refreshCourses);
       return () => window.removeEventListener("acadex:enrollment", refreshCourses);
@@ -275,8 +263,7 @@ const StudentDashboard = () => {
       await Promise.all([
         loadDepartments(),
         loadEnrollments(),
-        loadAvailableCourses(),
-        loadExamSchedule()
+        loadAvailableCourses()
       ]);
     } catch (error) {
       logger.error('Error loading student data:', error);
@@ -381,91 +368,6 @@ const StudentDashboard = () => {
     setAvailableCourses(transformedCourses as Course[]);
   };
 
-  const loadExamSchedule = async () => {
-    if (!profile) return;
-
-    const { data: studentCourses, error: enrollmentError } = await api
-      .from('student_enrollments')
-      .select('course_id')
-      .eq('student_id', profile.id)
-      .eq('is_active', true);
-
-    if (enrollmentError) {
-      logger.error('Error loading student courses:', enrollmentError);
-      return;
-    }
-
-    if (!studentCourses || studentCourses.length === 0) {
-      setExamSchedule([]);
-      return;
-    }
-
-    const courseIds = studentCourses.map(sc => sc.course_id).filter((id): id is string => !!id);
-
-    const { data, error } = await api
-      .from('datesheets')
-      .select(`
-        exam_date,
-        course_id,
-        courses (
-          course_id,
-          course_code,
-          course_name
-        ),
-        venues (
-          venue_name
-        ),
-        sessions (
-          session_name
-        )
-      `)
-      .in('course_id', courseIds)
-      .order('exam_date');
-
-    if (error) {
-      logger.error('Error loading exam schedule:', error);
-      return;
-    }
-
-    const { data: seatData } = await api
-      .from('seat_assignments')
-      .select('exam_date, course_id, seat_label, row_number, column_number')
-      .eq('student_id', profile.id);
-
-    const seatMap = new Map<string, { seat_label: string | null; row_number: number; column_number: number }>();
-    (seatData || []).forEach((seat) => {
-      const key = `${seat.exam_date}-${seat.course_id}`;
-      seatMap.set(key, {
-        seat_label: seat.seat_label,
-        row_number: seat.row_number,
-        column_number: seat.column_number
-      });
-    });
-
-    const transformedSchedule = (data || []).map((item) => {
-      const courses = item.courses;
-      const courseId = item.course_id || courses?.course_id;
-      const seatKey = `${item.exam_date}-${courseId}`;
-      const seatInfo = seatMap.get(seatKey);
-      
-      return {
-        exam_date: item.exam_date,
-        course_id: courseId,
-        course_code: courses?.course_code || '',
-        course_name: courses?.course_name || '',
-        venue_name: item.venues?.venue_name || 'TBD',
-        session_name: item.sessions?.session_name || 'Current Session',
-        seat_label: seatInfo?.seat_label,
-        row_number: seatInfo?.row_number,
-        column_number: seatInfo?.column_number
-      };
-    });
-
-    setExamSchedule(transformedSchedule);
-  };
-
-
-
   const handleSignOut = async () => {
     await signOut();
     navigate('/');
@@ -479,7 +381,8 @@ const StudentDashboard = () => {
     const titles: { [key: string]: string } = {
       notices: "Notices",
       courses: "My Courses",
-      exams: "Exam Schedule",
+      timetable: "Timetable",
+      exams: "Exams",
       marks: "My Marks",
       "ese-result": "ESE Results",
       performance: "Performance",
@@ -495,7 +398,8 @@ const StudentDashboard = () => {
     const descs: { [key: string]: string } = {
       notices: "Stay updated with important announcements",
       courses: "View and manage your course enrollments",
-      exams: "Check your exam schedule and seating",
+      timetable: "Your weekly classes",
+      exams: "Dates, times, seats and your hall ticket",
       marks: "View your marks and grades",
       "ese-result": "View your End Semester Examination marks, CIA, ESE, and grand totals",
       performance: "Track your academic performance",
@@ -520,111 +424,15 @@ const StudentDashboard = () => {
           />
         );
       case "exams":
-        return (
-          <Card className="linear-surface overflow-hidden">
-            <CardHeader className="linear-toolbar flex flex-col gap-3">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <div className="linear-kicker">Exams</div>
-                  <CardTitle className="text-base font-semibold flex items-center gap-2">
-                    <Calendar className="w-4 h-4" />
-                    Exam Schedule & Seating
-                  </CardTitle>
-                </div>
-                <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
-                  <span>
-                    Total exams:{' '}
-                    <span className="font-medium text-foreground">
-                      {examSchedule.length}
-                    </span>
-                  </span>
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent className="p-0">
-              {examSchedule.length === 0 ? (
-                <div className="py-10 text-center text-muted-foreground">
-                  <Calendar className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                  <p className="text-sm font-medium">No upcoming exams</p>
-                  <p className="mt-1 text-xs">
-                    Your exam schedule will appear here once it&apos;s published.
-                  </p>
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="linear-table">
-                    <thead>
-                      <tr>
-                        <th className="linear-th">Course</th>
-                        <th className="linear-th hidden md:table-cell">Date</th>
-                        <th className="linear-th hidden lg:table-cell">Venue & Session</th>
-                        <th className="linear-th text-right">Seat</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {examSchedule.map((exam, index) => (
-                        <tr key={`${exam.exam_date}-${exam.course_id}-${index}`} className="linear-tr align-top">
-                          <td className="linear-td">
-                            <div className="flex flex-col gap-1">
-                              <div className="flex items-center gap-2">
-                                <Badge variant="outline">{exam.course_code}</Badge>
-                              </div>
-                              <p className="text-sm font-medium">{exam.course_name}</p>
-                            </div>
-                          </td>
-                          <td className="linear-td hidden md:table-cell text-sm text-muted-foreground">
-                            {new Date(exam.exam_date).toLocaleDateString('en-US', {
-                              weekday: 'short',
-                              year: 'numeric',
-                              month: 'short',
-                              day: 'numeric',
-                            })}
-                          </td>
-                          <td className="linear-td hidden lg:table-cell text-sm">
-                            <div className="flex flex-col gap-1 text-muted-foreground">
-                              <div className="flex items-center gap-1">
-                                <Building className="h-3 w-3" />
-                                <span>{exam.venue_name}</span>
-                              </div>
-                              <div className="flex items-center gap-1">
-                                <GraduationCap className="h-3 w-3" />
-                                <span>{exam.session_name}</span>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="linear-td text-right">
-                            {exam.seat_label ? (
-                              <div className="inline-flex flex-col items-end gap-1">
-                                <Badge variant="outline" className="text-xs">
-                                  <MapPin className="h-3 w-3 mr-1" />
-                                  Seat {exam.seat_label}
-                                </Badge>
-                                <span className="text-[11px] text-muted-foreground">
-                                  Row {exam.row_number}, Col {exam.column_number}
-                                </span>
-                              </div>
-                            ) : (
-                              <span className="text-xs text-muted-foreground flex items-center justify-end gap-1">
-                                <MapPin className="h-3 w-3" />
-                                Not assigned
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        );
+        return <ExamPlan onAddPhoto={() => setActiveTab("profile")} />;
+      case "timetable":
+        return <MyTimetable />;
       case "marks":
         return <StudentMarksTab studentId={profile?.id || ''} />;
       case "ese-result":
         return <StudentEseResultTab studentId={profile?.id || ''} />;
       case "performance":
-        return <StudentPerformanceTab studentId={profile?.id || ''} />;
+        return profile && <div className="space-y-4"><StudentPerformanceTab studentId={profile.id} /><MissedDays studentId={profile.id} /></div>;
       case "resources":
         return <StudentResourcesTab studentId={profile?.id || ''} />;
       case "assignments":
@@ -725,7 +533,7 @@ const StudentDashboard = () => {
 
             <AnimatePresence mode="wait">
               <PageTransition key={activeTab}>
-                <div className="overflow-hidden rounded-lg border bg-card">
+                <div className="overflow-hidden rounded-lg border bg-card has-[>.space-y-4]:rounded-none has-[>.space-y-4]:border-0 has-[>.space-y-4]:bg-transparent has-[>section.bg-card]:border-0">
                   {renderContent()}
                 </div>
               </PageTransition>

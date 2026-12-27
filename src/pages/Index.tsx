@@ -13,7 +13,9 @@ import { createWorkbook, addWorksheetFromJson, downloadWorkbook } from "@/utils/
 import { normalizeCourseCode } from "@/utils/courseUtils";
 import { useExamData } from "@/hooks/useExamData";
 import { CourseTeacher, Holiday } from "@/types/examSchedule";
-import { getExamTimeSlot } from "@/utils/scheduleUtils";
+import { EXAM_HOURS, examHours, type ExamHours } from "@/utils/scheduleUtils";
+import { timeRange } from "@/lib/clock";
+import { Input } from "@/components/ui/input";
 import { ScheduleTable } from "@/components/exam-schedule/ScheduleTable";
 import { ScheduleSettings } from "@/components/exam-schedule/ScheduleSettings";
 import { api } from "@/integrations/django/client";
@@ -78,6 +80,23 @@ export default function Index({ embedded = false }: IndexProps) {
     updateCourseGap,
     saveScheduleToDatabase,
   } = useExamData();
+  const [run, setRun] = useState(0);
+
+  // What was typed here, else what the loaded datesheet uses, else the usual hours.
+  const [typedHours, setTypedHours] = useState<Partial<ExamHours>>({});
+  const savedHours = (friday: boolean): [string, string] | undefined => {
+    const exam = generatedSchedule.find(e => (e.date.getDay() === 5) === friday && e.start_time && e.end_time);
+    return exam && [exam.start_time!, exam.end_time!];
+  };
+  const hours: ExamHours = {
+    normal: typedHours.normal ?? savedHours(false) ?? EXAM_HOURS.normal,
+    friday: typedHours.friday ?? savedHours(true) ?? EXAM_HOURS.friday,
+  };
+  const changeHours = (kind: keyof ExamHours, end: 0 | 1, time: string) => {
+    const next = { ...hours, [kind]: hours[kind].map((t, i) => (i === end ? time : t)) as [string, string] };
+    setTypedHours(next);
+    setGeneratedSchedule(generatedSchedule.map(exam => ({ ...exam, ...examHours(exam.date, next) })));
+  };
 
   useEffect(() => {
     if (courseTeachers.length > 0) void loadEnrollmentCounts();
@@ -246,7 +265,8 @@ export default function Index({ embedded = false }: IndexProps) {
       setStudentCourseMap(newMap);
       const { generateEnhancedSchedule } = await import("@/utils/scheduleAlgorithm");
       const schedule = generateEnhancedSchedule(allSelected, startDate, endDate, holidays, newMap);
-      setGeneratedSchedule(schedule);
+      setGeneratedSchedule(schedule.map(exam => ({ ...exam, ...examHours(exam.date, hours) })));
+      setRun(n => n + 1);
       setIsScheduleGenerated(true);
       setActiveTab("schedule");
       toast({ title: "Success", description: `Generated schedule for ${schedule.length} exams` });
@@ -267,8 +287,7 @@ export default function Index({ embedded = false }: IndexProps) {
             exam_date: format(targetDate, "yyyy-MM-dd"),
             dayOfWeek: targetDate.toLocaleDateString("en-US", { weekday: "long" }),
             day_of_week: targetDate.toLocaleDateString("en-US", { weekday: "long" }),
-            timeSlot: getExamTimeSlot(targetDate),
-            time_slot: getExamTimeSlot(targetDate),
+            ...examHours(targetDate, hours),
           }
         : exam
     );
@@ -371,7 +390,7 @@ export default function Index({ embedded = false }: IndexProps) {
         .map(exam => ({
           Date: new Date(exam.exam_date).toLocaleDateString(),
           Day: exam.day_of_week,
-          Time: exam.time_slot,
+          Time: timeRange(exam.start_time, exam.end_time),
           "Course Code": exam.course_code,
           "Teacher Name": exam.teacher_name,
           Semester: exam.semester,
@@ -535,7 +554,7 @@ export default function Index({ embedded = false }: IndexProps) {
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <div className="linear-kicker">Output</div>
-                <CardTitle className="text-base font-semibold">Generated Date Sheet</CardTitle>
+                <CardTitle className="text-base font-semibold">Date sheet</CardTitle>
               </div>
               <div className="flex items-center gap-2">
                 <Button
@@ -564,7 +583,18 @@ export default function Index({ embedded = false }: IndexProps) {
             </div>
           </CardHeader>
           <CardContent className="p-0">
-            <ScheduleTable generatedSchedule={generatedSchedule} onDragEnd={onDragEnd} />
+            <div className="flex flex-wrap items-center gap-x-8 gap-y-3 border-b px-5 py-3 text-sm">
+              {([["normal", "Exam time"], ["friday", "On Fridays"]] as const).map(([kind, label]) => (
+                <div key={kind} className="flex flex-wrap items-center gap-2">
+                  <span className="w-20 text-muted-foreground">{label}</span>
+                  <Input type="time" aria-label={`${label}, start`} className="h-9 w-32" value={hours[kind][0]} onChange={(e) => changeHours(kind, 0, e.target.value)} />
+                  <span className="text-muted-foreground">to</span>
+                  <Input type="time" aria-label={`${label}, end`} className="h-9 w-32" value={hours[kind][1]} onChange={(e) => changeHours(kind, 1, e.target.value)} />
+                </div>
+              ))}
+              <p className="text-muted-foreground">Save the date sheet to show these times to everyone.</p>
+            </div>
+            <ScheduleTable generatedSchedule={generatedSchedule} onDragEnd={onDragEnd} run={run} />
           </CardContent>
         </Card>
       </TabsContent>

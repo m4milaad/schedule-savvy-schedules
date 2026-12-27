@@ -52,10 +52,10 @@ describe("generateEnhancedSchedule", () => {
       courses, new Date(2026, 5, 5, 12), new Date(2026, 5, 9, 12),
       [new Date(2026, 5, 8, 12)], {},
     );
-    expect(result.map(item => [item.date.getDate(), item.time_slot])).toEqual([
-      [5, "11:00 AM - 1:30 PM"],
-      [9, "12:00 PM - 2:30 PM"],
-      [9, "12:00 PM - 2:30 PM"],
+    expect(result.map(item => [item.date.getDate(), item.start_time, item.end_time])).toEqual([
+      [5, "11:00", "13:30"],
+      [9, "12:00", "14:30"],
+      [9, "12:00", "14:30"],
     ]);
   });
 
@@ -295,9 +295,8 @@ describe("generateEnhancedSchedule", () => {
     const result = generateEnhancedSchedule(courses, start, end, [], {});
 
     expect(result[0]?.day_of_week).toBeTruthy();
-    expect(result[0]?.time_slot).toBeTruthy();
+    expect(result[0]?.start_time).toBeTruthy();
     expect(result[0]?.dayOfWeek).toBe(result[0]?.day_of_week);
-    expect(result[0]?.timeSlot).toBe(result[0]?.time_slot);
   });
 
   it("marks is_first_paper on the first scheduled item", () => {

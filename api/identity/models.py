@@ -22,6 +22,14 @@ class RecoveryCode(models.Model):
     digest = models.CharField(max_length=64, unique=True)
 
 
+class SetupPermit(models.Model):
+    """A super admin lets one person set up a new authenticator, once and for a short time."""
+    user = models.OneToOneField(User, primary_key=True, on_delete=models.CASCADE)
+    issuer = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    digest = models.CharField(max_length=64)
+    expires = models.DateTimeField()
+
+
 class MailIntent(models.Model):
     """Transactional outbox. Only the signed form of the ID is a valid token."""
     id = models.UUIDField(primary_key=True, default=uuid4, editable=False)

@@ -26,7 +26,7 @@ The live policy check uses the seeded assignment and rolls its writes back. The 
 
 The Django campus stack has a separate `hod` role. The seeded Computer Science HOD signs in with `hod@example.invalid`. Find the generated password and authenticator setup key under `hod` in the ignored `campus-accounts.local` file. Add the setup key to a TOTP app, then enter its current code at sign-in. Keep the file private. The department administrator cannot approve award rolls.
 
-A super admin can create another HOD in **Manage Admins** by selecting **Head of Department** and a department. After the new user verifies their email, run `docker compose exec backend python manage.py enroll_authenticator` at a private local terminal to supervise initial MFA setup. Public signup cannot create HOD accounts.
+A super admin can create another HOD in **Manage Admins** by selecting **Head of Department** and a department. After the new user verifies their email, open **Authenticator help** in **Manage Admins**, enter the person's email and your own authenticator code, and give them the setup code in person. It works once and for a short time. The same button helps someone who lost their phone and recovery codes. If the only super admin is locked out, run `docker compose exec backend python manage.py enroll_authenticator` at a private local terminal. Public signup cannot create HOD accounts.
 
 The HOD can also approve or reject leave for teachers in the same department under **Leave requests**. The department administrator can still decide the same requests. Whoever decides first settles it.
 
@@ -37,6 +37,17 @@ The HOD can also approve or reject leave for teachers in the same department und
 5. Students open **Marks** for their own published results. The workflow covers the course award roll. Assignment feedback and separately imported ESE results follow their existing processes.
 
 Run `python scripts/migration/firefox_qa.py --suite marks` with the local Firefox test dependencies to verify the workflow against a temporary database. The Django suite also checks department boundaries, changed enrolments and two students receiving different scores.
+
+## Approvals, library, timetable and reminders
+
+- **Approvals:** super admins and department admins confirm people who signed up and verified their email. A student needs a matching record in the department first.
+- **Library:** admins add books, issue copies and take them back. A late book costs `LIBRARY_LATE_FEE` rupees a day (1 by default). Acadex shows the fee but does not collect money.
+- **Timetable and exam duty:** admins plan both. Two classes cannot share a teacher, a room or students at the same time.
+- **Next semester:** changes only the semester number. Semesters 8 and 12 are the last.
+- **Attendance reports:** approved leave is filled in for the teacher, but it still counts as a missed class in the percentage.
+- **Reminders:** once, the day before an exam, an assignment deadline or a due book, between 8:00 and 20:00.
+- **Email:** updates are collected into one message for each person. Each person can turn this off in their profile. Security emails always go out.
+- **Questions about marks:** `mark_queries` has no row-level security policy in PostgreSQL. Django alone checks that only the student and the course's teacher can read a question.
 
 ## Firefox and notifications
 

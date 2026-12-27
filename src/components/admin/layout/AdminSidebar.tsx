@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useRef } from 'react';
+import { useSlidingThumb } from "@/components/ui/motion";
 import { LegalLinks } from "@/components/LegalLinks";
 import { Logo } from "@/components/Logo";
 import { cn } from "@/lib/utils";
@@ -12,6 +13,11 @@ import {
   Users,
   MapPin,
   Calendar,
+  ClipboardList,
+  Clock,
+  Eye,
+  Megaphone,
+  UserCheck,
   CalendarDays,
   CalendarRange,
   GraduationCap,
@@ -58,8 +64,12 @@ const adminGroups: NavGroup[] = [
             { id: "courses", label: "Courses", icon: BookOpen, role: "all" },
             { id: "teachers", label: "Teachers", icon: Users, role: "all" },
             { id: "students", label: "Students", icon: GraduationCap, role: "all" },
+            { id: "approvals", label: "Approvals", icon: UserCheck, role: "all" },
             { id: "requests", label: "Leave requests", icon: Inbox, role: "department_admin" },
-            { id: "library", label: "Library requests", icon: Library, role: "department_admin" },
+            { id: "timetable", label: "Timetable", icon: Clock, role: "all" },
+            { id: "attendance", label: "Attendance report", icon: ClipboardList, role: "all" },
+            { id: "library", label: "Library", icon: Library, role: "all" },
+            { id: "notices", label: "Notices", icon: Megaphone, role: "all" },
         ],
     },
     {
@@ -67,6 +77,7 @@ const adminGroups: NavGroup[] = [
         items: [
             { id: "generator", label: "Datesheet generator", icon: CalendarRange, role: "admin" },
             { id: "seating", label: "Seating", icon: Armchair, role: "all" },
+            { id: "duties", label: "Exam duties", icon: Eye, role: "all" },
             { id: "venues", label: "Venues", icon: MapPin, role: "all" },
             { id: "sessions", label: "Sessions", icon: Calendar, role: "admin" },
             { id: "holidays", label: "Holidays", icon: CalendarDays, role: "admin" },
@@ -100,6 +111,11 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         .map(g => ({ ...g, items: g.items.filter(i => !i.role || i.role === "all" || i.role === userRole) }))
         .filter(g => g.items.length > 0);
 
+    // The highlight slides between menu items. The account rows below keep their own.
+    const menu = useRef<HTMLDivElement>(null);
+    const inMenu = visible.some(g => g.items.some(i => i.id === activeTab));
+    useSlidingThumb(menu, `${activeTab}/${collapsed}/${visible.length}`);
+
     const row = (id: string, label: string, Icon: LucideIcon, onClick: () => void) => {
         const active = activeTab === id;
         return (
@@ -110,12 +126,13 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                 title={collapsed ? label : undefined}
                 aria-label={collapsed ? label : undefined}
                 aria-current={active ? "page" : undefined}
+                data-on={active && inMenu ? "" : undefined}
                 className={cn(
-                    "flex h-8 w-full items-center gap-2.5 rounded-md text-sm transition-colors",
+                    "relative flex h-8 w-full items-center gap-2.5 rounded-md text-sm transition-colors",
                     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     collapsed ? "justify-center px-0" : "px-2.5",
                     active
-                        ? "bg-sidebar-accent text-foreground"
+                        ? cn("text-foreground", !inMenu && "bg-sidebar-accent")
                         : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground"
                 )}
             >
@@ -153,7 +170,8 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                 )}
             </div>
 
-            <div className={cn("flex-1 overflow-y-auto pb-4", collapsed ? "px-2" : "px-3")}>
+            <div ref={menu} className={cn("relative flex-1 overflow-y-auto pb-4", collapsed ? "px-2" : "px-3")}>
+                <span data-thumb aria-hidden="true" className="invisible absolute left-0 top-0 rounded-md bg-sidebar-accent opacity-0" />
                 {visible.map((group, gi) => (
                     <div key={gi} className={gi > 0 ? "mt-5" : "mt-1"}>
                         {group.label && !collapsed && (

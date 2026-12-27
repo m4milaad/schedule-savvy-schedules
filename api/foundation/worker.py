@@ -29,6 +29,8 @@ app.conf.update(
             "options": {"expires": 5, "queue": "security"},
         } for i in range(2)},
         "send-push": {"task": "campus.send_push", "schedule": 10, "options": {"expires": 10, "queue": "security"}},
+        # Hourly, so a server that was off in the morning still reminds people that day.
+        "remind": {"task": "campus.remind", "schedule": crontab(minute=0, hour="8-20"), "options": {"expires": 3000}},
         "clean-up": {"task": "campus.clean_up", "schedule": crontab(hour=3, minute=15), "options": {"expires": 7200}},
         "expire-throttles": {
             "task": "identity.expire_throttles", "schedule": 3600,

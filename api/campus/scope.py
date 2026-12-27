@@ -7,15 +7,16 @@ from rest_framework.exceptions import PermissionDenied
 
 from accounts.models import Department, Grant, Profile, Role, School, Student, Teacher
 from examinations.models import Course, Datesheet, Enrollment, Session, Teaching, Venue
-from .models import (Assignment, Attendance, Audit, Book, Bookmark, Holiday, Leave, Loan,
+from .models import (Assignment, Attendance, Audit, Book, Bookmark, ClassSlot, ExamDuty, Holiday, Leave, Loan,
                      Mark, Notice, Notification, ReadReceipt, Resource, Result, Seat, Submission)
 
 MODELS = {model._meta.db_table: model for model in (
     Department, Grant, Profile, School, Student, Teacher, Course, Datesheet, Enrollment, Session,
     Teaching, Venue, Assignment, Attendance, Audit, Book, Bookmark, Holiday, Leave, Loan,
-    Mark, Notice, Notification, ReadReceipt, Resource, Result, Seat, Submission)}
+    Mark, Notice, Notification, ReadReceipt, Resource, Result, Seat, Submission, ClassSlot, ExamDuty)}
 CATALOG = {School, Holiday, Session, Book}
 DIRECTORY = {Department, Course, Student, Teacher, Venue, Enrollment, Teaching}
+PLANS = {ClassSlot, ExamDuty}
 
 
 def bind_actor(user_id):
@@ -69,7 +70,7 @@ class Scope:
     def rows(self, model):
         a = self.actor
         rows = model.objects.all()
-        if self.head and model not in (Profile, Grant, Notification, Department, Leave):
+        if self.head and model not in (Profile, Grant, Notification, Department, Leave, Notice):
             return rows.none()
         if model is Notification:
             return rows.filter(user_id=a.user_id)
@@ -110,8 +111,10 @@ class Scope:
                 return rows.filter(student=a.student, course__dept_id=self.dept)
             rows = rows.filter(course__in=self.courses, student__in=self.rows(Student))
             return rows.filter(venue__dept_id=self.dept) if model is Seat else rows
-        if model is Datesheet:
+        if model in (Datesheet, ClassSlot):
             return rows.filter(course__in=self.courses)
+        if model is ExamDuty:
+            return rows.filter(teacher__in=self.rows(Teacher)) if self.manager or self.teacher else rows.none()
         if model in (Resource, Assignment):
             rows = rows.filter(course__in=self.courses)
             if self.student:
@@ -120,13 +123,18 @@ class Scope:
         if model is Submission:
             return rows.filter(assignment__in=self.rows(Assignment), student__in=self.rows(Student))
         if model is Notice:
-            if self.teacher:
-                return rows.filter(teacher=a)
-            if self.manager:
+            if self.manager or self.head:
                 return rows.filter(teacher__dept_id=self.dept)
+            # A super admin belongs to no department. Theirs may be for one department or for all.
+            office = Q(teacher__user_type=Role.ADMIN)
+            here = Q(target_dept_id=self.dept) | office & Q(target_dept=None)
+            sent = rows.filter(Q(teacher__dept_id=self.dept) | office, is_active=True)
+            if self.teacher:
+                return rows.filter(Q(teacher=a) | Q(pk__in=sent.filter(
+                    here, target_audience__in=("teachers", "everyone")).values("pk")))
             semester = a.semester or a.student.semester
-            return rows.filter(teacher__dept_id=self.dept, is_active=True).filter(
-                Q(target_course__in=self.courses) | Q(target_course=None, target_dept_id=self.dept)
+            return sent.exclude(target_audience="teachers").filter(
+                Q(target_course__in=self.courses) | Q(target_course=None) & here
             ).filter(Q(target_semester=None) | Q(target_semester=semester))
         if model is Leave:
             return rows.filter(applicant__in=self.rows(Profile))
@@ -162,7 +170,9 @@ class Scope:
             return
         if (self.head or self.actor.user_type == Role.DEPARTMENT_ADMIN) and model is Leave and op == "update":
             return
-        if self.manager and model in DIRECTORY | {Session, Holiday}:
+        if (self.head or self.manager) and model is Notice:
+            return
+        if self.manager and model in DIRECTORY | PLANS | {Session, Holiday}:
             if not self.admin and model in {Department, Session, Holiday} and op != "insert":
                 raise PermissionDenied()
             if not self.admin and model in {Department, Holiday}:

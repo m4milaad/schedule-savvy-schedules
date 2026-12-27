@@ -8,6 +8,7 @@ from django.db import transaction
 from django_otp.plugins.otp_totp.models import TOTPDevice
 
 from accounts.models import Role, User
+from identity.models import RecoveryCode
 from identity.services import event
 
 
@@ -18,6 +19,8 @@ def enroll(user, out):
     device.save()
     if not device.verify_token(getpass.getpass("Authenticator code: ")):
         raise CommandError("Invalid code. No device enrolled.")
+    TOTPDevice.objects.filter(user=user).exclude(pk=device.pk).delete()
+    RecoveryCode.objects.filter(user=user).delete()
     device.confirmed = True
     device.save()
     user.session_generation += 1
@@ -37,5 +40,7 @@ class Command(BaseCommand):
         if not user or not user.check_password(getpass.getpass("Account password: ")):
             raise CommandError("Verified approved administrator required.")
         if TOTPDevice.objects.filter(user=user, confirmed=True).exists():
-            raise CommandError("An authenticator already exists.")
+            # The way back in when the only super admin loses both the phone and the recovery codes.
+            if input("An authenticator already exists. Type replace to remove it: ").strip() != "replace":
+                raise CommandError("Nothing changed.")
         enroll(user, self.stdout)

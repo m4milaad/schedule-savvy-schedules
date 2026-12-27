@@ -84,6 +84,8 @@ class Datesheet(models.Model):
     pk = models.CompositePrimaryKey("session_id", "exam_date", "course_id")
     session = models.ForeignKey(Session, on_delete=models.PROTECT)
     exam_date = models.DateField()
+    start_time = models.TimeField(null=True)
+    end_time = models.TimeField(null=True)
     course = models.ForeignKey(Course, on_delete=models.PROTECT)
     venue_assigned = models.ForeignKey(Venue, db_column="venue_assigned", null=True, on_delete=models.PROTECT)
 

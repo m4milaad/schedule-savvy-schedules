@@ -1,4 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useGSAP } from '@gsap/react';
+import gsap from 'gsap';
+import { calm } from '@/components/ui/motion';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Bell, Check, CheckCheck, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -35,9 +38,21 @@ interface NotificationCenterProps {
 export function NotificationCenter({ userId, minimal = false, pinned = [] }: NotificationCenterProps) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   // Derived, so inserts, updates and deletes (local or realtime) can't drift it.
-  const unreadCount = notifications.filter((n) => !n.is_read).length + pinned.length;
+  const newCount = notifications.filter((n) => !n.is_read).length;
+  const unreadCount = newCount + pinned.length;
   const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  // The bell rings once when something new arrives, not for what was already waiting.
+  const bell = useRef<HTMLSpanElement>(null);
+  const known = useRef<number>();
+  useGSAP(() => {
+    if (loading) return;
+    const before = known.current;
+    known.current = newCount;
+    if (before !== undefined && newCount > before && !calm())
+      gsap.fromTo(bell.current, { rotation: 0 }, { keyframes: { rotation: [0, 16, -13, 9, -5, 0] }, duration: 0.8, ease: "power1.inOut", clearProps: "transform", overwrite: true });
+  }, [newCount, loading]);
 
   useEffect(() => {
     if (!userId) return;
@@ -164,10 +179,10 @@ export function NotificationCenter({ userId, minimal = false, pinned = [] }: Not
           aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
           className={minimal ? "relative h-8 w-8 text-muted-foreground" : "relative bg-background/20 border-white/20 dark:border-white/10 backdrop-blur-xl hover:bg-background/30 shadow-[0_18px_60px_rgba(15,23,42,0.45)] transition-colors"}
         >
-          <Bell className="h-5 w-5" />
+          <span ref={bell} className="inline-flex origin-top"><Bell className="h-5 w-5" /></span>
           {unreadCount > 0 && (
             <Badge 
-              className="absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center p-0 text-xs bg-destructive text-destructive-foreground"
+              className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full p-0 text-xs bg-destructive text-destructive-foreground"
             >
               {unreadCount > 9 ? '9+' : unreadCount}
             </Badge>
@@ -271,7 +286,7 @@ export function NotificationCenter({ userId, minimal = false, pinned = [] }: Not
                       <p className="text-xs text-muted-foreground mt-1 line-clamp-2">
                         {notification.message}
                       </p>
-                      {["enrollment","marks","attendance","seat","result","library","leave","Assignment","Resource","Notice"].includes(notification.metadata?.kind) && (
+                      {["enrollment","marks","attendance","seat","result","library","leave","Assignment","Resource","Notice","mark_query","duty"].includes(notification.metadata?.kind) && (
                         <button className="mt-2 text-xs font-medium text-primary hover:underline" onClick={() => {
                           if (!notification.is_read) void markAsRead(notification.id);
                           setOpen(false);

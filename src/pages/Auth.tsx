@@ -1,5 +1,5 @@
 import { PASSWORD_MINIMUM } from '@/lib/passwordPolicy';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { Link, useNavigate } from "react-router-dom";
 import { LegalLinks } from "@/components/LegalLinks";
 import { motion, AnimatePresence } from 'framer-motion';
@@ -15,6 +15,7 @@ import { useToast } from '@/hooks/use-toast';
 import { PasswordStrengthChecker } from '@/components/PasswordStrengthChecker';
 import logger from '@/lib/logger';
 import { cn } from '@/lib/utils';
+import { SignInWaves } from '@/components/mobile/SignInWaves';
 
 
 interface Department {
@@ -23,6 +24,10 @@ interface Department {
 }
 
 type AuthTab = 'Sign In' | 'Sign Up';
+
+// Fetched while the form is being filled in, so the login page itself stays small.
+let spread: typeof import('@/lib/spread').spread | undefined;
+const loadSpread = () => import('@/lib/spread').then((m) => { spread = m.spread; });
 
 const Auth = () => {
   const [activeTab, setActiveTab] = useState<AuthTab>('Sign In');
@@ -53,8 +58,14 @@ const Auth = () => {
 
   const isSignUp = activeTab === 'Sign Up';
 
+  // The Login button's place, kept from the click until the login has worked.
+  const pressed = useRef<DOMRect | null>(null);
+  // React runs this just before it takes the login page away, so the page can still be copied.
+  useLayoutEffect(() => () => { if (pressed.current) spread?.(pressed.current); }, []);
+
   useEffect(() => {
     void loadDepartments();
+    void loadSpread().catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -124,6 +135,8 @@ const Auth = () => {
     e.preventDefault();
     if (loading || (!isSignUp && wait > 0)) return;
     setLoading(true);
+    const button = e.currentTarget.querySelector('button[type=submit]');
+    pressed.current = isSignUp ? null : button?.getBoundingClientRect() ?? null;
 
     try {
       if (isSignUp) {
@@ -174,6 +187,7 @@ const Auth = () => {
       } else {
         const result = await signIn(email, password);
         const error = result?.error as {status?: number; retryAfter?: number} | undefined;
+        if (error) pressed.current = null;
         if (error?.status === 429 && error.retryAfter) setWait(error.retryAfter);
       }
     } catch (error) {
@@ -186,10 +200,25 @@ const Auth = () => {
   const submit = (e: React.FormEvent) => { void handleSubmit(e); };
 
   // A saved session redirects above; until that is known, show a blank page rather than flash the login form.
-  if (sessionLoading || (user && profile)) return <div className="auth-slider" />;
+  // While logging in the form stays, because its button is about to spread.
+  if (sessionLoading || (user && profile && !pressed.current)) return <div className="auth-slider" data-opening-wait />;
 
   return (
     <div className={cn('auth-slider', isSignUp && 'is-signup')}>
+      {/* Phones only: the opening waves come to rest here, and bend when the form changes. */}
+      <header data-wave-header className="auth-waves lg:hidden">
+        <SignInWaves shape={isSignUp ? 'signup' : 'signin'} />
+        <div className="relative flex h-full flex-col justify-between px-8 pb-12 pt-8 sm:px-12">
+          <div className="flex items-center justify-between">
+            <img data-wave-logo src={`${import.meta.env.BASE_URL}brand/acadex-logo-on-dark.svg`} alt="Acadex" className="h-6" />
+            <button type="button" onClick={() => setActiveTab(isSignUp ? 'Sign In' : 'Sign Up')} className="auth-late rounded-full bg-black/40 px-3 py-2 text-xs text-white transition-colors hover:bg-black/60">
+              {isSignUp ? 'I have an account' : 'Create an account'}
+            </button>
+          </div>
+          <h1 key={activeTab} className="auth-title text-4xl font-light tracking-tight">{isSignUp ? 'Sign up' : 'Login'}</h1>
+        </div>
+      </header>
+
       {/* Brand panel: sweeps across to reveal the other form */}
       <aside className="auth-brand bg-black">
         <div aria-hidden className="pointer-events-none absolute inset-0">
@@ -218,7 +247,7 @@ const Auth = () => {
                 onClick={() => setActiveTab(isSignUp ? 'Sign In' : 'Sign Up')}
                 className="rounded-full border border-white/30 px-6 py-3 text-[11px] font-semibold uppercase tracking-wider text-white transition-colors hover:bg-white hover:text-black"
               >
-                {isSignUp ? 'Sign in' : 'Create an account'}
+                {isSignUp ? 'Login' : 'Create an account'}
               </button>
             </div>
             <Credits />
@@ -229,10 +258,8 @@ const Auth = () => {
       <div className="auth-pane auth-pane-signin">
         <AuthCard
           title="Login"
-          switchLabel="Create an account"
-          onSwitch={() => setActiveTab('Sign Up')}
           onSubmit={submit}
-          submitLabel={wait > 0 ? `Try again in ${wait}s` : "Sign in"}
+          submitLabel={wait > 0 ? `Try again in ${wait}s` : "Login"}
           disabled={wait > 0}
           loading={loading}
           inert={isSignUp}
@@ -252,8 +279,6 @@ const Auth = () => {
       <div className="auth-pane auth-pane-signup">
         <AuthCard
           title="Sign up"
-          switchLabel="I have an account"
-          onSwitch={() => setActiveTab('Sign In')}
           onSubmit={submit}
           submitLabel="Create"
           loading={loading}
@@ -346,8 +371,6 @@ const Credits = ({ className }: { className?: string }) => (
 
 interface AuthCardProps {
   title: string;
-  switchLabel: string;
-  onSwitch: () => void;
   onSubmit: (e: React.FormEvent) => void;
   submitLabel: string;
   disabled?: boolean;
@@ -357,23 +380,15 @@ interface AuthCardProps {
   children: React.ReactNode;
 }
 
-const AuthCard: React.FC<AuthCardProps> = ({ title, switchLabel, onSwitch, onSubmit, submitLabel, loading, disabled, inert, children }) => (
-  <div className="flex h-full min-h-screen bg-black p-3 lg:p-4" {...(inert ? { inert: '' } : {})} aria-hidden={inert}>
-    <form onSubmit={onSubmit} className="relative flex w-full flex-col rounded-[28px] bg-[#141414] px-8 pt-8 sm:px-12">
-      {/* Phones only: the brand panel (and its switch) is hidden below lg. */}
-      <div className="flex items-center justify-between lg:hidden">
-        <img src={`${import.meta.env.BASE_URL}brand/acadex-logo-on-dark.svg`} alt="Acadex" className="h-6" />
-        <button type="button" onClick={onSwitch} className="text-xs text-white/70 transition-colors hover:text-white">
-          {switchLabel}
-        </button>
-      </div>
-
+const AuthCard: React.FC<AuthCardProps> = ({ title, onSubmit, submitLabel, loading, disabled, inert, children }) => (
+  <div className="flex h-full bg-[#141414] lg:min-h-screen lg:bg-black lg:p-4" {...(inert ? { inert: '' } : {})} aria-hidden={inert}>
+    <form onSubmit={onSubmit} className="auth-rise relative flex w-full flex-col bg-[#141414] px-8 sm:px-12 lg:rounded-[28px] lg:pt-8">
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-36">
-        <div className="mx-auto my-auto w-full max-w-lg py-10">
-          <h1 className="mb-10 text-5xl font-light tracking-tight sm:text-6xl">{title}</h1>
+        <div className="mx-auto w-full max-w-lg py-8 lg:my-auto lg:py-10">
+          <h1 className="mb-10 hidden text-6xl font-light tracking-tight lg:block">{title}</h1>
           {children}
           {/* Phones only: the brand panel that normally carries these is hidden below lg. */}
-          <Credits className="mt-12 lg:hidden" />
+          <Credits className="auth-credits mt-12 lg:hidden" />
         </div>
       </div>
 
@@ -381,7 +396,8 @@ const AuthCard: React.FC<AuthCardProps> = ({ title, switchLabel, onSwitch, onSub
       <button
         type="submit"
         disabled={loading || disabled}
-        className="absolute bottom-6 right-6 flex size-20 items-center justify-center rounded-full bg-white text-[11px] font-semibold uppercase tracking-wider text-black transition-transform hover:scale-105 active:scale-95 disabled:opacity-60 sm:bottom-8 sm:right-8 sm:size-24"
+        aria-busy={loading || undefined}
+        className="absolute bottom-6 right-6 flex size-20 items-center justify-center rounded-full bg-white text-[11px] font-semibold uppercase tracking-wider text-black transition-transform hover:scale-105 active:scale-95 disabled:opacity-60 aria-busy:animate-pulse aria-busy:opacity-100 sm:bottom-8 sm:right-8 sm:size-24"
       >
         {loading ? '…' : submitLabel}
       </button>

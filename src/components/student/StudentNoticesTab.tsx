@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { Status } from '@/components/ui/status';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { api } from '@/integrations/django/client';
 import { useToast } from '@/hooks/use-toast';
-import { Search, Eye, AlertCircle, AlertTriangle, Info, CheckCircle } from 'lucide-react';
+import { Search, Eye, AlertCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import { TabLoader } from '@/components/ui/loading-screen';
 import logger from '@/lib/logger';
@@ -189,11 +189,11 @@ export const StudentNoticesTab: React.FC<StudentNoticesTabProps> = ({ studentId,
   const getPriorityBadge = (priority: string) => {
     switch (priority?.toLowerCase()) {
       case 'urgent':
-        return <Badge variant="destructive" className="flex items-center gap-1"><AlertCircle className="h-3 w-3" /> Urgent</Badge>;
+        return <Status tone="bad">Urgent</Status>;
       case 'important':
-        return <Badge className="bg-yellow-500 flex items-center gap-1"><AlertTriangle className="h-3 w-3" /> Important</Badge>;
+        return <Status tone="wait">Important</Status>;
       default:
-        return <Badge variant="outline" className="flex items-center gap-1"><Info className="h-3 w-3" /> Normal</Badge>;
+        return <Status tone="none">Normal</Status>;
     }
   };
 
@@ -357,10 +357,7 @@ export const StudentNoticesTab: React.FC<StudentNoticesTabProps> = ({ studentId,
                 <div className="flex items-center gap-2">
                   {selectedNotice && getPriorityBadge(selectedNotice.priority)}
                   {selectedNotice?.isRead && (
-                    <Badge variant="outline" className="bg-green-500/20 text-green-400 border-green-500/30 backdrop-blur-sm">
-                      <CheckCircle className="h-3 w-3 mr-1" />
-                      Read
-                    </Badge>
+                    <Status tone="good">Read</Status>
                   )}
                 </div>
                 <h2 className="text-xl font-semibold leading-tight pr-8 text-foreground">

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, Check, Clock, Eye, Undo2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Status } from "@/components/ui/status";
+import { Verdict } from "@/components/ui/verdict";
+import { maxOf, passed } from "@/components/teacher/awardRoll";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -79,12 +81,12 @@ export const MarksReviewTab = () => {
                   <Undo2 className="mr-1 h-4 w-4" />
                   Return
                 </Button>
-                <Button size="sm" className="bg-green-600 hover:bg-green-700" disabled={busy || rosterChanged} onClick={() => void decide(selected, "approve")}>
+                <Button size="sm" disabled={busy || rosterChanged} onClick={() => void decide(selected, "approve")}>
                   <Check className="mr-1 h-4 w-4" />
                   Approve
                 </Button>
               </div>
-            ) : <Badge variant="secondary" className="w-fit">{statusText[selected.status]}</Badge>}
+            ) : <Status tone={selected.status === "returned" ? "bad" : "good"}>{statusText[selected.status]}</Status>}
           </div>
           {selected.status === "pending" && rosterChanged && (
             <p role="alert" className="text-sm text-destructive">The class list changed after these marks were submitted. Return them for correction.</p>
@@ -98,8 +100,9 @@ export const MarksReviewTab = () => {
                 <tr>
                   <th className="linear-th">Student</th>
                   {selected.rows[0]?.component_marks.map(c => <th key={c.name} className="linear-th whitespace-nowrap">{c.name} ({c.max})</th>)}
-                  <th className="linear-th whitespace-nowrap">Total (100)</th>
+                  <th className="linear-th whitespace-nowrap">Total ({maxOf(selected.rows[0]?.component_marks ?? [])})</th>
                   <th className="linear-th">Grade</th>
+                  <th className="linear-th">Result</th>
                 </tr>
               </thead>
               <tbody>
@@ -112,6 +115,7 @@ export const MarksReviewTab = () => {
                     {r.component_marks.map(c => <td key={c.name} className="linear-td text-sm">{c.marks}</td>)}
                     <td className="linear-td text-sm font-semibold">{r.total_marks}</td>
                     <td className="linear-td text-sm">{r.grade}</td>
+                    <td className="linear-td"><Verdict pass={r.total_marks === null ? null : passed(r.total_marks, maxOf(r.component_marks))} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -190,10 +194,9 @@ export const MarksReviewTab = () => {
                     <td className="linear-td hidden text-sm text-muted-foreground md:table-cell">{r.teacher}</td>
                     <td className="linear-td hidden text-sm text-muted-foreground lg:table-cell">{r.count}</td>
                     <td className="linear-td">
-                      <div className="flex items-center gap-1.5">
-                        <div className={`h-1.5 w-1.5 rounded-full ${r.status === "pending" ? "bg-yellow-500" : r.status === "returned" ? "bg-red-500" : "bg-green-500"}`} />
-                        <span className="text-sm">{r.status === "pending" ? "To review" : statusText[r.status]}</span>
-                      </div>
+                      <Status tone={r.status === "pending" ? "wait" : r.status === "returned" ? "bad" : "good"}>
+                        {r.status === "pending" ? "To review" : statusText[r.status]}
+                      </Status>
                     </td>
                     <td className="linear-td hidden text-sm text-muted-foreground lg:table-cell">{releaseText(r)}</td>
                     <td className="linear-td">

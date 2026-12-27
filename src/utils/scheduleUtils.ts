@@ -12,9 +12,13 @@ export const getAllSemesters = (semesterType: "odd" | "even") => [
   ...getMTechSemesters(semesterType)
 ];
 
-export const getExamTimeSlot = (date: Date) => {
-  const dayOfWeek = date.getDay();
-  return dayOfWeek === 5 ? "11:00 AM - 1:30 PM" : "12:00 PM - 2:30 PM";
+/** Start and end of an exam. Friday papers begin earlier. */
+export interface ExamHours { normal: [string, string]; friday: [string, string] }
+export const EXAM_HOURS: ExamHours = { normal: ["12:00", "14:30"], friday: ["11:00", "13:30"] };
+
+export const examHours = (date: Date, hours: ExamHours = EXAM_HOURS) => {
+  const [start_time, end_time] = date.getDay() === 5 ? hours.friday : hours.normal;
+  return { start_time, end_time };
 };
 
 export const getSemesterDisplay = (semester: number) => {
