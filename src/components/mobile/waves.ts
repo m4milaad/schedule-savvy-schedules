@@ -1,24 +1,50 @@
+import { isNativeApp } from "@/lib/native";
+
 // The shapes behind the opening and the sign-in header. Everything here is plain arithmetic.
 
 /** Each wave ends on a line through five points, spread evenly from left to right. */
 export type Edge = number[];
 export interface Box { x: number; y: number; width: number; height: number }
 
-/** From the top layer down. A layer fills everything above its edge, so later ones show below earlier ones. */
-export const COLOURS = ["#0a0a0b", "#07351f", "#0f7a43", "#22c55e"];
-/** Heights as a part of the header: 0 is its top, 1 its bottom. The last one runs into the green form below. */
-export const SHAPES: Record<"signin" | "signup", Edge[]> = {
+/** From the top layer down. A layer fills everything above its edge, so later ones show below earlier ones.
+ * The last one carries the title, and its edge is where the form starts. */
+export const COLOURS = isNativeApp
+  ? ["#0a0a0b", "#0b4a2a", "#0f7a43", "#22c55e", "#a7f3c5", "#0a0a0b"]
+  : ["#0a0a0b", "#07351f", "#0f7a43", "#22c55e", "#bbf7d0", "#050d09"];
+/** Heights as a part of the header: 0 is its top, 1 its bottom. */
+export const SHAPES: Record<"signin" | "signup", Edge[]> = isNativeApp ? {
   signin: [
-    [0.31, 0.42, 0.45, 0.27, 0.04],
-    [0.44, 0.55, 0.59, 0.42, 0.17],
-    [0.58, 0.7, 0.75, 0.58, 0.31],
-    [1.01, 1.01, 1.01, 1.01, 1.01],
+    [0.23, 0.31, 0.22, 0.07, 0.02],
+    [0.34, 0.41, 0.33, 0.17, 0.1],
+    [0.42, 0.49, 0.43, 0.29, 0.21],
+    [0.47, 0.54, 0.51, 0.39, 0.31],
+    [0.49, 0.56, 0.55, 0.45, 0.37],
+    [0.96, 1, 0.97, 0.91, 0.88],
   ],
   signup: [
-    [0.32, 0.31, 0.34, 0.43, 0.52],
-    [0.41, 0.42, 0.47, 0.57, 0.66],
-    [0.51, 0.54, 0.61, 0.72, 0.81],
-    [1.01, 1.01, 1.01, 1.01, 1.01],
+    [-0.15, -0.15, -0.12, 0.02, 0.24],
+    [-0.14, -0.12, -0.04, 0.17, 0.44],
+    [-0.13, -0.09, 0.05, 0.31, 0.62],
+    [-0.12, -0.06, 0.12, 0.42, 0.75],
+    [-0.11, -0.04, 0.16, 0.48, 0.82],
+    [0.93, 0.9, 0.9, 0.94, 1],
+  ],
+} : {
+  signin: [
+    [0.22, 0.28, 0.25, 0.1, -0.06],
+    [0.31, 0.39, 0.38, 0.23, 0.05],
+    [0.4, 0.49, 0.51, 0.38, 0.18],
+    [0.47, 0.56, 0.6, 0.5, 0.31],
+    [0.51, 0.6, 0.65, 0.56, 0.38],
+    [0.98, 0.93, 0.92, 0.97, 0.99],
+  ],
+  signup: [
+    [0.12, 0.17, 0.22, 0.3, 0.42],
+    [0.16, 0.22, 0.3, 0.41, 0.55],
+    [0.2, 0.28, 0.38, 0.52, 0.67],
+    [0.24, 0.34, 0.46, 0.61, 0.77],
+    [0.26, 0.37, 0.5, 0.66, 0.82],
+    [0.93, 0.97, 0.99, 0.96, 0.92],
   ],
 };
 

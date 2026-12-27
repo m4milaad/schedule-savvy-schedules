@@ -29,7 +29,7 @@ export function SignInWaves({ shape }: { shape: keyof typeof SHAPES }) {
   return (
     <svg ref={svg} aria-hidden viewBox="0 0 1000 1000" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
       {[...COLOURS].reverse().map((colour, i) => (
-        <path key={colour} fill={colour} d={fill(shown.current[COLOURS.length - 1 - i]!, BOX, -100)} />
+        <path key={i} fill={colour} d={fill(shown.current[COLOURS.length - 1 - i]!, BOX, -100)} />
       ))}
     </svg>
   );

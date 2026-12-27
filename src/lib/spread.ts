@@ -1,4 +1,5 @@
 import gsap from "gsap";
+import { isNativeApp } from "@/lib/native";
 
 const dashboard = () => document.querySelector<HTMLElement>("main");
 
@@ -32,7 +33,7 @@ function build(main: HTMLElement, placeholders: boolean) {
 
 /** The login page, copied as it looks now, to stand behind the spreading button while the real one goes away. */
 function picture() {
-  const page = document.querySelector(".auth-slider");
+  const page = document.querySelector(".auth-slider, .auth-app");
   const still = document.createElement("div");
   if (!page) return still;
   const copy = page.cloneNode(true) as HTMLElement;
@@ -61,8 +62,8 @@ export function spread(from: DOMRect) {
   cover.dataset.still = "";
   cover.style.cssText = "position:fixed;inset:0;z-index:150;overflow:hidden";
   const still = picture();
-  // The button's black and the greens run ahead; the dashboard's own background closes the circle.
-  const rings = ["#0a0a0b", "#22c55e", "#bbf7d0", dark ? "#0a0a0a" : "#f2f4f7"].map((colour) => {
+  // The app's black button or the greens of the opening run ahead; the dashboard's own background closes the circle.
+  const rings = [isNativeApp ? "#0a0a0b" : "#0f7a43", "#22c55e", "#bbf7d0", dark ? "#0a0a0a" : "#f2f4f7"].map((colour) => {
     const ring = document.createElement("div");
     ring.style.background = colour;
     return ring;
@@ -92,6 +93,6 @@ export function spread(from: DOMRect) {
     setTimeout(() => watch.disconnect(), 30_000);
   };
   const circle = (r: number) => `circle(${r}px at ${x}px ${y}px)`;
-  gsap.fromTo(rings, { clipPath: circle(from.width / 2) },
+  gsap.fromTo(rings, { clipPath: circle(Math.min(from.width, from.height) / 2) },
     { clipPath: circle(far), duration: 0.7, ease: "sine.inOut", stagger: 0.08, onComplete: uncover });
 }
