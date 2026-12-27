@@ -36,3 +36,17 @@ it("shares notification reads, stays quiet when connected and polls after a disc
   }
   expect(source.close).toHaveBeenCalledOnce();
 });
+
+it("asks for the authenticator code instead of signing in", async () => {
+  vi.stubGlobal("fetch", async (url: string) => ({
+    ok: true, status: 200,
+    json: async () => url.endsWith("csrf/") ? { csrf: "test" } : url.endsWith("login/") ? { mfa: true } : {},
+  }));
+  try {
+    const { data, error } = await api.auth.signInWithPassword({ email: "sara@school.edu", password: "x" });
+    expect(data).toBeNull();
+    expect(error?.code).toBe("mfa");
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

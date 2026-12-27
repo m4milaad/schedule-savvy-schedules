@@ -178,21 +178,17 @@ const auth = {
       data: { subscription: { unsubscribe: () => { listeners.delete(fn); } } },
     };
   },
-  signInWithPassword: (input: Row) =>
+  signInWithPassword: ({ otp, ...input }: Row) =>
     wrap(async () => {
-      const challenge = await djangoRequest("auth/login/", input).catch((error) => {
+      const answer = await djangoRequest("auth/login/", otp ? { ...input, otp } : input).catch((error) => {
         // The server gives the same answer for every reason, so nobody can test which emails exist.
-        if (error?.status === 403) throw Error("The email or password is wrong, or the account is not active yet.");
+        if (error?.status === 403) throw Error(otp
+          ? "That code did not work. Type the newest one from your authenticator."
+          : "The email or password is wrong, or the account is not active yet.");
         throw error;
       });
-      if (challenge.mfa) {
-        const otp = window.prompt(
-          "Enter the six-digit code from your authenticator",
-        );
-        if (!otp) throw Error("An authenticator code is required.");
-        const completed = await djangoRequest("auth/login/", { ...input, otp });
-        if (completed.mfa) throw Error("Enter a valid authenticator code.");
-      }
+      // The login page asks for the code and signs in again.
+      if (answer.mfa) throw Object.assign(Error("An authenticator code is required."), { code: "mfa" });
       csrf = undefined;
       const next = await session();
       if (!next) throw Error("Sign in could not be completed.");

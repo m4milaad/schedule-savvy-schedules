@@ -167,7 +167,7 @@ export const useAuth = () => {
     }
   };
 
-  const signIn = async (email: string, password: string) => {
+  const signIn = async (email: string, password: string, otp?: string) => {
     try {
       // Validate inputs
       try {
@@ -187,6 +187,7 @@ export const useAuth = () => {
       const { data, error } = await api.auth.signInWithPassword({
         email,
         password,
+        otp,
       });
 
       if (error) throw error;
@@ -225,6 +226,8 @@ export const useAuth = () => {
 
       return { data, error: null };
     } catch (error: unknown) {
+      // Not a failure: the login page now asks for the code.
+      if ((error as { code?: string })?.code === 'mfa') return { data: null, error };
       const errorObj = error instanceof Error ? error : new Error('Unknown error');
       logger.error('Sign in error:', error);
       const isTimeout =
