@@ -780,13 +780,34 @@ html:has(.auth-slider) { background: #000; }
 .auth-slider.is-signup .auth-brand { transform: translateX(100%); }
 /* Phones/tablets: no room for two halves, so show only the active form. */
 @media (max-width: 1023px) {
+  .auth-slider { display: flex; flex-direction: column; background: #141414; }
+  .auth-waves { position: relative; z-index: 6; flex-shrink: 0; height: clamp(15rem, 36svh, 21rem); }
+  .auth-title { animation: auth-write .45s ease-out both; }
+  /* While the app opens, the title waits for the waves and the form rises with them. */
+  html[data-opening] .auth-title, html[data-opening] .auth-late { animation: none; opacity: 0; }
+  html[data-opening="wait"] .auth-rise { transform: translateY(5rem); }
+  .auth-rise { transition: transform .9s cubic-bezier(.65, 0, .35, 1); }
+  .auth-late { transition: opacity .4s; }
   .auth-brand { display: none; }
-  .auth-pane { position: relative; width: 100%; min-height: var(--app-height); transform: none !important; animation: none !important; opacity: 1; }
+  /* Room for the cookie question, so it never covers the Login button. */
+  html:has([data-cookies="asking"]) .auth-rise { margin-bottom: 11rem; }
+  html:has([data-cookies="asking"]) .auth-credits { display: none; }
+  .auth-pane { position: relative; width: 100%; height: auto; flex: 1; transform: none !important; animation: none !important; opacity: 1; }
   .auth-slider:not(.is-signup) .auth-pane-signup,
   .auth-slider.is-signup .auth-pane-signin { display: none; }
 }
+/* A picture of the login page, held still while the Login button spreads over it (lib/spread.ts). */
+[data-still] * { animation: none !important; transition: none !important; }
+/* The cookie question waits for the opening and leaves by the way it came. */
+[data-cookies] { animation: cookies-in .5s cubic-bezier(.16, 1, .3, 1); transition: opacity .3s, transform .3s; }
+[data-cookies="leaving"], html[data-opening] [data-cookies] { opacity: 0; transform: translateY(1rem); animation: none; }
+@keyframes cookies-in { from { opacity: 0; transform: translateY(1rem); } }
+/* The title appears from left to right, as if written. */
+@keyframes auth-write { from { clip-path: inset(0 100% -20% 0); opacity: .2; } to { clip-path: inset(0 0 -20% 0); opacity: 1; } }
 /* Reduced motion (e.g. Windows "Animation effects" off): keep the slide, just shorter. */
 @media (prefers-reduced-motion: reduce) {
   .auth-pane, .auth-brand { transition-duration: .35s; }
+  .auth-title { animation: none; }
+  .auth-rise, .auth-late { transition: none; }
   .auth-slider.is-signup .auth-pane-signup { animation-duration: .35s; }
 }

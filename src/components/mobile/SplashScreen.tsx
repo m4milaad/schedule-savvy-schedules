@@ -1,143 +1,95 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
+import { COLOURS, clamp, easeInOut, easeOut, fill, mix, sweep, SWEEP, type Box } from "./waves";
 
-interface SplashScreenProps {
-  onComplete: () => void;
-}
+// The Acadex mark is a seating plan: thirteen white seats and one green one, which lands last.
+const SEATS: [number, number][] = [
+  [9.5, 0], [19, 0], [28.5, 0], [0, 9.5], [38, 9.5], [0, 19], [9.5, 19], [19, 19], [28.5, 19], [38, 19],
+  [0, 28.5], [38, 28.5], [0, 38], [38, 38],
+];
+const NAME = "M61.5 43.5L73.7 14.5L85.9 43.5M65.5 34H81.9M110.57 26.43A10 10 0 1 0 110.57 40.57M139.17 33.5A10 10 0 1 1 119.17 33.5A10 10 0 1 1 139.17 33.5M139.17 23.5V43.5M168.57 33.5A10 10 0 1 1 148.57 33.5A10 10 0 1 1 168.57 33.5M168.57 13V43.5M178.17 33.5H197.97A10 10 0 1 0 193.97 41.5M205.77 23.5L222.37 43.5M222.37 23.5L205.77 43.5";
+const LOGO = { width: 225.37, height: 46, mark: 46 };
+const NAMED = 750, HELD = 1550; // ms: the name starts, the waves start
+const LONGEST_WAIT = 4000; // ms: never keep people waiting for a slow server
 
-export const SplashScreen = ({ onComplete }: SplashScreenProps) => {
-  const [fadeOut, setFadeOut] = useState(false);
-  const [visible, setVisible] = useState(false);
+/** Opens the app: the seats fly together, the name follows, and the waves sweep up to show the page. */
+export const SplashScreen = ({ onComplete }: { onComplete: () => void }) => {
+  const root = useRef<HTMLDivElement>(null);
+  const done = useRef(onComplete);
+  done.current = onComplete;
 
   useEffect(() => {
-    const showTimer = setTimeout(() => setVisible(true), 50);
-    const timer = setTimeout(() => {
-      setFadeOut(true);
-      setTimeout(onComplete, 600);
-    }, 3000);
+    const html = document.documentElement, box = root.current!;
+    const finish = () => { delete html.dataset.opening; done.current(); };
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { finish(); return; }
 
-    return () => {
-      clearTimeout(showTimer);
-      clearTimeout(timer);
+    const waves = [...box.querySelectorAll<SVGPathElement>("[data-wave]")];
+    const seats = [...box.querySelectorAll<SVGRectElement>("rect[data-seat]")];
+    const logo = box.querySelector<SVGGElement>("[data-logo]")!;
+    const curtain = box.querySelector<SVGRectElement>("[data-curtain]")!;
+    html.dataset.opening = "wait";
+    let start: number | undefined, sweeping: number | undefined, frame = 0;
+    let header: Box | null = null, target: DOMRect | undefined;
+
+    const step = (now: number) => {
+      start ??= now;
+      const ms = now - start;
+      const page = { x: 0, y: 0, width: box.clientWidth, height: box.clientHeight };
+
+      seats.forEach((seat, i) => {
+        const last = i === SEATS.length - 1;
+        const [x, y] = SEATS[i]!;
+        const p = easeOut((ms - (last ? 520 : 60 + i * 18)) / (last ? 260 : 420));
+        // The left half comes from below and the right half from above.
+        const side = x < 19 ? -1 : 1;
+        seat.setAttribute("transform", last
+          ? `translate(${x + 4} ${y + 4}) scale(${p}) translate(${-x - 4} ${-y - 4})`
+          : `translate(${mix(side * 34, 0, p)} ${mix(side * -26, 0, p)})`);
+        seat.setAttribute("opacity", String(clamp(p * 1.6)));
+      });
+      const named = easeInOut((ms - NAMED) / 450);
+      curtain.setAttribute("width", String(60 + mix(LOGO.mark, LOGO.width + 6, named)));
+
+      // Wait for the page: a saved sign-in is still being checked, or the dashboard is loading.
+      if (sweeping === undefined && ms >= HELD && (ms > LONGEST_WAIT || !document.querySelector("[data-opening-wait]"))) {
+        sweeping = now;
+        html.dataset.opening = "sweep";
+        const place = document.querySelector("[data-wave-header]")?.getBoundingClientRect();
+        if (place?.height) {
+          header = place;
+          target = document.querySelector("[data-wave-logo]")?.getBoundingClientRect();
+        }
+      }
+      const moved = sweeping === undefined ? 0 : now - sweeping;
+      sweep(moved, page, header).forEach((edge, i) => waves[COLOURS.length - 1 - i]!.setAttribute("d", fill(edge, page, -2)));
+
+      const scale = Math.min(1, (page.width * 0.62) / LOGO.width);
+      const flown = target ? easeInOut(moved / (SWEEP * 0.75)) : 0;
+      const size = mix(scale, target ? target.height / LOGO.height : scale, flown);
+      const width = mix(LOGO.mark, LOGO.width, named) * scale;
+      const x = mix((page.width - width) / 2, target?.x ?? 0, flown);
+      const y = mix((page.height - LOGO.height * scale) / 2, target?.y ?? 0, flown);
+      logo.setAttribute("transform", `translate(${x} ${y}) scale(${size})`);
+      if (!target) logo.setAttribute("opacity", String(1 - clamp((moved - 150) / 250)));
+
+      if (sweeping !== undefined && moved >= SWEEP) finish();
+      else frame = requestAnimationFrame(step);
     };
-  }, [onComplete]);
+    frame = requestAnimationFrame(step);
+    return () => { cancelAnimationFrame(frame); delete html.dataset.opening; };
+  }, []);
 
   return (
-    <>
-      <style>{`
-        /* Use system font stack - avoids network dependency on splash */
-
-        .splash-logo {
-          opacity: 0;
-          transform: scale(0.85);
-          transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1),
-                      transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
-        }
-        .splash-logo.show {
-          opacity: 1;
-          transform: scale(1);
-        }
-
-        .splash-name {
-          opacity: 0;
-          transform: translateY(8px);
-          transition: opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.15s,
-                      transform 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.15s;
-        }
-        .splash-name.show {
-          opacity: 1;
-          transform: translateY(0);
-        }
-
-        .splash-credit {
-          opacity: 0;
-          transform: translateY(6px);
-          transition: opacity 0.5s ease 0.35s,
-                      transform 0.5s ease 0.35s;
-        }
-        .splash-credit.show {
-          opacity: 1;
-          transform: translateY(0);
-        }
-      `}</style>
-
-      <div
-        style={{
-          fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-          background: "#0a0a0b",
-          transition: "opacity 0.6s ease",
-          opacity: fadeOut ? 0 : 1,
-          position: "fixed",
-          inset: 0,
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          zIndex: 50,
-        }}
-      >
-        {/* Subtle radial glow behind logo */}
-        <div
-          style={{
-            position: "absolute",
-            top: "50%",
-            left: "50%",
-            transform: "translate(-50%, -60%)",
-            width: 320,
-            height: 320,
-            borderRadius: "50%",
-            background: "radial-gradient(circle, rgba(99,102,241,0.08) 0%, transparent 70%)",
-            pointerEvents: "none",
-          }}
-        />
-
-        {/* Center block: logo + name */}
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 20 }}>
-          {/* Logo */}
-          <div className={`splash-logo ${visible ? "show" : ""}`}>
-            <div
-              style={{
-                width: 72,
-                height: 72,
-                borderRadius: 18,
-                overflow: "hidden",
-                border: "1px solid rgba(255,255,255,0.08)",
-                boxShadow: "0 0 0 1px rgba(255,255,255,0.04), 0 20px 40px rgba(0,0,0,0.5)",
-                background: "rgba(255,255,255,0.04)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <img
-                src="./brand/acadex-icon-on-dark.svg"
-                alt=""
-                style={{ width: 40, height: 40, objectFit: "contain" }}
-              />
-            </div>
-          </div>
-
-          {/* App name */}
-          <div className={`splash-name ${visible ? "show" : ""}`} style={{ textAlign: "center" }}>
-            <img src="./brand/acadex-text-on-dark.svg" alt="Acadex" style={{ height: 24 }} />
-          </div>
-        </div>
-
-        {/* Bottom credit */}
-        <div
-          className={`splash-credit ${visible ? "show" : ""}`}
-          style={{ position: "absolute", bottom: 48, textAlign: "center" }}
-        >
-          <p style={{ fontSize: 12, color: "rgba(255,255,255,0.28)", margin: "0 0 6px", fontWeight: 400, letterSpacing: "0.02em" }}>
-            Developed by
-          </p>
-          <p style={{ fontSize: 13, color: "rgba(255,255,255,0.55)", margin: "0 0 2px", fontWeight: 500 }}>
-            Milad Ajaz Bhat
-          </p>
-          <p style={{ fontSize: 13, color: "rgba(255,255,255,0.55)", margin: 0, fontWeight: 500 }}>
-            Nimra Wani
-          </p>
-        </div>
-      </div>
-    </>
+    <div ref={root} role="status" aria-label="Opening Acadex" className="fixed inset-0 z-[200] overflow-hidden">
+      <svg aria-hidden className="absolute inset-0 size-full">
+        <clipPath id="opening-name"><rect data-curtain x="-60" y="-60" width={60 + LOGO.mark} height="170" /></clipPath>
+        {[...COLOURS].reverse().map((colour) => <path key={colour} data-wave fill={colour} d="M0 0H9999V9999H0Z" />)}
+        <g data-logo>
+          {SEATS.map(([x, y], i) => (
+            <rect key={i} data-seat x={x} y={y} width="8" height="8" rx="2" opacity="0" fill={i === SEATS.length - 1 ? "#22c55e" : "#fff"} />
+          ))}
+          <path d={NAME} clipPath="url(#opening-name)" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+      </svg>
+    </div>
   );
 };

@@ -20,11 +20,14 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.webkit.WebViewAssetLoader
 import com.google.firebase.FirebaseApp
@@ -72,7 +75,16 @@ class MainActivity : AppCompatActivity() {
         WebView.setWebContentsDebuggingEnabled(debuggable)
 
         webView = WebView(this)
-        setContentView(webView)
+        // The page opens on black, so nothing white may show before it is drawn.
+        webView.setBackgroundColor(getColor(R.color.colorPrimary))
+        // Newer Android draws the page under the clock, whose white icons vanish on a light page: keep a black strip there.
+        val frame = FrameLayout(this).apply { setBackgroundColor(getColor(R.color.colorPrimary)); addView(webView) }
+        ViewCompat.setOnApplyWindowInsetsListener(frame) { view, insets ->
+            val top = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
+            view.setPadding(0, top, 0, 0)
+            insets.inset(0, top, 0, 0)
+        }
+        setContentView(frame)
 
         webView.settings.apply {
             javaScriptEnabled = true
