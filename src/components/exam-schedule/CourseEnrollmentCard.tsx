@@ -256,7 +256,7 @@ export const CourseEnrollmentCard = ({
                 {enrolledStudents.map((student, index) => (
                   <div
                     key={student.student_id}
-                    className="group p-3 bg-gradient-to-r from-muted/30 to-muted/10 hover:from-muted/50 hover:to-muted/30 rounded-lg border border-border/50 hover:border-primary/30 transition-all duration-200 hover:shadow-sm"
+                    className="group p-3 bg-muted/40 hover:bg-muted/60 rounded-lg border border-border/50 hover:border-primary/30 transition-all duration-200 hover:shadow-sm"
                     role="article"
                     aria-label={`Student ${index + 1} of ${enrolledStudents.length}`}
                   >

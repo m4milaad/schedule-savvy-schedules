@@ -544,7 +544,7 @@ export const SeatingArrangement = ({ examDates, userDeptId }: SeatingArrangement
             {/* Main Area: Seating Grid */}
             <div className="lg:col-span-3 space-y-4">
               {currentVenue && (
-                <Card className="prof-card h-full flex flex-col">
+                <Card className="h-full flex flex-col">
                   <CardHeader className="pb-2 border-b border-border/40">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">

@@ -195,7 +195,6 @@ export const StudentEseResultTab: React.FC<StudentEseResultTabProps> = ({ studen
         <CardHeader className="linear-toolbar flex flex-col gap-3">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <div className="linear-kicker">Examinations</div>
               <CardTitle className="text-base font-semibold flex items-center gap-2">
                 <Award className="w-4 h-4" />
                 End Semester Examination Results

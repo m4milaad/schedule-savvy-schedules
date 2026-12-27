@@ -74,8 +74,8 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
           </Button>
           <h1 className="min-w-0 flex-1 truncate text-base font-semibold">{title}</h1>
           {actions}
-          <NotificationCenter userId={userId} minimal pinned={notificationsPinned} />
-          <ThemeToggle minimal />
+          <NotificationCenter userId={userId} pinned={notificationsPinned} />
+          <ThemeToggle />
           {accountMenu}
         </header>
       ) : (
@@ -93,8 +93,8 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
               </Button>
             )}
             {actions}
-            <NotificationCenter userId={userId} minimal pinned={notificationsPinned} />
-            <ThemeToggle minimal />
+            <NotificationCenter userId={userId} pinned={notificationsPinned} />
+            <ThemeToggle />
             {accountMenu}
           </div>
         </header>

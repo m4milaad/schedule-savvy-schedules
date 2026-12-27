@@ -25,7 +25,8 @@ import { LeaveManagementTab } from "@/components/teacher/LeaveManagementTab";
 import { AuditLogsTab } from "@/components/admin/AuditLogsTab";
 import { ManageAdminsTab } from "@/components/admin/ManageAdminsTab";
 import { AdminProfileTab } from "@/components/admin/AdminProfileTab";
-import { AdminShellSkeleton, useAdminTheme } from "@/components/admin/AdminPanel";
+import { AdminShellSkeleton, useBackgroundTint } from "@/components/admin/AdminPanel";
+import { TabLoader } from "@/components/ui/loading-screen";
 import { customBackground } from "@/lib/adminBackground";
 import { AdminSidebar } from "@/components/admin/layout/AdminSidebar";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -83,7 +84,7 @@ const AdminDashboard: React.FC = () => {
     }, []);
 
     const background = customBackground(profileData?.theme_color);
-    useAdminTheme(background);
+    useBackgroundTint(background);
 
     const checkUserRole = async () => {
         try {
@@ -104,9 +105,8 @@ const AdminDashboard: React.FC = () => {
             setAuthUserId(user.id);
 
             if (roles && roles.length > 0) {
-                const roleObj = roles[0];
-                if (!roleObj) return;
-                const role = roleObj.role as "admin" | "department_admin";
+                // An account can hold several roles; the highest one decides the menu.
+                const role = roles.some(r => r.role === "admin") ? "admin" : "department_admin";
                 setUserRole(role);
 
                 if (role === "department_admin" && profile && !profile.is_approved) {
@@ -489,7 +489,7 @@ const AdminDashboard: React.FC = () => {
                                 animate={{ opacity: 1, y: 0 }}
                                 transition={{ duration: 0.18, ease: "easeOut" }}
                             >
-                                <Suspense fallback={<p role="status">Loading…</p>}>{renderContent()}</Suspense>
+                                <Suspense fallback={<TabLoader message="Loading…" />}>{renderContent()}</Suspense>
                             </motion.div>
                         </MotionConfig>
                     </div>

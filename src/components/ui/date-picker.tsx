@@ -39,11 +39,11 @@ export function DatePicker({
           disabled={disabled}
           className={cn(
             // Match <Input> exactly
-            "flex h-10 w-full rounded-md border border-border/50",
-            "bg-white/60 dark:bg-black/40 backdrop-blur-sm",
+            "flex h-10 w-full rounded-md border border-input",
+            "bg-card",
             "px-3 py-2 text-sm font-normal",
             "justify-start text-left",
-            "hover:border-ring/50 hover:bg-white/60 dark:hover:bg-black/40",
+            "hover:border-ring/50 hover:bg-card",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
             "transition-all duration-200",
             !date && "text-muted-foreground",

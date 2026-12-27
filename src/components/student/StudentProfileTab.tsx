@@ -108,16 +108,7 @@ export const StudentProfileTab: React.FC<StudentProfileTabProps> = ({ profile, d
 
     setLoading(true);
     try {
-      // updateProfile toasts its own errors.
-      const { error } = await onUpdate({
-        full_name: formData.full_name,
-        email: formData.email,
-        dept_id: formData.dept_id || null,
-        semester: formData.semester,
-      });
-      if (error) return;
-
-      // If student, also update students table
+      // The student record goes first: saving the profile makes the dashboard read both again.
       if (profile.user_type === 'student' && profile.id) {
         const { error: studentError } = await api
           .from('students')
@@ -132,13 +123,18 @@ export const StudentProfileTab: React.FC<StudentProfileTabProps> = ({ profile, d
 
         if (studentError) {
           logger.error('Error updating student data:', studentError);
-          toast({
-            title: "Warning",
-            description: "Profile updated but student details may not have saved",
-            variant: "destructive",
-          });
+          toast({ title: "Not saved", description: studentError.message, variant: "destructive" });
+          return;
         }
       }
+
+      // updateProfile toasts its own errors.
+      await onUpdate({
+        full_name: formData.full_name,
+        email: formData.email,
+        dept_id: formData.dept_id || null,
+        semester: formData.semester,
+      });
     } catch (error) {
       logger.error('Error updating profile:', error);
     } finally {

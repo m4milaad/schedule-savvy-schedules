@@ -431,8 +431,8 @@ export const EseResultsTab: React.FC<EseResultsTabProps> = ({ teacherId }) => {
           </DialogHeader>
 
           {parseErrors.length > 0 && (
-            <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-lg p-3 space-y-1">
-              <div className="flex items-center gap-2 text-yellow-600 dark:text-yellow-400 font-medium text-sm">
+            <div className="border rounded-lg p-3 space-y-1">
+              <div className="flex items-center gap-2 text-foreground font-medium text-sm">
                 <AlertTriangle className="h-4 w-4" />
                 Parsing Warnings
               </div>
@@ -675,7 +675,6 @@ export const EseResultsTab: React.FC<EseResultsTabProps> = ({ teacherId }) => {
         <CardHeader className="linear-toolbar flex flex-col gap-3">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <div className="linear-kicker">Examinations</div>
               <CardTitle className="text-base font-semibold">
                 ESE Result Management
               </CardTitle>
@@ -776,7 +775,6 @@ export const EseResultsTab: React.FC<EseResultsTabProps> = ({ teacherId }) => {
       <Card className="linear-surface overflow-hidden">
         <CardHeader className="linear-toolbar flex flex-col gap-3">
           <div>
-            <div className="linear-kicker">Guide</div>
             <CardTitle className="text-base font-semibold">ESE Result Upload Guide</CardTitle>
           </div>
         </CardHeader>
@@ -792,9 +790,9 @@ export const EseResultsTab: React.FC<EseResultsTabProps> = ({ teacherId }) => {
             </div>
             <div className="space-y-1">
               <p className="font-medium text-foreground">Mark Scheme</p>
-              <p>CIA (Continuous Internal Assessment) — max 50 marks<br />
-                ESE (End Semester Examination) — max 50 marks<br />
-                Pass percentage is 50% in each component.</p>
+              <p>CIA (Continuous Internal Assessment): up to 50 marks<br />
+                ESE (End Semester Examination): up to 50 marks<br />
+                To pass, a student needs 50% of the total, both parts added together.</p>
             </div>
           </div>
         </CardContent>

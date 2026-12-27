@@ -20,7 +20,7 @@ import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcut';
 import { useRealtimeNotifications } from '@/hooks/useRealtimeNotifications';
 import { AdminSidebar, type NavGroup } from '@/components/admin/layout/AdminSidebar';
 import { AdminTopbar } from '@/components/admin/layout/AdminTopbar';
-import { AdminShellSkeleton, useAdminTheme } from '@/components/admin/AdminPanel';
+import { AdminShellSkeleton, useBackgroundTint } from '@/components/admin/AdminPanel';
 import { customBackground } from '@/lib/adminBackground';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -131,7 +131,7 @@ const TeacherDashboard = () => {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const isMobile = useIsMobile();
-  useAdminTheme(customBackground((profile as Record<string, unknown> | null)?.theme_color));
+  useBackgroundTint(customBackground((profile as Record<string, unknown> | null)?.theme_color));
 
   // Keyboard shortcuts
   const navigateToTab = useCallback((index: number) => {

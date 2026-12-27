@@ -147,7 +147,6 @@ export const TeacherApplyLeaveTab: React.FC<TeacherApplyLeaveTabProps> = ({ teac
         <Card className="linear-surface overflow-hidden">
           <CardHeader className="linear-toolbar flex flex-col gap-3">
             <div>
-              <div className="linear-kicker">Application</div>
               <CardTitle className="text-base font-semibold">New Leave Application</CardTitle>
               <CardDescription>Fill in the details for your leave request</CardDescription>
             </div>
@@ -228,7 +227,6 @@ export const TeacherApplyLeaveTab: React.FC<TeacherApplyLeaveTabProps> = ({ teac
         <CardHeader className="linear-toolbar flex flex-col gap-3">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <div className="linear-kicker">History</div>
               <CardTitle className="text-base font-semibold">My Leave Applications</CardTitle>
               <CardDescription>View the status of your leave requests</CardDescription>
             </div>

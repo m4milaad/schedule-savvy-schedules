@@ -82,7 +82,7 @@ export const ScheduleTable = ({
                             ref={provided.innerRef}
                             {...provided.droppableProps}
                             className={`flex gap-2 flex-wrap min-h-[40px] p-2 rounded transition-colors ${
-                              snapshot.isDraggingOver ? "bg-blue-50 border-2 border-blue-300 border-dashed" : ""
+                              snapshot.isDraggingOver ? "border-2 border-dashed border-foreground/30 bg-muted/60" : ""
                             } ${examCount >= 4 ? "bg-red-50/50" : ""}`}
                           >
                             {(examsOnDate || []).map((exam, index) => (
@@ -113,7 +113,7 @@ export const ScheduleTable = ({
                                           <div>Semester {exam.semester} ({exam.program_type})</div>
                                           <div>Gap: {exam.gap_days} days</div>
                                           {exam.is_first_paper && <div className="text-green-600">First Paper</div>}
-                                          {exam.gap_days !== 2 && <div className="text-blue-600">Custom Gap</div>}
+                                          {exam.gap_days !== 2 && <div className="text-muted-foreground">Custom Gap</div>}
                                         </div>
                                       </TooltipContent>
                                     </Tooltip>

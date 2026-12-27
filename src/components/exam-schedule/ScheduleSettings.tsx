@@ -73,7 +73,7 @@ export const ScheduleSettings = ({
               <Button
                 variant="outline"
                 className={cn(
-                  "w-full justify-start text-left font-normal bg-background/50 backdrop-blur-sm border-border/50 hover:bg-background/70",
+                  "w-full justify-start text-left font-normal bg-card",
                   !startDate && "text-muted-foreground"
                 )}
               >
@@ -101,7 +101,7 @@ export const ScheduleSettings = ({
               <Button
                 variant="outline"
                 className={cn(
-                  "w-full justify-start text-left font-normal bg-background/50 backdrop-blur-sm border-border/50 hover:bg-background/70",
+                  "w-full justify-start text-left font-normal bg-card",
                   !endDate && "text-muted-foreground"
                 )}
               >
@@ -126,38 +126,38 @@ export const ScheduleSettings = ({
         {dateRangeInfo && (
           <div className="space-y-3 pt-4 border-t">
             <div className="flex items-center gap-2">
-              <CalendarDays className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-              <Label className="text-sm font-medium text-blue-700 dark:text-blue-400">Date Range Analysis</Label>
+              <CalendarDays className="h-4 w-4 text-muted-foreground" />
+              <Label className="text-sm font-medium">Days in this window</Label>
             </div>
 
-            <div className="bg-primary/5 backdrop-blur-sm border border-primary/20 p-3 rounded-lg space-y-2">
+            <div className="border p-3 rounded-lg space-y-2">
               <div className="grid grid-cols-2 gap-2 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-gray-600 dark:text-gray-400">Total Days:</span>
-                  <span className="font-medium dark:text-gray-200">{dateRangeInfo.totalDays}</span>
+                  <span className="text-muted-foreground">Total Days:</span>
+                  <span className="font-medium">{dateRangeInfo.totalDays}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-gray-600 dark:text-gray-400">Weekends:</span>
-                  <span className="font-medium dark:text-gray-200">{dateRangeInfo.weekendDays}</span>
+                  <span className="text-muted-foreground">Weekends:</span>
+                  <span className="font-medium">{dateRangeInfo.weekendDays}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-gray-600 dark:text-gray-400">Holidays:</span>
-                  <span className="font-medium dark:text-gray-200">{dateRangeInfo.holidayCount}</span>
+                  <span className="text-muted-foreground">Holidays:</span>
+                  <span className="font-medium">{dateRangeInfo.holidayCount}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-green-700 dark:text-green-400 font-medium">Working Days:</span>
-                  <span className="font-bold text-green-700 dark:text-green-400">{dateRangeInfo.workingDays}</span>
+                  <span className="font-medium">Working Days:</span>
+                  <span className="font-bold">{dateRangeInfo.workingDays}</span>
                 </div>
               </div>
 
               {dateRangeInfo.holidaysInRange.length > 0 && (
-                <div className="mt-3 pt-2 border-t border-blue-200 dark:border-blue-800">
-                  <div className="text-xs font-medium text-gray-700 dark:text-gray-300 mb-2">Holidays in Range:</div>
+                <div className="mt-3 pt-2 border-t ">
+                  <div className="text-xs font-medium mb-2">Holidays in Range:</div>
                   <div className="max-h-20 overflow-y-auto space-y-1">
                     {dateRangeInfo.holidaysInRange.map((holiday, index) => (
-                      <div key={index} className="text-xs bg-background/60 backdrop-blur-sm p-1 rounded border border-border/50">
-                        <div className="font-medium dark:text-gray-200">{new Date(holiday.holiday_date).toLocaleDateString()}</div>
-                        <div className="text-gray-600 dark:text-gray-400">{holiday.holiday_name}</div>
+                      <div key={index} className="text-xs rounded border p-1">
+                        <div className="font-medium">{new Date(holiday.holiday_date).toLocaleDateString()}</div>
+                        <div className="text-muted-foreground">{holiday.holiday_name}</div>
                       </div>
                     ))}
                   </div>
@@ -174,32 +174,32 @@ export const ScheduleSettings = ({
               {isInsufficientDays ? (
                 <AlertTriangle className="h-4 w-4 text-red-600 dark:text-red-400" />
               ) : (
-                <CalendarDays className="h-4 w-4 text-green-600 dark:text-green-400" />
+                <CalendarDays className="h-4 w-4 text-muted-foreground" />
               )}
-              <Label className={`text-sm font-medium ${isInsufficientDays ? 'text-red-700 dark:text-red-400' : 'text-green-700 dark:text-green-400'}`}>
-                Schedule Requirements
+              <Label className={`text-sm font-medium ${isInsufficientDays ? 'text-red-700 dark:text-red-400' : ''}`}>
+                Days needed
               </Label>
             </div>
 
-            <div className={`p-3 rounded-lg space-y-2 backdrop-blur-sm border ${isInsufficientDays ? 'bg-destructive/10 border-destructive/30' : 'bg-green-500/10 border-green-500/30'}`}>
+            <div className={`p-3 rounded-lg space-y-2 border ${isInsufficientDays ? 'border-destructive/50' : ''}`}>
               <div className="grid grid-cols-2 gap-2 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-gray-600 dark:text-gray-400">Total Courses:</span>
-                  <span className="font-medium dark:text-gray-200">{minimumDaysInfo.totalCourses}</span>
+                  <span className="text-muted-foreground">Total Courses:</span>
+                  <span className="font-medium">{minimumDaysInfo.totalCourses}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className={`font-medium ${isInsufficientDays ? 'text-red-700 dark:text-red-400' : 'text-green-700 dark:text-green-400'}`}>
+                  <span className={`font-medium ${isInsufficientDays ? 'text-red-700 dark:text-red-400' : ''}`}>
                     Min Days Needed:
                   </span>
-                  <span className={`font-bold ${isInsufficientDays ? 'text-red-700 dark:text-red-400' : 'text-green-700 dark:text-green-400'}`}>
+                  <span className={`font-bold ${isInsufficientDays ? 'text-red-700 dark:text-red-400' : ''}`}>
                     {minimumDaysInfo.minimumDays}
                   </span>
                 </div>
               </div>
 
               {isInsufficientDays && dateRangeInfo && (
-                <div className="mt-2 p-2 bg-destructive/15 backdrop-blur-sm border border-destructive/30 rounded text-xs text-destructive">
-                  <div className="font-medium">⚠️ Insufficient Time Range</div>
+                <div className="mt-2 p-2 bg-destructive/15 border border-destructive/30 rounded text-xs text-destructive">
+                  <div className="font-medium">Not enough days</div>
                   <div>Need {minimumDaysInfo.minimumDays - dateRangeInfo.workingDays} more working days</div>
                 </div>
               )}
@@ -209,7 +209,7 @@ export const ScheduleSettings = ({
 
         <Button
           onClick={onGenerateSchedule}
-          className="w-full backdrop-blur-sm"
+          className="w-full"
           disabled={loading || !!isInsufficientDays}
         >
           Generate New Schedule

@@ -439,13 +439,13 @@ export const StudentsTab: React.FC<StudentsTabProps> = ({ students, departments,
             <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
                 <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
-                        <DialogTitle className="dark:text-gray-100 transition-colors duration-300">
+                        <DialogTitle>
                             {editingStudent ? 'Edit Student' : 'Add New Student'}
                         </DialogTitle>
                     </DialogHeader>
                     <form onSubmit={handleSubmit} className="space-y-4">
                         <div>
-                            <Label htmlFor="student_name" className="dark:text-gray-300 transition-colors duration-300">Student Name *</Label>
+                            <Label htmlFor="student_name">Student Name *</Label>
                             <Input
                                 id="student_name"
                                 value={formData.student_name}
@@ -456,7 +456,7 @@ export const StudentsTab: React.FC<StudentsTabProps> = ({ students, departments,
                             />
                         </div>
                         <div>
-                            <Label htmlFor="student_enrollment_no" className="dark:text-gray-300 transition-colors duration-300">Enrollment Number *</Label>
+                            <Label htmlFor="student_enrollment_no">Enrollment Number *</Label>
                             <Input
                                 id="student_enrollment_no"
                                 value={formData.student_enrollment_no}
@@ -467,7 +467,7 @@ export const StudentsTab: React.FC<StudentsTabProps> = ({ students, departments,
                             />
                         </div>
                         <div>
-                            <Label htmlFor="abc_id" className="dark:text-gray-300 transition-colors duration-300">ABC ID (Numeric Only)</Label>
+                            <Label htmlFor="abc_id">ABC ID (Numeric Only)</Label>
                             <Input
                                 id="abc_id"
                                 value={formData.abc_id}
@@ -479,7 +479,7 @@ export const StudentsTab: React.FC<StudentsTabProps> = ({ students, departments,
                             />
                         </div>
                         <div>
-                            <Label htmlFor="student_email" className="dark:text-gray-300 transition-colors duration-300">Email</Label>
+                            <Label htmlFor="student_email">Email</Label>
                             <Input
                                 id="student_email"
                                 type="email"
@@ -490,7 +490,7 @@ export const StudentsTab: React.FC<StudentsTabProps> = ({ students, departments,
                             />
                         </div>
                         <div>
-                            <Label htmlFor="student_address" className="dark:text-gray-300 transition-colors duration-300">Address</Label>
+                            <Label htmlFor="student_address">Address</Label>
                             <Input
                                 id="student_address"
                                 value={formData.student_address}
@@ -500,7 +500,7 @@ export const StudentsTab: React.FC<StudentsTabProps> = ({ students, departments,
                             />
                         </div>
                         <div>
-                            <Label htmlFor="dept_id" className="dark:text-gray-300 transition-colors duration-300">Department</Label>
+                            <Label htmlFor="dept_id">Department</Label>
                             <Select value={formData.dept_id} onValueChange={(value) => setFormData({ ...formData, dept_id: value })}>
                                 <SelectTrigger>
                                     <SelectValue placeholder="Select department" />
@@ -516,7 +516,7 @@ export const StudentsTab: React.FC<StudentsTabProps> = ({ students, departments,
                         </div>
                         <div className="grid grid-cols-2 gap-4">
                             <div>
-                                <Label htmlFor="student_year" className="dark:text-gray-300 transition-colors duration-300">Year</Label>
+                                <Label htmlFor="student_year">Year</Label>
                                 <Select value={formData.student_year.toString()} onValueChange={(value) => setFormData({ ...formData, student_year: parseInt(value) })}>
                                     <SelectTrigger>
                                         <SelectValue placeholder="Select year" />
@@ -530,7 +530,7 @@ export const StudentsTab: React.FC<StudentsTabProps> = ({ students, departments,
                                 </Select>
                             </div>
                             <div>
-                                <Label htmlFor="semester" className="dark:text-gray-300 transition-colors duration-300">Semester</Label>
+                                <Label htmlFor="semester">Semester</Label>
                                 <Select value={formData.semester.toString()} onValueChange={(value) => setFormData({ ...formData, semester: parseInt(value) })}>
                                     <SelectTrigger>
                                         <SelectValue placeholder="Select semester" />

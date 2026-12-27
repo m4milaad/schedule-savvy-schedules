@@ -18,7 +18,7 @@ import { api } from '@/integrations/django/client';
 import type { Tables } from '@/integrations/django/types';
 import { useToast } from '@/hooks/use-toast';
 import { ExtendedCourse } from '@/types/database';
-import { ProfileCompletionBanner } from '@/components/ProfileCompletionBanner';
+import { ProfileCompletionBanner, type ProfileDetail } from '@/components/ProfileCompletionBanner';
 import { StudentProfileTab } from '@/components/student/StudentProfileTab';
 import { useSearchShortcut } from '@/hooks/useSearchShortcut';
 import { useRealtimeNotifications } from '@/hooks/useRealtimeNotifications';
@@ -38,7 +38,7 @@ import { KeyboardShortcutsHelp } from '@/components/KeyboardShortcutsHelp';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcut';
 import { AdminSidebar, type NavGroup } from '@/components/admin/layout/AdminSidebar';
 import { AdminTopbar } from '@/components/admin/layout/AdminTopbar';
-import { AdminShellSkeleton, useAdminTheme } from '@/components/admin/AdminPanel';
+import { AdminShellSkeleton, useBackgroundTint } from '@/components/admin/AdminPanel';
 import { customBackground } from '@/lib/adminBackground';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -156,7 +156,7 @@ const StudentDashboard = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const { toast } = useToast();
   const isMobile = useIsMobile();
-  useAdminTheme(customBackground((profile as Record<string, unknown> | null)?.theme_color));
+  useBackgroundTint(customBackground((profile as Record<string, unknown> | null)?.theme_color));
   
   // Ref for search input
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -225,28 +225,37 @@ const StudentDashboard = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile]);
 
-  const getMissingFields = () => {
-    if (!profile) return [];
-    
-    const missing = [];
-    if (!studentData?.student_address) missing.push('Address');
-    if (!studentData?.contact_no) missing.push('Contact Number');
-    if (!studentData?.abc_id) missing.push('ABC ID');
-    if (!studentData?.student_enrollment_no || studentData?.student_enrollment_no?.startsWith('PENDING-')) missing.push('Enrollment Number');
-    if (!profile.dept_id) missing.push('Department');
-    if (!profile.semester) missing.push('Semester');
-    
+  const missingDetails = () => {
+    // Nothing is missing until the record has loaded.
+    if (!profile || !studentData) return [];
+
+    const missing: ProfileDetail[] = [];
+    if (!studentData.student_enrollment_no || studentData.student_enrollment_no.startsWith('PENDING-')) missing.push('student_enrollment_no');
+    if (!profile.dept_id) missing.push('dept_id');
+    if (!profile.semester) missing.push('semester');
+    if (!studentData.contact_no) missing.push('contact_no');
+    if (!studentData.student_address) missing.push('address');
+    if (!studentData.abc_id) missing.push('abc_id');
     return missing;
   };
 
-  const isProfileComplete = () => {
-    return getMissingFields().length === 0;
+  const openProfileField = (id: ProfileDetail) => {
+    setActiveTab('profile');
+    // The profile page opens after a short animation, so wait for its field.
+    const until = Date.now() + 3000;
+    const find = () => {
+      const field = document.getElementById(id);
+      if (field) {
+        field.scrollIntoView({ block: 'center' });
+        field.focus({ preventScroll: true });
+      } else if (Date.now() < until) setTimeout(find, 50);
+    };
+    find();
   };
 
   const loadStudentData = async () => {
     if (!profile) return;
     
-    setLoading(true);
     try {
       const { data: student, error: studentError } = await api
         .from('students')
@@ -521,11 +530,11 @@ const StudentDashboard = () => {
         <main className="min-w-0 flex-1 overflow-y-auto">
           <div className="mx-auto w-full max-w-[1440px] px-4 py-4 md:px-8 md:pb-8 md:pt-0">
             {/* Profile Completion Banner */}
-            {!isProfileComplete() && showCompletionBanner && (
+            {missingDetails().length > 0 && showCompletionBanner && (
               <div className="mb-6">
                 <ProfileCompletionBanner
-                  missingFields={getMissingFields()}
-                  onComplete={() => setActiveTab('profile')}
+                  missing={missingDetails()}
+                  onPick={openProfileField}
                   onDismiss={() => setShowCompletionBanner(false)}
                 />
               </div>

@@ -233,7 +233,6 @@ export const NoticesTab: React.FC<NoticesTabProps> = ({ teacherId, courses, dept
         <Card className="linear-surface overflow-hidden">
           <CardHeader className="linear-toolbar flex flex-col gap-3">
             <div>
-              <div className="linear-kicker">Form</div>
               <CardTitle className="text-base font-semibold">{editingNotice ? 'Edit Notice' : 'Create New Notice'}</CardTitle>
             </div>
           </CardHeader>
@@ -292,7 +291,7 @@ export const NoticesTab: React.FC<NoticesTabProps> = ({ teacherId, courses, dept
                 {targetAudience === 'specific_class' && (
                   <div className="space-y-2">
                     <Label>Semesters</Label>
-                    <div className="flex flex-wrap gap-2 p-3 border border-border/50 rounded-md bg-white/60 dark:bg-black/40 min-h-[42px]">
+                    <div className="flex flex-wrap gap-2 p-3 border border-border/50 rounded-md bg-card min-h-[42px]">
                       {[1, 2, 3, 4, 5, 6, 7, 8].map((sem) => {
                         const selected = targetSemesters.includes(sem);
                         return (
@@ -403,7 +402,6 @@ export const NoticesTab: React.FC<NoticesTabProps> = ({ teacherId, courses, dept
         <CardHeader className="linear-toolbar flex flex-col gap-3">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <div className="linear-kicker">Communication</div>
               <CardTitle className="text-base font-semibold">
                 Published Notices
               </CardTitle>

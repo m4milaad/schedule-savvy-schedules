@@ -553,7 +553,6 @@ export default function Index({ embedded = false }: IndexProps) {
           <CardHeader className="linear-toolbar">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <div className="linear-kicker">Output</div>
                 <CardTitle className="text-base font-semibold">Date sheet</CardTitle>
               </div>
               <div className="flex items-center gap-2">
@@ -617,7 +616,7 @@ export default function Index({ embedded = false }: IndexProps) {
       <div
         className={cn(
           "flex min-h-screen overflow-hidden transition-colors duration-300",
-          !profileData?.theme_color && "bg-gradient-to-b from-background to-muted/30"
+          !profileData?.theme_color && "bg-background"
         )}
         style={{ backgroundColor: profileData?.theme_color || undefined }}
       >

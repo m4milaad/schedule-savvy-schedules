@@ -553,7 +553,6 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ courses }) => {
         <CardHeader className="linear-toolbar flex flex-col gap-3">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <div className="linear-kicker">Academics</div>
               <CardTitle className="text-base font-semibold">
                 Attendance Management
               </CardTitle>
@@ -631,12 +630,12 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ courses }) => {
               </div>
               <span className="text-muted-foreground/40">·</span>
               <div className="flex items-center gap-2">
-                <span className="font-semibold text-yellow-600"><Count value={attendanceStats.late} /></span>
+                <span className="font-semibold text-amber-600"><Count value={attendanceStats.late} /></span>
                 <span className="text-muted-foreground">Late</span>
               </div>
               <span className="text-muted-foreground/40">·</span>
               <div className="flex items-center gap-2">
-                <span className="font-semibold text-gray-600"><Count value={attendanceStats.on_leave} /></span>
+                <span className="font-semibold"><Count value={attendanceStats.on_leave} /></span>
                 <span className="text-muted-foreground">On Leave</span>
               </div>
               {attendanceStats.unmarked > 0 && (

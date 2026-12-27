@@ -190,7 +190,6 @@ export const StudentResourcesTab: React.FC<StudentResourcesTabProps> = ({ studen
           <CardHeader className="linear-toolbar flex flex-col gap-3">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <div className="linear-kicker">Resources</div>
                 <CardTitle className="text-base font-semibold">
                   Study Materials
                 </CardTitle>

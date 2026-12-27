@@ -76,7 +76,7 @@ export const useExamData = () => {
       if (cached) {
         setCourseTeachers(cached.data);
         toast({
-          title: 'Offline Mode',
+          variant: 'info', title: 'Offline Mode',
           description: 'Showing last synced course data',
         });
         return cached.data;
@@ -130,7 +130,7 @@ export const useExamData = () => {
         setHolidaysData(cached.data);
         setHolidays(cached.data.map((holiday) => new Date(holiday.holiday_date)));
         toast({
-          title: 'Offline Mode',
+          variant: 'info', title: 'Offline Mode',
           description: 'Showing last synced holiday data',
         });
         return cached.data;
@@ -254,11 +254,6 @@ export const useExamData = () => {
         setIsScheduleGenerated(true);
         await setCachedData(LAST_SCHEDULE_CACHE_KEY, scheduleItems);
 
-        toast({
-          title: "Schedule Loaded",
-          description: `Loaded last generated schedule with ${scheduleItems.length} exams`,
-        });
-
         return scheduleItems;
       }
     } catch (error) {
@@ -268,7 +263,7 @@ export const useExamData = () => {
         setGeneratedSchedule(hydrated);
         setIsScheduleGenerated(hydrated.length > 0);
         toast({
-          title: 'Offline Mode',
+          variant: 'info', title: 'Offline Mode',
           description: 'Showing last synced exam schedule',
         });
         return hydrated;

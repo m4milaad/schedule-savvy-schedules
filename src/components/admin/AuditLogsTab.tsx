@@ -167,7 +167,7 @@ export const AuditLogsTab = () => {
 
     try {
       setExporting(true);
-      toast({ title: "Exporting...", description: `Fetching all ${totalCount} log entries...` });
+      toast({ variant: "info", title: "Exporting...", description: `Fetching all ${totalCount} log entries...` });
 
       // Fetch ALL logs in batches of 1000
       let allLogs: AuditLogRow[] = [];

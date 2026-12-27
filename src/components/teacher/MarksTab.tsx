@@ -471,7 +471,6 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
         <CardHeader className="linear-toolbar flex flex-col gap-3">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <div className="linear-kicker">Academics</div>
               <CardTitle className="text-base font-semibold">
                 Award Roll
               </CardTitle>
@@ -687,7 +686,6 @@ export const MarksTab: React.FC<MarksTabProps> = ({ teacherId, courses }) => {
         <Card className="linear-surface overflow-hidden">
           <CardHeader className="linear-toolbar flex flex-col gap-3">
             <div>
-              <div className="linear-kicker">Reference</div>
               <CardTitle className="text-base font-semibold">Assessment Guide</CardTitle>
             </div>
           </CardHeader>

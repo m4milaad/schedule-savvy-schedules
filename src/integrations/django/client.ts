@@ -180,7 +180,11 @@ const auth = {
   },
   signInWithPassword: (input: Row) =>
     wrap(async () => {
-      const challenge = await djangoRequest("auth/login/", input);
+      const challenge = await djangoRequest("auth/login/", input).catch((error) => {
+        // The server gives the same answer for every reason, so nobody can test which emails exist.
+        if (error?.status === 403) throw Error("The email or password is wrong, or the account is not active yet.");
+        throw error;
+      });
       if (challenge.mfa) {
         const otp = window.prompt(
           "Enter the six-digit code from your authenticator",

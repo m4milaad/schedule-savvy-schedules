@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
 import { Calendar, ClipboardCheck, Keyboard, LayoutDashboard, Megaphone } from "lucide-react";
-import { AdminShellSkeleton, useAdminTheme } from "@/components/admin/AdminPanel";
+import { AdminShellSkeleton, useBackgroundTint } from "@/components/admin/AdminPanel";
 import { AdminProfileTab } from "@/components/admin/AdminProfileTab";
 import { AdminSidebar, type NavGroup } from "@/components/admin/layout/AdminSidebar";
 import { AdminTopbar } from "@/components/admin/layout/AdminTopbar";
@@ -64,7 +64,7 @@ export default function HodDashboard() {
   const [help, setHelp] = useState(false);
   const saved = (profile as Record<string, unknown> | null)?.theme_color;
   const [background, setBackground] = useState<unknown>();
-  useAdminTheme(customBackground(background === undefined ? saved : background));
+  useBackgroundTint(customBackground(background === undefined ? saved : background));
   useRealtimeNotifications({ userId: user?.id });
 
   useEffect(() => {

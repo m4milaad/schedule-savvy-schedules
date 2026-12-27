@@ -29,13 +29,11 @@ interface Notification {
 
 interface NotificationCenterProps {
   userId?: string;
-  /** Plain ghost trigger and opaque panel, no glass (admin shell). */
-  minimal?: boolean;
   /** Live items that aren't stored rows (e.g. pending approvals). Shown first, counted as unread. */
   pinned?: { id: string; title: string; message: string; onSelect: () => void }[];
 }
 
-export function NotificationCenter({ userId, minimal = false, pinned = [] }: NotificationCenterProps) {
+export function NotificationCenter({ userId, pinned = [] }: NotificationCenterProps) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   // Derived, so inserts, updates and deletes (local or realtime) can't drift it.
   const newCount = notifications.filter((n) => !n.is_read).length;
@@ -153,20 +151,8 @@ export function NotificationCenter({ userId, minimal = false, pinned = [] }: Not
     }
   };
 
-  const getTypeStyles = (type: Notification['type']) => {
-    // Admin shell: neutral rows, only errors keep a coloured edge.
-    if (minimal) return type === 'error' ? 'border-l-destructive' : 'border-l-transparent';
-    switch (type) {
-      case 'success':
-        return 'border-l-green-500 bg-green-50 dark:bg-green-950/20';
-      case 'warning':
-        return 'border-l-yellow-500 bg-yellow-50 dark:bg-yellow-950/20';
-      case 'error':
-        return 'border-l-red-500 bg-red-50 dark:bg-red-950/20';
-      default:
-        return 'border-l-blue-500 bg-blue-50 dark:bg-blue-950/20';
-    }
-  };
+  // Neutral rows, only errors keep a coloured edge.
+  const getTypeStyles = (type: Notification['type']) => type === 'error' ? 'border-l-destructive' : 'border-l-transparent';
 
   if (!userId) return null;
 
@@ -174,10 +160,10 @@ export function NotificationCenter({ userId, minimal = false, pinned = [] }: Not
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
-          variant={minimal ? "ghost" : "outline"}
+          variant="ghost"
           size="icon"
           aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
-          className={minimal ? "relative h-8 w-8 text-muted-foreground" : "relative bg-background/20 border-white/20 dark:border-white/10 backdrop-blur-xl hover:bg-background/30 shadow-[0_18px_60px_rgba(15,23,42,0.45)] transition-colors"}
+          className="relative h-8 w-8 text-muted-foreground"
         >
           <span ref={bell} className="inline-flex origin-top"><Bell className="h-5 w-5" /></span>
           {unreadCount > 0 && (
@@ -190,12 +176,10 @@ export function NotificationCenter({ userId, minimal = false, pinned = [] }: Not
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        className={minimal
-          ? "w-80 overflow-hidden rounded-lg border bg-popover p-0 md:w-96"
-          : "w-80 md:w-96 p-0 border border-white/15 dark:border-white/5 bg-background/20 backdrop-blur-2xl shadow-[0_22px_80px_rgba(15,23,42,0.65)] rounded-2xl overflow-hidden"}
+        className="w-80 overflow-hidden rounded-lg border bg-popover p-0 md:w-96"
         align="end"
       >
-        <div className={cn("flex items-center justify-between border-b p-3", !minimal && "border-white/10 bg-background/10")}>
+        <div className="flex items-center justify-between border-b p-3">
           <h3 className="font-semibold text-sm tracking-tight">Notifications</h3>
           <div className="flex gap-1">
             {notifications.some((n) => !n.is_read) && (

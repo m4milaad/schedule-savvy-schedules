@@ -1,7 +1,6 @@
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/react";
-import { Toaster } from "@/components/ui/toaster";
-import { Toaster as Sonner } from "@/components/ui/sonner";
+import { Toaster } from "@/components/ui/sonner";
 import { ConfirmHost } from "@/components/ui/confirm";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -15,6 +14,7 @@ import { OfflineIndicator } from "@/components/OfflineIndicator";
 import { SplashScreen } from "@/components/mobile/SplashScreen";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { CookieConsentBanner, CONSENT_STORAGE_KEY } from "@/components/CookieConsentBanner";
+import { AdminShellSkeleton } from "@/components/admin/AdminPanel";
 import { LegalFooter } from "@/components/LegalLinks";
 
 // Sign-in loads at once; every other page loads when it is opened.
@@ -25,15 +25,14 @@ const HodDashboard = lazy(() => import("./pages/HodDashboard"));
 const TeacherDashboard = lazy(() => import("./pages/TeacherDashboard"));
 const MobileSchedule = lazy(() => import("./pages/MobileSchedule"));
 const NotFound = lazy(() => import("./pages/NotFound"));
-const ManageAdmins = lazy(() => import("./pages/ManageAdmins"));
 const EmailVerified = lazy(() => import("./pages/EmailVerified"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
-const DepartmentAdminProfile = lazy(() => import("./pages/DepartmentAdminProfile"));
-const UpdatePassword = lazy(() => import("./pages/UpdatePassword"));
-const AuditLogsPage = lazy(() => import("./pages/AuditLogsPage"));
 const ChatbotAssistant = lazy(() => import("./pages/ChatbotAssistant"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
 const TermsAndConditions = lazy(() => import("./pages/TermsAndConditions"));
+
+/** While a page's own code arrives: a dashboard shows its placeholders, any other page just its background. */
+const PageWait = () => <div data-opening-wait>{/-dashboard/.test(window.location.pathname) && <AdminShellSkeleton />}</div>;
 
 // Check if running in Android WebView
 const isNativeApp = /Android.*wv/.test(navigator.userAgent);
@@ -92,10 +91,9 @@ const App = () => {
         <QueryClientProvider client={queryClient}>
           <TooltipProvider>
             <Toaster />
-            <Sonner />
             <ConfirmHost />
             <BrowserRouter basename={routerBasename()}>
-            <Suspense fallback={<div role="status" data-opening-wait className="flex min-h-screen items-center justify-center">Loading…</div>}>
+            <Suspense fallback={<PageWait />}>
             <Routes>
               <Route path="/" element={<Auth />} />
               <Route path="/security" element={<AccountSecurity />} />
@@ -128,36 +126,9 @@ const App = () => {
                   </AdminProtectedRoute>
                 }
               />
-              <Route
-                path="/manage-admins"
-                element={
-                  <AdminProtectedRoute>
-                    <ManageAdmins />
-                  </AdminProtectedRoute>
-                }
-              />
-              <Route
-                path="/department-admin-profile"
-                element={
-                  <AdminProtectedRoute>
-                    <DepartmentAdminProfile />
-                  </AdminProtectedRoute>
-                }
-              />
-              <Route path="/admin-logs" element={
-                <AdminProtectedRoute>
-                  <AuditLogsPage />
-                </AdminProtectedRoute>
-              }
-              />
-              <Route 
-                path="/update-password" 
-                element={
-                  <ProtectedRoute allowedRoles={['student', 'admin', 'department_admin']}>
-                    <UpdatePassword />
-                  </ProtectedRoute>
-                } 
-              />
+              <Route path="/manage-admins" element={<Navigate to="/admin-dashboard?tab=admins" replace />} />
+              <Route path="/department-admin-profile" element={<Navigate to="/admin-dashboard?tab=profile" replace />} />
+              <Route path="/admin-logs" element={<Navigate to="/admin-dashboard?tab=logs" replace />} />
               <Route path="/hod-dashboard" element={
                 <ProtectedRoute allowedRoles={['hod']}><HodDashboard /></ProtectedRoute>
               } />

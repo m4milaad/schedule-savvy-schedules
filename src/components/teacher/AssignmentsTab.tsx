@@ -250,7 +250,6 @@ export const AssignmentsTab: React.FC<AssignmentsTabProps> = ({ teacherId, cours
         <Card className="linear-surface overflow-hidden">
           <CardHeader className="linear-toolbar flex flex-col gap-3">
             <div>
-              <div className="linear-kicker">Form</div>
               <CardTitle className="text-base font-semibold">{editingAssignment ? 'Edit Assignment' : 'Create New Assignment'}</CardTitle>
             </div>
           </CardHeader>
@@ -341,7 +340,6 @@ export const AssignmentsTab: React.FC<AssignmentsTabProps> = ({ teacherId, cours
         <CardHeader className="linear-toolbar flex flex-col gap-3">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <div className="linear-kicker">Tasks</div>
               <CardTitle className="text-base font-semibold">Existing Assignments</CardTitle>
             </div>
             <div className="linear-pill">

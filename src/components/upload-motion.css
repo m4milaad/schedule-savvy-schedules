@@ -17,7 +17,7 @@
   position: absolute;
   inset: 12% 0 0;
   border-radius: 4px;
-  background: #1761dd;
+  background: #0f7a43;
 }
 .folder-motion span::before {
   content: "";
@@ -31,7 +31,7 @@
 }
 .folder-motion b {
   inset: 28% 0 0;
-  background: linear-gradient(#65abff, #3b82f6);
+  background: #22c55e;
   transform-origin: bottom;
   transition: transform 0.25s ease;
 }

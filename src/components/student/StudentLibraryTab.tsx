@@ -135,7 +135,6 @@ export const StudentLibraryTab: React.FC<StudentLibraryTabProps> = ({ studentId 
         <CardHeader className="linear-toolbar flex flex-col gap-4">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <div className="linear-kicker">Library</div>
               <CardTitle className="text-base font-semibold">
                 Library Overview
               </CardTitle>
@@ -181,7 +180,7 @@ export const StudentLibraryTab: React.FC<StudentLibraryTabProps> = ({ studentId 
                 placeholder="Search by title, author, or ISBN..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="bg-background/80 border-border pl-10 backdrop-blur-sm"
+                className="bg-background/80 border-border pl-10"
               />
             </div>
           </div>

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Calendar, Clock, Book, User, RefreshCw } from "lucide-react";
 import { api } from "@/integrations/django/client";
 import { ExamScheduleItem } from "@/types/examSchedule";
+import { TabLoader } from "@/components/ui/loading-screen";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { timeRange } from "@/lib/clock";
 import { useToast } from "@/hooks/use-toast";
@@ -55,13 +56,6 @@ export const MobileScheduleViewer = () => {
         });
 
         setSchedule(scheduleItems);
-        
-        if (scheduleItems.length > 0) {
-          toast({
-            title: "Schedule Loaded",
-            description: `Found ${scheduleItems.length} scheduled exams`,
-          });
-        }
       } else {
         toast({
           title: "No Schedule Found", 
@@ -99,34 +93,25 @@ export const MobileScheduleViewer = () => {
     return acc;
   }, {} as { [key: string]: ExamScheduleItem[] });
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen bg-gray-50">
-        <div className="text-center">
-          <RefreshCw className="h-8 w-8 animate-spin mx-auto mb-4 text-blue-600" />
-          <p className="text-gray-600">Loading exam schedule...</p>
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <main className="mx-auto min-h-screen max-w-md bg-background p-4"><TabLoader message="Loading exam schedule" /></main>;
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-slate-900 p-4 transition-colors duration-500">
+    <div className="min-h-screen bg-background p-4">
       <div className="max-w-md mx-auto">
-        <Card className="mb-6 shadow-sm animate-fade-in">
-          <CardHeader className="text-center bg-gradient-to-r from-blue-500 to-blue-600 dark:from-blue-600 dark:to-blue-700 text-white rounded-t-lg transition-all duration-300">
+        <Card className="mb-6">
+          <CardHeader className="text-center border-b">
             <div className="flex items-center justify-center mb-2">
               <img 
-                src="./brand/acadex-icon-color.svg" 
+                src="/brand/acadex-icon-color.svg" 
                 alt="Acadex" 
-                className="w-8 h-8 mr-2 transition-transform duration-300 hover:scale-110"
+                className="w-8 h-8 mr-2"
               />
-              <CardTitle className="flex items-center gap-2 animate-scale-in">
+              <CardTitle className="flex items-center gap-2">
                 <Calendar className="h-5 w-5" />
                 Exam DateSheet
               </CardTitle>
             </div>
-            <p className="text-blue-100 dark:text-blue-200 text-sm transition-colors duration-300">
+            <p className="text-muted-foreground text-sm">
               Acadex
             </p>
           </CardHeader>
@@ -145,18 +130,18 @@ export const MobileScheduleViewer = () => {
                 <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
                 Refresh
               </Button>
-              <p className="text-sm text-gray-600 dark:text-gray-400 font-medium transition-colors duration-300">
+              <p className="text-sm text-muted-foreground font-medium">
                 {filteredSchedule.length} exam{filteredSchedule.length !== 1 ? 's' : ''}
               </p>
             </div>
             
             {semesters.length > 0 && (
-              <div className="flex flex-wrap gap-2 mb-2 animate-fade-in">
+              <div className="flex flex-wrap gap-2 mb-2">
                 <Button
                   variant={selectedSemester === null ? "default" : "outline"}
                   size="sm"
                   onClick={() => setSelectedSemester(null)}
-                  className="text-xs transition-all duration-300 hover:scale-105"
+                  className="text-xs"
                 >
                   All Semesters
                 </Button>
@@ -166,7 +151,7 @@ export const MobileScheduleViewer = () => {
                     variant={selectedSemester === semester ? "default" : "outline"}
                     size="sm"
                     onClick={() => setSelectedSemester(semester)}
-                    className="text-xs transition-all duration-300 hover:scale-105"
+                    className="text-xs"
                   >
                     Sem {semester}
                   </Button>
@@ -186,13 +171,12 @@ export const MobileScheduleViewer = () => {
               return (
                 <Card 
                   key={dateString} 
-                  className="shadow-sm animate-fade-in"
-                  style={{ animationDelay: `${index * 0.1}s` }}
+                  className="shadow-sm"
                 >
-                  <CardHeader className="pb-3 bg-gray-50 dark:bg-slate-800 rounded-t-lg transition-colors duration-300">
+                  <CardHeader className="pb-3 border-b">
                     <div className="flex items-center justify-between">
                       <div>
-                        <h3 className="font-semibold text-gray-800 dark:text-gray-200 transition-colors duration-300">
+                        <h3 className="font-semibold">
                           {date.toLocaleDateString('en-US', { 
                             weekday: 'long',
                             month: 'short',
@@ -200,7 +184,7 @@ export const MobileScheduleViewer = () => {
                             year: 'numeric'
                           })}
                         </h3>
-                        <p className="text-sm text-gray-600 dark:text-gray-400 flex items-center gap-1 mt-1 transition-colors duration-300">
+                        <p className="text-sm text-muted-foreground flex items-center gap-1 mt-1">
                           <Clock className="h-3 w-3" />
                           {[...new Set(examsOnDate.map((e) => timeRange(e.start_time, e.end_time)))].join(", ")}
                         </p>
@@ -215,8 +199,7 @@ export const MobileScheduleViewer = () => {
                       {(examsOnDate || []).map((exam, examIndex) => (
                         <div
                           key={exam.id}
-                          className="border rounded-lg p-3 bg-white dark:bg-slate-700 dark:border-slate-600 hover:shadow-sm transition-all duration-300 hover:scale-[1.02] animate-scale-in"
-                          style={{ animationDelay: `${(index * 0.1) + (examIndex * 0.05)}s` }}
+                          className="border rounded-lg p-3 bg-card"
                         >
                           <div className="flex items-start justify-between mb-2">
                             <div className="flex items-center gap-2 flex-wrap">
@@ -227,19 +210,19 @@ export const MobileScheduleViewer = () => {
                                 <Status tone="good" className="text-xs">First Paper</Status>
                               )}
                             </div>
-                            <span className="text-xs text-gray-500 dark:text-gray-400 font-medium transition-colors duration-300">
+                            <span className="text-xs text-muted-foreground font-medium">
                               {exam.program_type}
                             </span>
                           </div>
                           
                           <div className="space-y-2">
                             <div className="flex items-center gap-2">
-                              <Book className="h-4 w-4 text-gray-500 dark:text-gray-400 flex-shrink-0 transition-colors duration-300" />
-                              <span className="font-medium text-gray-800 dark:text-gray-200 transition-colors duration-300">{exam.course_code}</span>
+                              <Book className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                              <span className="font-medium">{exam.course_code}</span>
                             </div>
                             <div className="flex items-center gap-2">
-                              <User className="h-4 w-4 text-gray-500 dark:text-gray-400 flex-shrink-0 transition-colors duration-300" />
-                              <span className="text-sm text-gray-600 dark:text-gray-300 transition-colors duration-300">
+                              <User className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                              <span className="text-sm text-muted-foreground">
                                 {exam.teacher_name}
                               </span>
                             </div>
@@ -254,11 +237,11 @@ export const MobileScheduleViewer = () => {
         </div>
 
         {filteredSchedule.length === 0 && !loading && (
-          <Card className="shadow-md transition-all duration-300 hover:shadow-lg animate-fade-in">
+          <Card className="shadow-md">
             <CardContent className="text-center py-12">
-              <Calendar className="h-16 w-16 mx-auto mb-4 text-gray-300 dark:text-gray-600 transition-colors duration-300 animate-scale-in" />
-              <h3 className="text-lg font-medium text-gray-700 dark:text-gray-300 mb-2 transition-colors duration-300">No Exams Scheduled</h3>
-              <p className="text-gray-500 dark:text-gray-400 mb-4 transition-colors duration-300">
+              <Calendar className="h-16 w-16 mx-auto mb-4 text-muted-foreground" />
+              <h3 className="text-lg font-medium mb-2">No Exams Scheduled</h3>
+              <p className="text-muted-foreground mb-4">
                 {selectedSemester 
                   ? `No exams found for Semester ${selectedSemester}`
                   : "No exam schedule has been published yet"
@@ -268,7 +251,7 @@ export const MobileScheduleViewer = () => {
                 variant="outline"
                 size="sm"
                 onClick={fetchSchedule}
-                className="flex items-center gap-2 mx-auto transition-all duration-300 hover:scale-105 hover:shadow-md"
+                className="flex items-center gap-2 mx-auto"
               >
                 <RefreshCw className="h-4 w-4" />
                 Check Again
@@ -278,7 +261,7 @@ export const MobileScheduleViewer = () => {
         )}
 
         <div className="text-center mt-8 pb-4">
-          <p className="text-xs text-gray-500 dark:text-gray-400 transition-colors duration-300">
+          <p className="text-xs text-muted-foreground">
             Developed by Milad Ajaz Bhat
           </p>
         </div>

@@ -272,7 +272,6 @@ export const ResourcesTab: React.FC<ResourcesTabProps> = ({ teacherId, courses }
       {showForm && (
         <Card className="linear-surface overflow-hidden">
           <CardHeader className="linear-toolbar flex flex-col gap-3">
-            <div className="linear-kicker">Upload</div>
             <CardTitle className="text-base font-semibold">{editingResource ? 'Edit Resource' : 'Upload New Resource'}</CardTitle>
           </CardHeader>
           <CardContent>
@@ -392,7 +391,6 @@ export const ResourcesTab: React.FC<ResourcesTabProps> = ({ teacherId, courses }
         <CardHeader className="linear-toolbar flex flex-col gap-3">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <div className="linear-kicker">Library</div>
               <CardTitle className="text-base font-semibold">Uploaded Resources</CardTitle>
             </div>
             <div className="flex gap-2">
