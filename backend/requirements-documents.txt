@@ -1,0 +1,9 @@
+# Only to search your own documents (RAG_STORE=supabase or faiss) or to run a model on this machine.
+-r requirements.txt
+faiss-cpu==1.12.0
+ollama==0.6.1
+pypdf==7.2.0
+pymupdf==1.25.4
+sentence-transformers==6.2.0
+torch==2.15.0
+transformers==5.25.0

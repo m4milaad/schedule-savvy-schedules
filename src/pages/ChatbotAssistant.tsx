@@ -281,7 +281,7 @@ const ChatbotAssistant = ({ embedded = false }: ChatbotAssistantProps) => {
           {
             id: `a-${Date.now()}`,
             role: "assistant",
-            content: `Hello ${userDisplayName}! I'm NeMoX, the Acadex assistant. Ask me about your own exams, classes, attendance, assignments, marks, books and leave, or how to use the app. What would you like to know?`,
+            content: `Hello ${userDisplayName}! I'm NeMoX, the Acadex assistant. Ask me how to use the app: exams, hall tickets, attendance, assignments, marks, library or leave. What would you like to know?`,
           },
         ]);
         return;

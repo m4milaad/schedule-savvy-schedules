@@ -8,12 +8,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-import faiss
-import numpy as np
-from pypdf import PdfReader
-from sentence_transformers import SentenceTransformer
-from transformers import AutoTokenizer
-
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "data"
@@ -22,8 +16,6 @@ META_PATH = DATA_DIR / "metadata.json"
 
 CHUNK_SIZE = 400
 OVERLAP = 80
-# Created only when /data is empty; must not be mixed with scraped *.txt or titles show "bootstrap kb"
-BOOTSTRAP_KB = "bootstrap_kb.txt"
 
 logging.basicConfig(
     level=logging.INFO,
@@ -117,6 +109,8 @@ def _extract_pdf_pymupdf(path: Path) -> str:
 def _load_pdf(path: Path) -> tuple[str, dict[str, str]] | None:
     """Read *internal* PDF text layers (not OCR). Scanned image-only PDFs may still yield nothing."""
     joined = ""
+    from pypdf import PdfReader
+
     try:
         reader = PdfReader(str(path))
         pages: list[str] = []
@@ -154,36 +148,24 @@ def _load_pdf(path: Path) -> tuple[str, dict[str, str]] | None:
 
 
 def main() -> None:
+    txt_files = sorted(DATA_DIR.glob("*.txt"))
+    pdf_files = sorted(DATA_DIR.glob("*.pdf"))
+    logger.info("Found %d txt and %d pdf files", len(txt_files), len(pdf_files))
+    if not txt_files and not pdf_files:
+        logger.info("No documents of your own. NeMoX answers from src/lib/chatbot/help.json (RAG_STORE=help).")
+        return
+
+    # Loaded here, so a build without documents needs only backend/requirements.txt.
+    import faiss
+    import numpy as np
+    from sentence_transformers import SentenceTransformer
+    from transformers import AutoTokenizer
+
     tokenizer = AutoTokenizer.from_pretrained("sentence-transformers/all-MiniLM-L6-v2")
     embedder = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2")
 
     records: list[dict[str, Any]] = []
     texts_for_embedding: list[str] = []
-
-    raw_txt = sorted(DATA_DIR.glob("*.txt"))
-    pdf_files = sorted(DATA_DIR.glob("*.pdf"))
-    txt_files = [p for p in raw_txt if p.name != BOOTSTRAP_KB]
-    if txt_files and len(raw_txt) > len(txt_files):
-        logger.info("Skipping %s (stale bootstrap); using scraped .txt files only.", BOOTSTRAP_KB)
-
-    logger.info("Found %d txt and %d pdf files", len(txt_files), len(pdf_files))
-
-    if not txt_files and not pdf_files:
-        kb_path = ROOT / "public" / "chatbot" / "knowledge-base.json"
-        if kb_path.exists():
-            payload = json.loads(kb_path.read_text(encoding="utf-8"))
-            bootstrap = DATA_DIR / BOOTSTRAP_KB
-            merged = []
-            for row in payload.get("documents", [])[:120]:
-                merged.append(
-                    f"Source URL: {row.get('sourceUrl','')}\n"
-                    f"Page Title: {row.get('title','')}\n"
-                    f"Date Scraped: {payload.get('generatedAt','')}\n\n"
-                    f"{row.get('content','')}\n"
-                )
-            bootstrap.write_text("\n\n".join(merged), encoding="utf-8")
-            txt_files = [bootstrap]
-            logger.info("No /data txt/pdf found. Bootstrapped from knowledge-base.json")
 
     for txt_path in txt_files:
         text, common_meta = _load_txt(txt_path)

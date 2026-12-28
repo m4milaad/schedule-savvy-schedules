@@ -192,6 +192,10 @@ class RagPipeline:
         return self.reranker
 
     def load_index(self, index_path: Path | None = None, metadata_path: Path | None = None) -> None:
+        if self.settings.rag_store == "help":
+            self.metadata = json.loads(self.settings.help_path.read_text(encoding="utf-8"))
+            self.sparse_index = SparseIndex(self.metadata)
+            return
         meta_path = metadata_path or self.settings.metadata_path
         if meta_path.exists():
             self.metadata = json.loads(meta_path.read_text(encoding="utf-8"))
@@ -220,6 +224,8 @@ class RagPipeline:
     def index_size(self) -> int:
         if self.settings.rag_store == "supabase":
             return 0
+        if self.settings.rag_store == "help":
+            return len(self.metadata)
         return 0 if self.index is None else int(self.index.ntotal)
 
     @lru_cache(maxsize=1024)
@@ -584,7 +590,27 @@ class RagPipeline:
         }
         return chunks, confidence, metrics
 
+    def _help_retrieve(self, query: str) -> RetrievalOutput:
+        """Every help text, best keyword match first. No embeddings: torch does not fit on the free server."""
+        # shortcut: all texts go into each prompt, pick only the best ones when help.json passes about 50 entries
+        scores = dict(self.sparse_index.search(query, len(self.metadata)))
+        order = sorted(range(len(self.metadata)), key=lambda idx: -scores.get(idx, 0.0))
+        chunks = [
+            RetrievedChunk(
+                text=self.metadata[idx]["text"],
+                source_url="",
+                page_title=self.metadata[idx]["page_title"],
+                date_scraped="",
+                chunk_index=0,
+                score=scores.get(idx, 0.0),
+            )
+            for idx in order
+        ]
+        return RetrievalOutput(chunks=chunks, confidence=1.0, mode="help", metadata={"selected_chunk_count": len(chunks)})
+
     def retrieve(self, query: str) -> RetrievalOutput:
+        if self.settings.rag_store == "help":
+            return self._help_retrieve(query)
         if self.settings.rag_store == "supabase":
             local_chunks, confidence, metrics = self._supabase_retrieve(query)
             local_mode = "supabase"

@@ -6,7 +6,8 @@ This directory contains the essential scripts for the Acadex RAG system data pip
 
 ## 🚀 Quick Start
 
-Run these scripts in order to update the knowledge base:
+NeMoX answers from `src/lib/chatbot/help.json` (`RAG_STORE=help`) and needs none of this.
+To search your own documents instead, set `RAG_STORE=supabase` and run these in order. This needs a server with more than 512 MB of memory:
 
 ```bash
 # 1. Put your .txt and .pdf files in data/
@@ -105,7 +106,7 @@ python scripts/keep_alive.py
 ### Initial Setup
 ```bash
 # 1. Install dependencies
-pip install -r backend/requirements.txt
+pip install -r backend/requirements-documents.txt
 
 # 2. Configure environment
 cp backend/.env.example backend/.env

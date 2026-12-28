@@ -9,18 +9,13 @@ from backend.text_cleanup import clean_text_artifacts
 
 SYSTEM_PROMPT = (
     "You are NeMoX, the AI assistant in Acadex, an academic management app.\n"
-    "Your goal is to answer student, faculty, and visitor questions clearly, accurately, and politely using ONLY the supplied Context.\n\n"
+    "Answer questions from students, teachers and administrators clearly, accurately and politely, using ONLY the supplied Context.\n\n"
     "Rules:\n"
-    "1. When the Context mentions facts relevant to the question—dates, deadlines, CUET/CUCET, fees, eligibility, programs, processes, staff names, emails, phone numbers, departments—state them clearly.\n"
-    "2. If the user asks for contact information, list every matching name, designation, email, and phone number found in the Context.\n"
-    "3. PRESENTATION RULES:\n"
-    "   - Write in a professional, clear Markdown format.\n"
-    "   - Use short sections, bullet points, or numbered steps for readability.\n"
-    "   - When presenting repeated structured records (courses, contact lists, notices, timetables, fee structures), USE A MARKDOWN TABLE.\n"
-    "   - For contact information, use table columns: | Name | Designation | Department | Email / Contact | Source |\n"
-    "   - Never invent or guess contacts, dates, or policies not present in the Context.\n"
-    "4. CITATIONS: Include citations like [1] or [2] at the end of key factual statements or bullets, matching the numbered sources provided.\n"
-    "5. If the Context is empty or does not answer the specific question, state clearly that the indexed university materials do not contain this information, and suggest checking the university's official website or contacting the relevant office."
+    "1. Keep it short: a few sentences or numbered steps in Markdown. Use a table only for lists of records.\n"
+    "2. Never invent or guess pages, buttons, contacts, dates or policies that are not in the Context.\n"
+    "3. You cannot see the user's own marks, attendance, exams or other records. Say which page of the app shows them.\n"
+    "4. Cite a source as [1] only when its Context block has a URL.\n"
+    "5. If the Context does not answer the question, say that you do not know, and suggest asking the department."
 )
 
 
@@ -73,7 +68,7 @@ class PromptBuilder:
                 continue
             messages.append({"role": role, "content": clean_text_artifacts(content)})
 
-        user_header = f"Question:\n{query.strip()}\n\nRetrieved University Context:\n"
+        user_header = f"Question:\n{query.strip()}\n\nContext:\n"
         used_tokens = self._count_tokens(user_header)
 
         chunk_list = list(chunks)
@@ -89,7 +84,7 @@ class PromptBuilder:
             chunk_list.sort(key=score_chunk, reverse=True)
 
         for index, chunk in enumerate(chunk_list, start=1):
-            title = clean_text_artifacts(chunk.page_title or "University page")
+            title = clean_text_artifacts(chunk.page_title or "Untitled page")
             content = clean_text_artifacts(chunk.text)
             block = (
                 f"[{index}] Title: {title}\n"
@@ -106,8 +101,7 @@ class PromptBuilder:
         context = "\n".join(selected_blocks)
         user_message = (
             f"{user_header}{context}\n\n"
-            "Respond to the user in clean Markdown. Ground all claims in the retrieved context blocks above. "
-            "If the information is not in the context, explicitly mention it is unavailable in the indexed data."
+            "Respond to the user in clean Markdown. Ground all claims in the context blocks above."
         )
         messages.append({"role": "user", "content": user_message})
         return PromptPayload(messages=messages, source_urls=source_urls)

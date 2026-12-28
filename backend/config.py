@@ -42,7 +42,7 @@ class Settings:
     cache_ttl_seconds: int = int(os.getenv("CACHE_TTL_SECONDS", "3600"))
     max_tokens: int = int(os.getenv("MAX_TOKENS", "300"))
     confidence_threshold: float = float(os.getenv("CONFIDENCE_THRESHOLD", "0.35"))
-    rag_store: str = os.getenv("RAG_STORE", "supabase").strip().lower()
+    rag_store: str = os.getenv("RAG_STORE", "help").strip().lower()
     sparse_enabled: bool = _bool_env("SPARSE_ENABLED", True)
     sparse_top_k: int = int(os.getenv("SPARSE_TOP_K", "30"))
     dense_top_k: int = int(os.getenv("DENSE_TOP_K", "30"))
@@ -71,11 +71,14 @@ class Settings:
 
     faiss_index_path: Path = DATA_DIR / "faiss_index.bin"
     metadata_path: Path = DATA_DIR / "metadata.json"
+    help_path: Path = ROOT_DIR / "src" / "lib" / "chatbot" / "help.json"
 
     @property
     def model_timeout_seconds(self) -> int:
         return 15
 
     def __post_init__(self) -> None:
+        if self.rag_store == "help":
+            self.query_rewrite_enabled = False  # made for names in documents; the model reads the history itself
         if self.cors_origins is None:
             self.cors_origins = _list_env("CORS_ORIGINS", "http://localhost:8080,http://localhost:5173")

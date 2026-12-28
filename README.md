@@ -63,7 +63,7 @@ This section summarizes major user-visible improvements delivered between v6.0.0
 ## ✨ Key Features
 
 ### 🎓 Student Portal
-- **AI Chatbot Assistant (NeMoX)**: Get instant answers about admissions, faculty, departments, and university information
+- **AI Chatbot Assistant (NeMoX)**: Get instant answers about how to use Acadex
 - **Exam Schedule & Seating**: View exam dates, venues, and assigned seats with real-time updates
 - **Marks & Performance**: Track grades, view detailed performance analytics and trends
 - **Course Management**: Enroll in courses, view course details and materials
