@@ -32,7 +32,7 @@ class Settings:
     openrouter_api_key: str = os.getenv("OPENROUTER_API_KEY", "").strip()
     openrouter_model: str = os.getenv(
         "OPENROUTER_MODEL",
-        "liquid/lfm-2.5-1.2b-instruct:free",
+        "google/gemma-4-31b-it:free",
     ).strip()
     openrouter_site_url: str = os.getenv("OPENROUTER_SITE_URL", "").strip() or None
     openrouter_site_name: str = os.getenv("OPENROUTER_SITE_NAME", "").strip() or None

@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Any
 
-from fastapi import Body, FastAPI, Request
+from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel, Field
@@ -246,6 +246,9 @@ async def chat(request: Request, payload: ChatRequest = Body(...)) -> dict[str, 
     else:
         # Blocking HTTP with sleep-based retries: off the event loop, or one slow answer stalls every request.
         answer = await asyncio.to_thread(app.state.model_router.generate, prompt_payload.messages)
+        if not _cacheable_answer(answer):
+            # The website answers from its own help texts when this request fails.
+            raise HTTPException(status_code=503, detail="The language model is not available.")
 
     response = {
         "answer": answer,
