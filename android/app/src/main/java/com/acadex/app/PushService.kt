@@ -29,13 +29,18 @@ class PushService : FirebaseMessagingService() {
     companion object {
         private const val CHANNEL = "notifications"
 
-        fun show(context: Context, id: Int, title: String, text: String) {
+        /** Must exist before a message comes: Android puts messages without it in a channel that does not pop up. */
+        fun createChannel(context: Context) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.getSystemService(NotificationManager::class.java).createNotificationChannel(
                     NotificationChannel(CHANNEL, "Notifications", NotificationManager.IMPORTANCE_HIGH)
-                        .apply { description = "Exam schedule and seating updates" },
+                        .apply { description = "Classes, exams, marks and requests" },
                 )
             }
+        }
+
+        fun show(context: Context, id: Int, title: String, text: String) {
+            createChannel(context)
             val open = PendingIntent.getActivity(
                 context, 0,
                 Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),

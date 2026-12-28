@@ -87,7 +87,11 @@ jobs:
             mkdir -p "$HOME/.acadex"
             base64 -d <<< "$RELEASE_KEYSTORE" > "$RELEASE_STORE_FILE"
             export RELEASE_STORE_PASSWORD="$RELEASE_PASSWORD" RELEASE_KEY_PASSWORD="$RELEASE_PASSWORD" RELEASE_KEY_ALIAS=acadex
-            if [[ -n "$GOOGLE_SERVICES_JSON" ]]; then printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json; fi
+            # Without this file the app builds, but no phone ever gets a notification.
+            if ! grep -q '"com.acadex.app"' <<< "$GOOGLE_SERVICES_JSON"; then
+              echo "::error::The GOOGLE_SERVICES_JSON secret is missing or not for com.acadex.app: run android/setup-release.sh"; exit 1
+            fi
+            printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
           else
             bash android/setup-release.sh
             set -a; . "$HOME/.acadex/release.env"; set +a

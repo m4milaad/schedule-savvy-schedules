@@ -12,6 +12,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import { REALTIME_SUBSCRIBE_STATES } from '@supabase/supabase-js';
 import { api } from '@/integrations/supabase/api';
 import { formatDistanceToNow } from 'date-fns';
 import { cn } from '@/lib/utils';
@@ -52,10 +53,26 @@ export function NotificationCenter({ userId, pinned = [] }: NotificationCenterPr
       gsap.fromTo(bell.current, { rotation: 0 }, { keyframes: { rotation: [0, 16, -13, 9, -5, 0] }, duration: 0.8, ease: "power1.inOut", clearProps: "transform", overwrite: true });
   }, [newCount, loading]);
 
+  // Open screens listen for their own kind and load again. What was already waiting at the first load is not news.
+  const seen = useRef<Set<string>>();
+  const announce = (rows: Notification[]) => {
+    const fresh = rows.filter(n => !seen.current?.has(n.id));
+    fresh.forEach(n => seen.current?.add(n.id));
+    for (const kind of new Set(fresh.map(n => n.metadata?.kind))) if (kind) window.dispatchEvent(new Event('acadex:' + kind));
+    for (const { metadata } of fresh) {
+      if (metadata?.assignment_id && (metadata.kind === 'grade' || metadata.kind === 'submission'))
+        window.dispatchEvent(new CustomEvent(metadata.kind === 'grade' ? 'acadex:graded' : 'acadex:submitted', { detail: metadata.assignment_id }));
+    }
+  };
+
   useEffect(() => {
     if (!userId) return;
 
+    seen.current = undefined;
     loadNotifications();
+    // A phone or laptop that slept missed what came in meanwhile.
+    const catchUp = () => { if (!document.hidden) void loadNotifications(); };
+    document.addEventListener('visibilitychange', catchUp);
 
     // Subscribe to new notifications
     const channel = api
@@ -72,6 +89,7 @@ export function NotificationCenter({ userId, pinned = [] }: NotificationCenterPr
         (payload) => {
           const newNotification = payload.new as Notification;
           setNotifications(prev => prev.some(n => n.id === newNotification.id) ? prev : [newNotification, ...prev]);
+          if (seen.current) announce([newNotification]);
         }
       )
       .on(
@@ -100,9 +118,11 @@ export function NotificationCenter({ userId, pinned = [] }: NotificationCenterPr
           setNotifications(prev => prev.filter(n => n.id !== deleted.id));
         }
       )
-      .subscribe();
+      // Also called after a lost connection comes back; messages sent in between are not repeated.
+      .subscribe((status) => { if (status === REALTIME_SUBSCRIBE_STATES.SUBSCRIBED) void loadNotifications(); });
 
     return () => {
+      document.removeEventListener('visibilitychange', catchUp);
       void api.removeChannel(channel);
     };
   }, [userId]);
@@ -110,7 +130,6 @@ export function NotificationCenter({ userId, pinned = [] }: NotificationCenterPr
   const loadNotifications = async () => {
     if (!userId) return;
 
-    setLoading(true);
     const { data, error } = await api
       .from('user_notifications')
       .select('*')
@@ -119,7 +138,10 @@ export function NotificationCenter({ userId, pinned = [] }: NotificationCenterPr
       .limit(50);
 
     if (!error && data) {
-      setNotifications(data as Notification[]);
+      const rows = data as Notification[];
+      setNotifications(rows);
+      if (seen.current) announce(rows);
+      else seen.current = new Set(rows.map(n => n.id));
     }
     setLoading(false);
   };

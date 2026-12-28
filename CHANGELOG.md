@@ -2,6 +2,12 @@
 
 To release a new version: add its notes here, change `version` in `package.json`, and push to `main`.
 
+## 7.1.3
+
+- Notifications now reach your phone when the app is closed. Log in once after updating and allow notifications.
+- New messages for study material, holidays, course changes, exam results, edited or removed notices and assignments, and withdrawn leave, seats and marks. Teachers also hear about exam dates.
+- The bell catches up after a lost connection, and the library requests list reloads by itself.
+
 ## 7.1.2
 
 - The website has its earlier login page back, with email and password on one page.
