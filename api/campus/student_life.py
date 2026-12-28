@@ -97,7 +97,7 @@ def student_life(w):
             item.status = status
             item.save()
             from .commands import inform
-            inform([item.applicant.user_id], "Leave decision", status)
+            inform([item.applicant.user_id], "Leave decision", status, kind="leave")
 
         w.add("Leave", "review_leave", "Review leave", review,
               application=choice(pending.select_related("applicant"),

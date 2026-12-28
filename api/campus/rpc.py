@@ -49,7 +49,7 @@ def save_plan(scope, day, seats, versions):
         scope_row.save()
         History.objects.create(actor=scope.actor, publication=scope_row, revision=scope_row.revision, plan=plan)
         inform(Student.objects.filter(pk__in=changed).values_list("profile__user_id", flat=True),
-               "Seat assignment", f"Review your seat for {day}.")
+               "Seat assignment", f"Review your seat for {day}.", kind="seat")
     return {"data": None, "day": day, "revisions": revisions(scope, day)}
 
 
@@ -129,12 +129,13 @@ def save_dates(scope, args):
         else:
             row.delete()
         inform(exam_recipients(course.pk), "Exam schedule", f"{course.course_code} · {target or 'cancelled'}" +
-               (f", {start:%H:%M}" if target and start else ""))
+               (f", {start:%H:%M}" if target and start else ""), kind="seat")
     for course_id, (day, start, end) in wanted.items():
         Datesheet.objects.create(session=session, course_id=course_id, exam_date=day, start_time=start, end_time=end,
                                  venue_assigned=venue)
         after[scope.courses.get(pk=course_id).course_code] = day
-        inform(exam_recipients(course_id), "Exam schedule", f"Exam scheduled for {day}" + (f", {start:%H:%M}." if start else "."))
+        inform(exam_recipients(course_id), "Exam schedule", f"Exam scheduled for {day}" + (f", {start:%H:%M}." if start else "."),
+               kind="seat")
     clear_duties(set(before.values()), scope.rows(Department))
     audit(scope, "datesheets", "publish", record=session.pk, old=before or None, new=after or None)
     return {"data": skipped}
